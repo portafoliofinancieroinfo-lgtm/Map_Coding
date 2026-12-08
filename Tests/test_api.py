@@ -1,0 +1,692 @@
+"""Pruebas de endpoints base de Api/servidor.py usando FastAPI TestClient."""
+
+import json
+from pathlib import Path
+import urllib.error
+import urllib.request
+
+from fastapi.testclient import TestClient
+
+from Api.servidor import app
+from Backend import base_datos, rutas
+from Modulos.Mcp import servidor_mcp
+from Modulos.Multimedia import procesador
+from Modulos.Redaccion import cliente_ollama
+from Modulos.Render import exportador
+
+
+def test_endpoints_base(tmp_path: Path, monkeypatch) -> None:
+    """Valida /api/salud, /api/plantillas, /api/referentes y /api/flujos/tareas."""
+    db_temporal = tmp_path / "test_map_studio.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    with TestClient(app) as cliente:
+        resp_salud = cliente.get("/api/salud")
+        assert resp_salud.status_code == 200
+        assert resp_salud.json()["estado"] == "ok"
+
+        resp_plantillas = cliente.get("/api/plantillas")
+        assert resp_plantillas.status_code == 200
+        codigos = {p["codigo"] for p in resp_plantillas.json()["plantillas"]}
+        assert {"fusion_m13", "editorial_questrade", "bento_zero", "kit_redes_101"} <= codigos
+
+        resp_ref_post = cliente.post(
+            "/api/referentes",
+            json={"nombre": "Tokens M13", "origen": str(rutas.PLANTILLAS), "tipo": "local"},
+        )
+        assert resp_ref_post.status_code == 201
+        ref_id = resp_ref_post.json()["referente"]["id"]
+
+        resp_ref_scan = cliente.post(f"/api/referentes/{ref_id}/analizar")
+        assert resp_ref_scan.status_code == 200
+        assert resp_ref_scan.json()["estado"] == "analizado"
+        assert "#0D043A" in resp_ref_scan.json()["resumen"]["colores"]
+
+        resp_ref_get = cliente.get("/api/referentes")
+        assert resp_ref_get.status_code == 200
+        assert len(resp_ref_get.json()["referentes"]) == 1
+
+        resp_tarea_post = cliente.post(
+            "/api/flujos/tareas",
+            json={"titulo": "Guion lanzamiento M13", "estado": "idea"},
+        )
+        assert resp_tarea_post.status_code == 201
+        tarea_id = resp_tarea_post.json()["tarea"]["id"]
+
+        resp_tarea_patch = cliente.patch(
+            f"/api/flujos/tareas/{tarea_id}",
+            json={"estado": "guion_ia", "notificar_n8n": False},
+        )
+        assert resp_tarea_patch.status_code == 200
+        assert resp_tarea_patch.json()["tarea"]["estado"] == "guion_ia"
+
+        resp_tareas_get = cliente.get("/api/flujos/tareas")
+        assert resp_tareas_get.status_code == 200
+        assert len(resp_tareas_get.json()["tareas"]) == 1
+
+
+def test_render_compilar_y_exportar(tmp_path: Path, monkeypatch) -> None:
+    """Valida compilar_html_pieza, POST /api/render/exportar y GET /api/render/exportaciones."""
+    db_temporal = tmp_path / "test_render.db"
+    exportaciones_tmp = tmp_path / "Exportaciones"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    monkeypatch.setattr(rutas, "EXPORTACIONES", exportaciones_tmp)
+    base_datos.inicializar_bd(db_temporal)
+
+    html_compilado = exportador.compilar_html_pieza(
+        {
+            "plantilla_codigo": "fusion_m13",
+            "formato": "4:5",
+            "titular": "IA <script>alert(1)</script> Aplicada",
+            "subtitulo": "Sistema visual modular",
+            "cta": "Explorar ahora",
+            "etiqueta": "M13 // ZERO",
+            "variante": "B",
+            "tema": "claro",
+        },
+        ":root { --m13-azul-primario: #206FE3; }",
+    )
+    assert "<script>alert(1)</script>" not in html_compilado
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_compilado
+    assert "--m13-azul-primario: #206FE3;" in html_compilado
+    assert 'data-formato="4:5"' in html_compilado
+    assert 'data-tema="claro"' in html_compilado
+    assert 'data-variante="B"' in html_compilado
+
+    with TestClient(app) as cliente:
+        resp_png = cliente.post(
+            "/api/render/exportar",
+            json={
+                "plantilla_codigo": "fusion_m13",
+                "formato": "4:5",
+                "titular": "Map Studio Render",
+                "subtitulo": "Prueba real Playwright",
+                "cta": "Ver pieza",
+                "etiqueta": "FASE 1",
+                "variante": "A",
+                "tema": "oscuro",
+                "tipo_imagen": "png",
+                "nombre_archivo": "pieza_prueba",
+            },
+        )
+        assert resp_png.status_code == 200
+        datos_png = resp_png.json()
+        assert datos_png["renderizado"] is True
+        assert datos_png["estado"] == "completado"
+        assert datos_png["formato"] == "4:5"
+        assert datos_png["dimensiones"] == {"ancho": 1080, "alto": 1350}
+        assert datos_png["archivo"] == "pieza_prueba.png"
+        assert (exportaciones_tmp / "pieza_prueba.png").is_file()
+
+        resp_webp = cliente.post(
+            "/api/render/exportar",
+            json={
+                "plantilla_codigo": "bento_zero",
+                "formato": "16:9",
+                "titular": "Exportacion WebP",
+                "tipo_imagen": "webp",
+                "nombre_archivo": "pieza_webp",
+            },
+        )
+        assert resp_webp.status_code == 200
+        assert resp_webp.json()["archivo"] == "pieza_webp.webp"
+        assert (exportaciones_tmp / "pieza_webp.webp").is_file()
+
+        resp_lista = cliente.get("/api/render/exportaciones")
+        assert resp_lista.status_code == 200
+        nombres = [item["nombre"] for item in resp_lista.json()["exportaciones"]]
+        assert "pieza_prueba.png" in nombres
+        assert "pieza_webp.webp" in nombres
+
+        resp_descarga = cliente.get(datos_png["url_descarga"])
+        assert resp_descarga.status_code == 200
+        assert resp_descarga.headers["content-type"] == "image/png"
+        assert resp_descarga.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+        resp_traversal = cliente.get("/api/render/exportaciones/..%2F..%2FBackend%2Frutas.py")
+        assert resp_traversal.status_code in (400, 404)
+
+
+class _RespuestaHttpMock:
+    """Simula un objeto response de urllib.request.urlopen."""
+
+    def __init__(self, payload: dict) -> None:
+        self._contenido = json.dumps(payload).encode("utf-8")
+
+    def read(self) -> bytes:
+        return self._contenido
+
+    def __enter__(self) -> "_RespuestaHttpMock":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        return None
+
+
+def test_redaccion_ollama_y_validacion_marca(tmp_path: Path, monkeypatch) -> None:
+    """Valida /api/redaccion/estado, /api/redaccion/validar-marca y /api/redaccion/generar-copy."""
+    db_temporal = tmp_path / "test_redaccion.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    def _mock_urlopen_ok(req, timeout=2.0):
+        url = req.full_url if hasattr(req, "full_url") else str(req)
+        if url.endswith("/api/tags"):
+            return _RespuestaHttpMock({"models": [{"name": "qwen2.5:7b"}, {"name": "llama3:8b"}]})
+        if url.endswith("/api/generate"):
+            return _RespuestaHttpMock(
+                {
+                    "model": "qwen2.5:7b",
+                    "done": True,
+                    "response": json.dumps(
+                        {
+                            "titular": "Automatiza tu estudio creativo",
+                            "subtitulo": "Flujo local sin friccion",
+                            "cta": "Probar ahora",
+                            "etiqueta": "MAP STUDIO",
+                            "hashtags": ["#diseno", "#ia", "#local"],
+                        }
+                    ),
+                }
+            )
+        raise AssertionError(f"URL inesperada en mock: {url}")
+
+    monkeypatch.setattr(urllib.request, "urlopen", _mock_urlopen_ok)
+
+    with TestClient(app) as cliente:
+        resp_estado = cliente.get("/api/redaccion/estado")
+        assert resp_estado.status_code == 200
+        estado_json = resp_estado.json()
+        assert estado_json["disponible"] is True
+        assert "qwen2.5:7b" in estado_json["modelos_instalados"]
+
+        resp_copy = cliente.post(
+            "/api/redaccion/generar-copy",
+            json={"tema": "Lanzamiento Fase 2", "formato": "4:5", "tono": "directo"},
+        )
+        assert resp_copy.status_code == 200
+        copy_json = resp_copy.json()
+        assert copy_json["titular"] == "Automatiza tu estudio creativo"
+        assert copy_json["hashtags"] == ["#diseno", "#ia", "#local"]
+
+        resp_val_ok = cliente.post(
+            "/api/redaccion/validar-marca",
+            json={
+                "titular": copy_json["titular"],
+                "subtitulo": copy_json["subtitulo"],
+                "cta": copy_json["cta"],
+                "hashtags": copy_json["hashtags"],
+                "max_hashtags": 5,
+            },
+        )
+        assert resp_val_ok.status_code == 200
+        assert resp_val_ok.json() == {"valido": True, "alertas": []}
+
+        resp_val_err = cliente.post(
+            "/api/redaccion/validar-marca",
+            json={
+                "titular": "A" * 95 + " 🚀",
+                "subtitulo": "",
+                "cta": "Ver mas",
+                "hashtags": ["#1", "#2", "#3", "#4", "#5", "#6"],
+                "max_hashtags": 5,
+            },
+        )
+        assert resp_val_err.status_code == 200
+        datos_err = resp_val_err.json()
+        assert datos_err["valido"] is False
+        assert len(datos_err["alertas"]) >= 4
+
+    def _mock_urlopen_offline(req, timeout=2.0):
+        raise urllib.error.URLError("Connection refused")
+
+    monkeypatch.setattr(urllib.request, "urlopen", _mock_urlopen_offline)
+
+    with TestClient(app) as cliente:
+        resp_estado_off = cliente.get("/api/redaccion/estado")
+        assert resp_estado_off.status_code == 200
+        assert resp_estado_off.json()["disponible"] is False
+
+        resp_copy_off = cliente.post(
+            "/api/redaccion/generar-copy",
+            json={"tema": "Prueba offline"},
+        )
+        assert resp_copy_off.status_code == 503
+
+
+def test_referente_mini_repo_y_generar_plantilla(tmp_path: Path, monkeypatch) -> None:
+    """Escanea un mini repo HTML/CSS/TSX en tmp_path, guarda tendencias y genera plantilla."""
+    db_temporal = tmp_path / "test_referentes.db"
+    plantillas_tmp = tmp_path / "Plantillas"
+    repo_tmp = tmp_path / "mini_repo"
+    repo_tmp.mkdir(parents=True, exist_ok=True)
+    (repo_tmp / "estilos.css").write_text(
+        ":root { --color-fondo: #112233; --acento-vivo: #FF5500; }\n"
+        ".hero-bento { display: grid; font-family: 'Space Grotesk', sans-serif; color: #FAFAFA; }\n",
+        encoding="utf-8",
+    )
+    (repo_tmp / "index.html").write_text(
+        "<section class='hero flex'><h1>Hola</h1></section>",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    monkeypatch.setattr(rutas, "PLANTILLAS", plantillas_tmp)
+    base_datos.inicializar_bd(db_temporal)
+
+    def _mock_urlopen_offline(req, timeout=2.0):
+        raise urllib.error.URLError("Connection refused")
+
+    monkeypatch.setattr(urllib.request, "urlopen", _mock_urlopen_offline)
+
+    with TestClient(app) as cliente:
+        resp_reg = cliente.post(
+            "/api/referentes",
+            json={"nombre": "Mini Repo Bento", "origen": str(repo_tmp), "tipo": "local"},
+        )
+        assert resp_reg.status_code == 201
+        ref_id = resp_reg.json()["referente"]["id"]
+
+        resp_scan = cliente.post(f"/api/referentes/{ref_id}/analizar")
+        assert resp_scan.status_code == 200
+        resumen = resp_scan.json()["resumen"]
+        assert "#112233" in resumen["colores"]
+        assert "#FF5500" in resumen["colores"]
+        assert "--color-fondo" in resumen["variables_css"]
+        assert any("Space Grotesk" in f for f in resumen["fuentes"])
+        assert {"bento", "flex", "grid", "hero"} <= set(resumen["patrones"])
+
+        with base_datos.obtener_conexion(db_temporal) as conn:
+            filas = conn.execute(
+                "SELECT * FROM tendencias_extraidas WHERE referente_id = ?",
+                (ref_id,),
+            ).fetchall()
+            assert len(filas) == 1
+
+        resp_tpl = cliente.post(f"/api/referentes/{ref_id}/generar-plantilla")
+        assert resp_tpl.status_code == 200
+        datos_tpl = resp_tpl.json()
+        assert datos_tpl["referente_id"] == ref_id
+        assert datos_tpl["origen_ia"] is False
+        archivo_tpl = Path(datos_tpl["plantilla"]["ruta"])
+        assert archivo_tpl.is_file()
+        assert archivo_tpl.parent == plantillas_tmp.resolve()
+
+
+def test_flujos_eliminar_repurposing_e_iterar_pieza(tmp_path: Path, monkeypatch) -> None:
+    """Valida DELETE /api/flujos/tareas/{id}, POST /api/flujos/repurposing y POST /api/redaccion/iterar-pieza."""
+    db_temporal = tmp_path / "test_fase3.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    prompts_recibidos: list[str] = []
+
+    def _mock_urlopen_iteracion(req, timeout=60.0):
+        url = req.full_url if hasattr(req, "full_url") else str(req)
+        assert url.endswith("/api/generate")
+        carga = json.loads(req.data.decode("utf-8"))
+        prompts_recibidos.append(carga["prompt"])
+        if len(prompts_recibidos) == 1:
+            respuesta_copy = {
+                "titular": "Lanzamiento con emoji 🚀",
+                "subtitulo": "Primer intento invalido",
+                "cta": "Probar",
+                "etiqueta": "FASE 3",
+                "hashtags": ["#uno", "#dos"],
+            }
+        else:
+            respuesta_copy = {
+                "titular": "Lanzamiento limpio sin emojis",
+                "subtitulo": "Segundo intento valido",
+                "cta": "Probar ahora",
+                "etiqueta": "FASE 3",
+                "hashtags": ["#diseno", "#ia"],
+            }
+        return _RespuestaHttpMock(
+            {
+                "model": "qwen2.5:7b",
+                "done": True,
+                "response": json.dumps(respuesta_copy),
+            }
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", _mock_urlopen_iteracion)
+
+    with TestClient(app) as cliente:
+        resp_crear = cliente.post(
+            "/api/flujos/tareas",
+            json={"titulo": "Tarea temporal", "estado": "idea"},
+        )
+        assert resp_crear.status_code == 201
+        tarea_id = resp_crear.json()["tarea"]["id"]
+
+        resp_del = cliente.delete(f"/api/flujos/tareas/{tarea_id}")
+        assert resp_del.status_code == 200
+        assert resp_del.json() == {"eliminada": True, "id": tarea_id}
+
+        resp_del_404 = cliente.delete(f"/api/flujos/tareas/{tarea_id}")
+        assert resp_del_404.status_code == 404
+
+        resp_rep = cliente.post(
+            "/api/flujos/repurposing",
+            json={"tema": "Campana Fase 3"},
+        )
+        assert resp_rep.status_code == 201
+        tareas_creadas = resp_rep.json()["tareas_creadas"]
+        assert len(tareas_creadas) == 3
+        titulos = [t["titulo"] for t in tareas_creadas]
+        assert any("4:5 Instagram" in t for t in titulos)
+        assert any("9:16 TikTok/Reels" in t for t in titulos)
+        assert any("16:9 YouTube" in t for t in titulos)
+
+        resp_lista = cliente.get("/api/flujos/tareas")
+        assert resp_lista.status_code == 200
+        assert len(resp_lista.json()["tareas"]) == 3
+
+        resp_iter = cliente.post(
+            "/api/redaccion/iterar-pieza",
+            json={
+                "tema": "Campana Fase 3",
+                "formato": "4:5",
+                "tono": "directo",
+                "max_intentos": 3,
+            },
+        )
+        assert resp_iter.status_code == 200
+        datos_iter = resp_iter.json()
+        assert datos_iter["intentos"] == 2
+        assert datos_iter["validacion"] == {"valido": True, "alertas": []}
+        assert datos_iter["pieza"]["titular"] == "Lanzamiento limpio sin emojis"
+        assert len(prompts_recibidos) == 2
+        assert "emojis" in prompts_recibidos[1].lower()
+
+    def _mock_urlopen_offline(req, timeout=60.0):
+        raise urllib.error.URLError("Connection refused")
+
+    monkeypatch.setattr(urllib.request, "urlopen", _mock_urlopen_offline)
+
+    with TestClient(app) as cliente:
+        resp_iter_off = cliente.post(
+            "/api/redaccion/iterar-pieza",
+            json={"tema": "Prueba offline", "formato": "4:5", "tono": "directo"},
+        )
+        assert resp_iter_off.status_code == 503
+
+
+def test_fase4_multimedia_estado_ass_y_procesar(tmp_path: Path, monkeypatch) -> None:
+    """Valida /api/multimedia/estado, generar_subtitulos_ass y /api/multimedia/procesar."""
+    db_temporal = tmp_path / "test_fase4.db"
+    exportaciones_tmp = tmp_path / "Exportaciones"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    monkeypatch.setattr(rutas, "EXPORTACIONES", exportaciones_tmp)
+    base_datos.inicializar_bd(db_temporal)
+
+    ruta_ass = tmp_path / "subtitulos" / "prueba.ass"
+    resultado_ass = procesador.generar_subtitulos_ass(
+        segmentos=[
+            {"inicio": 0.0, "fin": 1.5, "texto": "Hola Map Studio"},
+            {"inicio": 1.5, "fin": 3.25, "texto": "Subtitulo M13", "acento": True},
+        ],
+        ruta_ass=ruta_ass,
+    )
+    assert resultado_ass == ruta_ass
+    assert ruta_ass.is_file()
+    contenido_ass = ruta_ass.read_text(encoding="utf-8")
+    assert "[Script Info]" in contenido_ass
+    assert "Style: M13_Base" in contenido_ass
+    assert "Style: M13_Acento" in contenido_ass
+    assert "&H00FFFFFF" in contenido_ass
+    assert "&H00EDF9AF" in contenido_ass
+    assert "Dialogue: 0,0:00:00.00,0:00:01.50,M13_Base,,0,0,0,,Hola Map Studio" in contenido_ass
+    assert "Dialogue: 0,0:00:01.50,0:00:03.25,M13_Acento,,0,0,0,,Subtitulo M13" in contenido_ass
+
+    video_dummy = tmp_path / "clip_origen.mp4"
+    video_dummy.write_bytes(b"fake-mp4")
+    monkeypatch.setattr(procesador, "verificar_ffmpeg", lambda: False)
+
+    with TestClient(app) as cliente:
+        resp_estado = cliente.get("/api/multimedia/estado")
+        assert resp_estado.status_code == 200
+        datos_estado = resp_estado.json()
+        assert "ffmpeg_disponible" in datos_estado
+        assert "faster_whisper_disponible" in datos_estado
+        assert "motor_gpu_activo" in datos_estado
+
+        resp_proc = cliente.post(
+            "/api/multimedia/procesar",
+            json={"ruta_video": str(video_dummy), "quemar_subtitulos": True},
+        )
+        assert resp_proc.status_code == 200
+        datos_proc = resp_proc.json()
+        assert datos_proc["ok"] is False
+        assert datos_proc["estado"] == "ffmpeg_no_instalado"
+        assert "1080:1920" in datos_proc["comando_texto"]
+        assert ".ass" in datos_proc["comando_texto"]
+
+        resp_no_existe = cliente.post(
+            "/api/multimedia/procesar",
+            json={"ruta_video": str(tmp_path / "no_existe.mp4"), "quemar_subtitulos": False},
+        )
+        assert resp_no_existe.status_code == 404
+
+
+def test_fase5_mcp_exportar_web_y_auto_iterar(tmp_path: Path, monkeypatch) -> None:
+    """Valida /api/mcp/herramientas, MCP stdio, /api/diseno/exportar-web y /api/estudio/auto-iterar."""
+    db_temporal = tmp_path / "test_fase5.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    def _mock_urlopen_auto(req, timeout=60.0):
+        url = req.full_url if hasattr(req, "full_url") else str(req)
+        assert url.endswith("/api/generate")
+        return _RespuestaHttpMock(
+            {
+                "model": "qwen2.5:7b",
+                "done": True,
+                "response": json.dumps(
+                    {
+                        "diagnostico": "Las plantillas actuales pueden reforzar el contraste M13.",
+                        "recomendaciones": ["Usar titulares de maximo 6 palabras."],
+                        "variantes_ab": [
+                            {
+                                "plantilla_codigo": "fusion_m13",
+                                "variante_a": "Disena sin friccion",
+                                "variante_b": "Produce piezas en minutos",
+                                "hipotesis": "Mayor claridad en variante B.",
+                            }
+                        ],
+                    }
+                ),
+            }
+        )
+
+    monkeypatch.setattr(urllib.request, "urlopen", _mock_urlopen_auto)
+
+    with TestClient(app) as cliente:
+        resp_mcp = cliente.get("/api/mcp/herramientas")
+        assert resp_mcp.status_code == 200
+        nombres_mcp = {h["nombre"] for h in resp_mcp.json()["herramientas"]}
+        assert {
+            "listar_plantillas",
+            "exportar_pieza",
+            "generar_copy_marca",
+            "analizar_referente",
+            "planificar_repurposing",
+            "estado_multimedia",
+        } <= nombres_mcp
+
+        rpc_init = servidor_mcp.manejar_mensaje_mcp({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+        assert rpc_init["result"]["serverInfo"]["name"] == "map_studio_mcp"
+
+        rpc_list = servidor_mcp.manejar_mensaje_mcp({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        assert len(rpc_list["result"]["tools"]) == 6
+
+        rpc_call = servidor_mcp.manejar_mensaje_mcp(
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "listar_plantillas", "arguments": {}},
+            }
+        )
+        assert rpc_call["result"]["isError"] is False
+        carga_call = json.loads(rpc_call["result"]["content"][0]["text"])
+        assert carga_call["ok"] is True
+        assert len(carga_call["plantillas"]) >= 4
+
+        carpeta_web = tmp_path / "web_destino"
+        carpeta_web.mkdir(parents=True, exist_ok=True)
+        resp_web = cliente.post(
+            "/api/diseno/exportar-web",
+            json={"ruta_destino": str(carpeta_web)},
+        )
+        assert resp_web.status_code == 200
+        datos_web = resp_web.json()
+        assert datos_web["ok"] is True
+        carpeta_tokens = carpeta_web / "Map_Studio_Tokens"
+        assert (carpeta_tokens / "tokens_m13.css").is_file()
+        assert (carpeta_tokens / "tokens_estudio.json").is_file()
+        tokens_json = json.loads((carpeta_tokens / "tokens_estudio.json").read_text(encoding="utf-8"))
+        assert tokens_json["paleta_m13"]["fondo_abismo"] == "#0D043A"
+
+        resp_web_404 = cliente.post(
+            "/api/diseno/exportar-web",
+            json={"ruta_destino": str(tmp_path / "inexistente")},
+        )
+        assert resp_web_404.status_code == 404
+
+        resp_auto = cliente.post("/api/estudio/auto-iterar")
+        assert resp_auto.status_code == 200
+        datos_auto = resp_auto.json()
+        assert datos_auto["ok"] is True
+        assert datos_auto["origen_ia"] is True
+        assert len(datos_auto["variantes_ab"]) == 1
+
+    def _mock_urlopen_offline(req, timeout=60.0):
+        raise urllib.error.URLError("Connection refused")
+
+    monkeypatch.setattr(urllib.request, "urlopen", _mock_urlopen_offline)
+
+    fallback = cliente_ollama.ciclo_auto_mejora_estudio(
+        plantillas=[{"codigo": "fusion_m13", "nombre": "Fusion M13"}],
+        referentes=[],
+    )
+    assert fallback["ok"] is False
+    assert fallback["estado"] == "ollama_offline"
+    assert len(fallback["variantes_ab"]) >= 1
+
+    with TestClient(app) as cliente:
+        resp_auto_off = cliente.post("/api/estudio/auto-iterar")
+        assert resp_auto_off.status_code == 503
+
+
+def test_publicacion_multicanal(tmp_path: Path, monkeypatch) -> None:
+    """Valida GET /api/publicacion/estado (sin filtrar secretos) y POST /api/publicacion/enviar."""
+    db_temporal = tmp_path / "test_publicacion.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    monkeypatch.setattr(rutas, "RAIZ", tmp_path)
+    base_datos.inicializar_bd(db_temporal)
+
+    secreto_meta = "TOKEN_SECRETO_META_NO_FILTRAR"
+    secreto_yt = "TOKEN_SECRETO_YT_NO_FILTRAR"
+    monkeypatch.setenv("META_ACCESS_TOKEN", secreto_meta)
+    monkeypatch.setenv("WA_PHONE_NUMBER_ID", "1234567890")
+    monkeypatch.setenv("YOUTUBE_ACCESS_TOKEN", secreto_yt)
+    monkeypatch.delenv("META_PAGE_ID", raising=False)
+    monkeypatch.delenv("META_IG_USER_ID", raising=False)
+    monkeypatch.delenv("TIKTOK_ACCESS_TOKEN", raising=False)
+    monkeypatch.delenv("N8N_WEBHOOK_URL", raising=False)
+
+    with TestClient(app) as cliente:
+        resp_estado = cliente.get("/api/publicacion/estado")
+        assert resp_estado.status_code == 200
+        estado = resp_estado.json()
+        assert set(estado.keys()) == {
+            "facebook",
+            "instagram",
+            "whatsapp",
+            "youtube",
+            "tiktok",
+            "n8n",
+        }
+        assert estado["whatsapp"]["configurado"] is True
+        assert estado["youtube"]["configurado"] is True
+        assert estado["instagram"]["configurado"] is False
+        assert estado["n8n"]["configurado"] is False
+        texto_estado = json.dumps(estado)
+        assert secreto_meta not in texto_estado
+        assert secreto_yt not in texto_estado
+
+        resp_wa = cliente.post(
+            "/api/publicacion/enviar",
+            json={
+                "canal": "whatsapp",
+                "titulo": "Lanzamiento",
+                "copy": "Pieza lista para difusion",
+                "destino": "+573001112233",
+                "simular": True,
+            },
+        )
+        assert resp_wa.status_code == 200
+        datos_wa = resp_wa.json()
+        assert datos_wa["enviado"] is False
+        assert datos_wa["estado"] == "simulado"
+        assert datos_wa["canal"] == "whatsapp"
+        assert datos_wa["payload_previsto"]["to"] == "+573001112233"
+        assert secreto_meta not in json.dumps(datos_wa)
+
+        resp_ig = cliente.post(
+            "/api/publicacion/enviar",
+            json={
+                "canal": "instagram",
+                "titulo": "Post IG",
+                "copy": "Copy IG sin credenciales",
+                "simular": False,
+            },
+        )
+        assert resp_ig.status_code == 200
+        datos_ig = resp_ig.json()
+        assert datos_ig["enviado"] is False
+        assert datos_ig["estado"] == "sin_credenciales"
+        assert datos_ig["canal"] == "instagram"
+
+        resp_n8n = cliente.post(
+            "/api/publicacion/enviar",
+            json={
+                "canal": "n8n",
+                "titulo": "Flujo n8n",
+                "copy": "Payload para webhook",
+                "simular": True,
+            },
+        )
+        assert resp_n8n.status_code == 200
+        datos_n8n = resp_n8n.json()
+        assert datos_n8n["enviado"] is False
+        assert datos_n8n["estado"] == "simulado"
+        assert datos_n8n["canal"] == "n8n"
+
+        resp_invalido = cliente.post(
+            "/api/publicacion/enviar",
+            json={
+                "canal": "canal_inexistente",
+                "titulo": "Error",
+                "copy": "Debe fallar con 400",
+            },
+        )
+        assert resp_invalido.status_code == 400
+
+
+def test_referente_git_rechaza_opciones_y_transportes() -> None:
+    from Modulos.Referentes import ingestor
+
+    assert ingestor._es_url_git("https://github.com/org/repo")
+    assert ingestor._es_url_git("https://gitlab.com/org/repo.git")
+    for malicioso in (
+        "--upload-pack=calc.exe x.git",
+        "-uX x.git",
+        "ext::sh -c calc x.git",
+        "file:///C:/repo.git",
+        "https://ejemplo.com/a b.git",
+    ):
+        assert not ingestor._es_url_git(malicioso), malicioso

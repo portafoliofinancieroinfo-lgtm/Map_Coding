@@ -1,0 +1,18 @@
+{
+  "codigo": "kit_redes_101",
+  "nombre": "Kit Redes 101",
+  "descripcion": "Plantilla multi-formato inspirada en layouts 101 GenAI para carruseles, reels y portadas.",
+  "formatos": ["4:5", "9:16", "16:9", "landing"],
+  "paleta": {
+    "fondo": "#032787",
+    "primario": "#206FE3",
+    "acento": "#F9AFED",
+    "texto": "#FFFFFF"
+  },
+  "slots": [
+    {"id": "numero_slide", "tipo": "texto", "valor_defecto": "01 / 05"},
+    {"id": "gancho", "tipo": "texto", "valor_defecto": "5 pasos para escalar contenido"},
+    {"id": "punto_clave", "tipo": "texto_largo", "valor_defecto": "Conecta referentes web, guion IA y render automatico."},
+    {"id": "marca_agua", "tipo": "texto", "valor_defecto": "@map_studio"}
+  ]
+}

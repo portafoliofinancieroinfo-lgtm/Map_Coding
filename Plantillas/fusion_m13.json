@@ -1,0 +1,18 @@
+{
+  "codigo": "fusion_m13",
+  "nombre": "Fusion M13",
+  "descripcion": "Composicion principal con gradiente abismo y acento magenta para piezas de alto impacto.",
+  "formatos": ["4:5", "9:16", "16:9", "landing"],
+  "paleta": {
+    "fondo": "#0D043A",
+    "primario": "#206FE3",
+    "acento": "#F9AFED",
+    "texto": "#FFFFFF"
+  },
+  "slots": [
+    {"id": "etiqueta_superior", "tipo": "texto", "valor_defecto": "MAP STUDIO"},
+    {"id": "titular", "tipo": "texto", "valor_defecto": "Automatiza tu produccion creativa"},
+    {"id": "subtitulo", "tipo": "texto", "valor_defecto": "Diseno modular impulsado por IA local"},
+    {"id": "cta", "tipo": "boton", "valor_defecto": "Explorar flujo"}
+  ]
+}

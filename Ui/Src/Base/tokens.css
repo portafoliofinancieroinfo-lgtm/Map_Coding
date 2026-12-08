@@ -1,0 +1,28 @@
+:root {
+  /* Paleta M13 + Contraste Questrade */
+  --color-fondo-profundo: #0d043a;
+  --color-fondo-elevado: #12084a;
+  --color-azul-oscuro: #032787;
+  --color-acento-primario: #206fe3;
+  --color-acento-suave: #7090e8;
+  --color-texto-frio: #b8c3e8;
+  --color-acento-creativo: #f9afed;
+  --color-superficie-clara: #ffffff;
+  --color-superficie-tenue: #f4f6fc;
+
+  /* Divisores 1px estilo Questrade */
+  --borde-oscuro: 1px solid rgba(184, 195, 232, 0.18);
+  --borde-claro: 1px solid rgba(13, 4, 58, 0.12);
+  --borde-acento: 1px solid rgba(32, 111, 227, 0.55);
+
+  /* Tipografia */
+  --fuente-display: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --fuente-cuerpo: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --fuente-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+
+  /* Radios y espaciado */
+  --radio-panel: 14px;
+  --radio-tarjeta: 12px;
+  --radio-control: 8px;
+  --radio-pildora: 999px;
+}

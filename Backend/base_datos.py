@@ -1,0 +1,38 @@
+"""Inicializacion y conexion SQLite centralizada para Map_Studio."""
+
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterator
+
+from Backend import rutas
+
+
+def inicializar_bd(db_path: Path | None = None) -> Path:
+    """Crea la base de datos SQLite y aplica Backend/esquema.sql."""
+    rutas.asegurar_directorios()
+    destino = db_path or rutas.DB_PATH
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    esquema_sql = rutas.ESQUEMA_PATH.read_text(encoding="utf-8")
+    with sqlite3.connect(destino) as conn:
+        conn.executescript(esquema_sql)
+    return destino
+
+
+@contextmanager
+def obtener_conexion(db_path: Path | None = None) -> Iterator[sqlite3.Connection]:
+    """Entrega una conexion SQLite con row_factory=sqlite3.Row y cierre seguro."""
+    destino = db_path or rutas.DB_PATH
+    if not destino.exists():
+        inicializar_bd(destino)
+    conn = sqlite3.connect(destino)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()

@@ -1,0 +1,18 @@
+{
+  "codigo": "bento_zero",
+  "nombre": "Bento Zero",
+  "descripcion": "Grilla bento geometrica con tipografia Zero y modulos asimetricos.",
+  "formatos": ["4:5", "9:16", "16:9", "landing"],
+  "paleta": {
+    "fondo": "#0D043A",
+    "primario": "#7090E8",
+    "acento": "#B8C3E8",
+    "texto": "#FFFFFF"
+  },
+  "slots": [
+    {"id": "titulo_hero", "tipo": "texto", "valor_defecto": "Sistema Bento Zero"},
+    {"id": "metrica_1", "tipo": "numero", "valor_defecto": "6GB VRAM"},
+    {"id": "metrica_2", "tipo": "numero", "valor_defecto": "100% Local"},
+    {"id": "bloque_destacado", "tipo": "texto", "valor_defecto": "Renderizado Playwright + Ollama"}
+  ]
+}
