@@ -157,6 +157,16 @@ class ExportarWebEntrada(BaseModel):
     ruta_destino: str = Field(..., min_length=1)
 
 
+class ContrasteWcagEntrada(BaseModel):
+    color_a: str = Field(..., min_length=3)
+    color_b: str = Field(..., min_length=3)
+
+
+class ExportarTokensEntrada(BaseModel):
+    formato: Literal["css", "tailwind"] = Field(default="css")
+    tokens: dict[str, Any] | None = Field(default=None)
+
+
 class AutoIterarEntrada(BaseModel):
     modelo: str = Field(default=configuracion.MODELO_REDACCION_DEFECTO)
 
@@ -515,6 +525,31 @@ def obtener_herramientas_mcp() -> dict[str, Any]:
 def exportar_kit_web_diseno(datos: ExportarWebEntrada) -> dict[str, Any]:
     """Exporta tokens_m13.css y tokens_estudio.json hacia <ruta_destino>/Map_Studio_Tokens/."""
     return gestor_plantillas.exportar_kit_web(datos.ruta_destino)
+
+
+@app.get("/api/frontend/tokens")
+def obtener_tokens_frontend() -> dict[str, Any]:
+    """Devuelve los design tokens activos del estudio."""
+    return {"tokens": tokens.cargar_tokens_personalizados()}
+
+
+@app.put("/api/frontend/tokens")
+def guardar_tokens_frontend(datos: dict[str, Any]) -> dict[str, Any]:
+    """Guarda design tokens personalizados."""
+    payload = datos.get("tokens", datos) if isinstance(datos, dict) else {}
+    return {"tokens": tokens.guardar_tokens_personalizados(payload)}
+
+
+@app.post("/api/frontend/tokens/contraste")
+def verificar_contraste_frontend(datos: ContrasteWcagEntrada) -> dict[str, Any]:
+    """Calcula ratio y cumplimiento WCAG AA/AAA entre dos colores hex."""
+    return tokens.calcular_contraste_wcag(datos.color_a, datos.color_b)
+
+
+@app.post("/api/frontend/tokens/exportar")
+def exportar_tokens_frontend(datos: ExportarTokensEntrada) -> dict[str, Any]:
+    """Exporta tokens en CSS Variables o configuracion Tailwind."""
+    return tokens.exportar_tokens_codigo(datos.tokens, datos.formato)
 
 
 @app.post("/api/estudio/auto-iterar")

@@ -29,6 +29,7 @@ import type {
   RespuestaProveedoresCodigo,
   RespuestaRepurposing,
   RespuestaTareas,
+  ResultadoContrasteWcag,
   ResumenAnalisisReferente,
   SaludServidor,
   SolicitudAsistente,
@@ -44,6 +45,7 @@ import type {
   TareaFlujo,
   TareaSwarmPlan,
   TipoReferente,
+  TokensFrontend,
   VariantePieza,
 } from "./tipos";
 
@@ -833,4 +835,34 @@ export async function obtenerConversacionChat(convId: number): Promise<Resultado
 
 export async function eliminarConversacionChat(convId: number): Promise<ResultadoApi<{ eliminada: boolean; id: number }>> {
   return llamarApi<{ eliminada: boolean; id: number }>(`/api/chat/conversaciones/${convId}`, { method: "DELETE" });
+}
+
+export async function obtenerTokensFrontend(): Promise<ResultadoApi<TokensFrontend>> {
+  const res = await llamarApi<{ tokens: TokensFrontend }>("/api/frontend/tokens");
+  return transformar(res, (crudo) => crudo.tokens);
+}
+
+export async function guardarTokensFrontend(tokens: TokensFrontend): Promise<ResultadoApi<TokensFrontend>> {
+  const res = await enviarJson<{ tokens: TokensFrontend }>("/api/frontend/tokens", { tokens }, "PUT");
+  return transformar(res, (crudo) => crudo.tokens);
+}
+
+export async function calcularContrasteWcag(
+  colorA: string,
+  colorB: string
+): Promise<ResultadoApi<ResultadoContrasteWcag>> {
+  return enviarJson<ResultadoContrasteWcag>("/api/frontend/tokens/contraste", {
+    color_a: colorA,
+    color_b: colorB,
+  });
+}
+
+export async function exportarTokensFrontend(
+  formato: "css" | "tailwind",
+  tokens?: TokensFrontend
+): Promise<ResultadoApi<{ formato: string; codigo: string }>> {
+  return enviarJson<{ formato: string; codigo: string }>("/api/frontend/tokens/exportar", {
+    formato,
+    ...(tokens ? { tokens } : {}),
+  });
 }

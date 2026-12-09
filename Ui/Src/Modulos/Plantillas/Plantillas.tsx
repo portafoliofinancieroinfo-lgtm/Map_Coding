@@ -1,14 +1,10 @@
 import { useState } from "react";
-import { ArrowRight, FolderOutput, Loader2, Sparkles } from "lucide-react";
-import {
-  autoIterarEstudio,
-  exportarKitWeb,
-} from "../../Base/api";
+import { ArrowRight, Loader2, Sparkles } from "lucide-react";
+import { autoIterarEstudio } from "../../Base/api";
 import type {
   PlantillaEstudio,
   PropuestaAutoIteracion,
   RespuestaAutoIterarEstudio,
-  RespuestaExportarKitWeb,
 } from "../../Base/tipos";
 import { Avanzado, Aviso, Ayuda } from "../../Base/componentes";
 import "./plantillas.css";
@@ -38,38 +34,10 @@ export function Plantillas({
   error,
   onCargarEnLienzo,
 }: PropsPlantillas) {
-  const [rutaDestino, setRutaDestino] = useState("C:\\Proyectos\\SANJO\\Saas\\Web");
-  const [exportandoWeb, setExportandoWeb] = useState(false);
-  const [errorExportarWeb, setErrorExportarWeb] = useState<string | null>(null);
-  const [resultadoWeb, setResultadoWeb] =
-    useState<RespuestaExportarKitWeb | null>(null);
-
   const [autoIterando, setAutoIterando] = useState(false);
   const [errorAutoIterar, setErrorAutoIterar] = useState<string | null>(null);
   const [resultadoAutoIterar, setResultadoAutoIterar] =
     useState<RespuestaAutoIterarEstudio | null>(null);
-
-  async function manejarExportarWeb(evento: React.FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    if (!rutaDestino.trim()) {
-      setErrorExportarWeb("Indica la carpeta de destino.");
-      return;
-    }
-
-    setExportandoWeb(true);
-    setErrorExportarWeb(null);
-    setResultadoWeb(null);
-
-    const res = await exportarKitWeb(rutaDestino);
-    setExportandoWeb(false);
-
-    if (!res.ok) {
-      setErrorExportarWeb(res.error);
-      return;
-    }
-
-    setResultadoWeb(res.datos);
-  }
 
   async function manejarAutoIterar() {
     setAutoIterando(true);
@@ -236,51 +204,6 @@ export function Plantillas({
             </Aviso>
           )}
         </div>
-
-        <form
-          onSubmit={(evento) => void manejarExportarWeb(evento)}
-          style={{ display: "flex", flexDirection: "column", gap: "8px" }}
-        >
-          <strong style={{ fontSize: "13px" }}>Exportar kit para web</strong>
-          <Ayuda>
-            Copia los colores y estilos de tus diseños a la carpeta de un
-            proyecto web para que un programador los use.
-          </Ayuda>
-          <div className="campo-grupo">
-            <label className="campo-etiqueta" htmlFor="puente-ruta-destino">
-              Carpeta de destino
-            </label>
-            <input
-              id="puente-ruta-destino"
-              type="text"
-              className="campo-entrada"
-              placeholder="C:\Proyectos\SANJO\Saas\Web"
-              value={rutaDestino}
-              onChange={(evento) => setRutaDestino(evento.target.value)}
-            />
-          </div>
-          <div>
-            <button type="submit" className="boton-primario" disabled={exportandoWeb}>
-              {exportandoWeb ? <Loader2 size={14} /> : <FolderOutput size={14} />}
-              <span>{exportandoWeb ? "Exportando…" : "Exportar kit para web"}</span>
-            </button>
-          </div>
-          {errorExportarWeb && (
-            <Aviso tipo="alerta">
-              No se pudo exportar: {errorExportarWeb} Revisa que la carpeta
-              exista e inténtalo de nuevo.
-            </Aviso>
-          )}
-          {resultadoWeb && (
-            <Aviso tipo="exito">
-              {resultadoWeb.ok
-                ? `Exportado en ${resultadoWeb.carpeta_salida}.`
-                : "La exportación terminó."}
-              {resultadoWeb.archivos.length > 0 &&
-                ` Archivos: ${resultadoWeb.archivos.join(", ")}.`}
-            </Aviso>
-          )}
-        </form>
       </Avanzado>
     </div>
   );

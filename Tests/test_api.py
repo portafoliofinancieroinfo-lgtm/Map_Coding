@@ -1457,3 +1457,32 @@ def test_chat_conversaciones_multiturno_y_adjuntos(tmp_path: Path, monkeypatch) 
         res_del = cliente.delete(f"/api/chat/conversaciones/{conv_id}")
         assert res_del.status_code == 200 and res_del.json()["eliminada"] is True
         assert cliente.get(f"/api/chat/conversaciones/{conv_id}").status_code == 404
+
+
+def test_frontend_tokens_wcag_y_exportacion(tmp_path: Path, monkeypatch) -> None:
+    """Valida GET/PUT /api/frontend/tokens, calculo WCAG y exportacion CSS/Tailwind."""
+    monkeypatch.setattr(rutas, "DATOS", tmp_path)
+
+    with TestClient(app) as cliente:
+        res_get = cliente.get("/api/frontend/tokens")
+        assert res_get.status_code == 200
+        tokens_iniciales = res_get.json()["tokens"]
+        assert "paleta_m13" in tokens_iniciales
+
+        tokens_iniciales["paleta_m13"]["azul_primario"] = "#1D4ED8"
+        res_put = cliente.put("/api/frontend/tokens", json={"tokens": tokens_iniciales})
+        assert res_put.status_code == 200
+        assert res_put.json()["tokens"]["paleta_m13"]["azul_primario"] == "#1D4ED8"
+
+        res_wcag_ok = cliente.post("/api/frontend/tokens/contraste", json={"color_a": "#FFFFFF", "color_b": "#0D043A"})
+        assert res_wcag_ok.status_code == 200
+        assert res_wcag_ok.json()["aaa_normal"] is True
+
+        res_wcag_mal = cliente.post("/api/frontend/tokens/contraste", json={"color_a": "#777777", "color_b": "#888888"})
+        assert res_wcag_mal.status_code == 200
+        assert res_wcag_mal.json()["aa_normal"] is False
+
+        res_css = cliente.post("/api/frontend/tokens/exportar", json={"formato": "css"})
+        assert res_css.status_code == 200 and ":root" in res_css.json()["codigo"]
+        res_tw = cliente.post("/api/frontend/tokens/exportar", json={"formato": "tailwind"})
+        assert res_tw.status_code == 200 and "module.exports" in res_tw.json()["codigo"]

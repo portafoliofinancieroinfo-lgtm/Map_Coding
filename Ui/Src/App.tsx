@@ -6,9 +6,11 @@ import {
   Cpu,
   Home,
   Kanban,
+  LayoutGrid,
   LayoutTemplate,
   Loader2,
   MessageSquareText,
+  Monitor,
   Palette,
   PenTool,
   Power,
@@ -16,6 +18,7 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Sliders,
 } from "lucide-react";
 import {
   analizarReferente,
@@ -64,6 +67,9 @@ import { MotoresMcp } from "./Modulos/Asistente/MotoresMcp";
 import { Auditoria } from "./Modulos/Auditoria/Auditoria";
 import { Codigo } from "./Modulos/Codigo/Codigo";
 import { Flujos } from "./Modulos/Flujos/Flujos";
+import { ComponentesUi } from "./Modulos/Frontend/ComponentesUi";
+import { LandingsUi } from "./Modulos/Frontend/LandingsUi";
+import { TokensUi } from "./Modulos/Frontend/TokensUi";
 import { Inicio } from "./Modulos/Inicio/Inicio";
 import { Lienzo } from "./Modulos/Lienzo/Lienzo";
 import { MediaLab } from "./Modulos/MediaLab/MediaLab";
@@ -91,7 +97,7 @@ const SUITES_ESTUDIO: Array<{
     id: "frontend",
     etiqueta: "2. Frontend y UI",
     descripcion: "Referentes web, design tokens, componentes y landings",
-    vistas: ["referentes"],
+    vistas: ["referentes", "tokens_ui", "componentes_ui", "landings"],
     vistaDefecto: "referentes",
     icono: Compass,
   },
@@ -147,6 +153,27 @@ const ELEMENTOS_NAV: Array<{
     etiqueta: "Referentes web",
     subtitulo: "Pega el enlace de una web que te guste y saca sus colores y tipografías.",
     icono: Compass,
+  },
+  {
+    id: "tokens_ui",
+    suite: "frontend",
+    etiqueta: "Design Tokens y WCAG",
+    subtitulo: "Edita colores, tipografías, valida contraste WCAG y exporta CSS/Tailwind.",
+    icono: Sliders,
+  },
+  {
+    id: "componentes_ui",
+    suite: "frontend",
+    etiqueta: "Componentes UI",
+    subtitulo: "Playground interactivo de botones, tarjetas, alertas, inputs y tablas.",
+    icono: LayoutGrid,
+  },
+  {
+    id: "landings",
+    suite: "frontend",
+    etiqueta: "Landings Responsive",
+    subtitulo: "Construye y previsualiza landings en escritorio, tablet y móvil.",
+    icono: Monitor,
   },
   {
     id: "lienzo",
@@ -701,6 +728,18 @@ export function App() {
               onAnalizarReferente={manejarAnalizarReferente}
               onGenerarPlantilla={manejarGenerarPlantillaReferente}
             />
+          </div>
+
+          <div hidden={vista !== "tokens_ui"}>
+            <TokensUi />
+          </div>
+
+          <div hidden={vista !== "componentes_ui"}>
+            <ComponentesUi />
+          </div>
+
+          <div hidden={vista !== "landings"}>
+            <LandingsUi />
           </div>
 
           <div hidden={vista !== "flujos"}>

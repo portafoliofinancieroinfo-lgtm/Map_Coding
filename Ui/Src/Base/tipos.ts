@@ -475,3 +475,20 @@ export interface MensajeChatPersistido {
 export interface ConversacionConMensajes extends ConversacionChat {
   mensajes: MensajeChatPersistido[];
 }
+
+export interface TokensFrontend {
+  paleta_m13: Record<string, string>;
+  tipografia_zero: Record<string, string>;
+  contraste_questrade: Record<string, string>;
+  radios: Record<string, number>;
+  [clave: string]: unknown;
+}
+
+export interface ResultadoContrasteWcag {
+  color_a: string;
+  color_b: string;
+  ratio: number;
+  aa_normal: boolean;
+  aa_grande: boolean;
+  aaa_normal: boolean;
+}
