@@ -121,7 +121,7 @@ def buscar_tendencias(
         req = urllib.request.Request(url_feed, headers={"User-Agent": "Map_Studio/0.1"})
         try:
             with urllib.request.urlopen(req, timeout=5) as resp:
-                crudo = resp.read()
+                crudo = resp.read(512 * 1024)
             entradas = _parsear_feed_xml(crudo, nombre_fuente, cat_fuente)
             fuentes_consultadas.append(nombre_fuente)
             for item in entradas:

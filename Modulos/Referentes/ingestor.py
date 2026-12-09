@@ -603,6 +603,8 @@ def extraer_template_local(ruta_carpeta: str | Path) -> dict[str, Any]:
 
 def extraer_template_web(url: str, timeout_ms: int = 20000) -> dict[str, Any]:
     """Extrae HTML, CSS, JS, assets, tokens, componentes y captura PNG desde una URL publica."""
+    if not _es_url_web(url):
+        raise ValueError("URL no permitida: usa una URL http(s) publica (sin localhost ni IPs privadas).")
     from playwright.sync_api import sync_playwright  # type: ignore
 
     slug = hashlib.sha1(url.encode("utf-8")).hexdigest()[:10]

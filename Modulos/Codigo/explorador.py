@@ -13,6 +13,7 @@ from Backend import base_datos, cola_gpu, rutas
 
 _IGNORAR_DIRS = {".git", ".venv", "node_modules", "__pycache__", "dist", ".pytest_cache"}
 _MAX_BYTES_LECTURA = 100 * 1024
+_MAX_BYTES_EDICION = 512 * 1024
 _EXTENSIONES_SENSIBLES = {".db", ".sqlite", ".sqlite3", ".pem", ".key"}
 
 
@@ -268,8 +269,12 @@ def generar_diff_archivo(
         return {"ok": False, "error": "Indica 'buscar' y 'reemplazar', o 'contenido_nuevo'."}
 
     if buscar is not None:
+        if buscar == "":
+            return {"ok": False, "error": "El parametro 'buscar' no puede estar vacio."}
         if not objetivo.is_file():
             return {"ok": False, "error": f"Archivo no encontrado: {rel}"}
+        if objetivo.stat().st_size > _MAX_BYTES_EDICION:
+            return {"ok": False, "error": f"El archivo supera el limite editable de {_MAX_BYTES_EDICION // 1024} KB."}
         original = objetivo.read_text(encoding="utf-8", errors="replace")
         if buscar not in original:
             return {

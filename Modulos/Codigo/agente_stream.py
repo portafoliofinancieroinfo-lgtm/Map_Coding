@@ -98,16 +98,16 @@ async def correr_agente_stream(
 
             if es_escritura(nombre):
                 aprobacion = await confirmar(nombre, args)
-                if isinstance(aprobacion, dict):
-                    aprobada = bool(aprobacion.get("aprobada"))
-                    motivo_rechazo = str(aprobacion.get("error") or "El usuario rechazo la accion.")
-                else:
-                    aprobada = bool(aprobacion)
-                    motivo_rechazo = "El usuario rechazo la accion."
-                if not aprobada:
-                    res = {"ok": False, "error": motivo_rechazo}
-                else:
+                aprobada = bool(aprobacion.get("aprobada")) if isinstance(aprobacion, dict) else bool(aprobacion)
+                if aprobada:
                     res = await ejecutar_herramienta(nombre, args)
+                else:
+                    motivo = (
+                        str(aprobacion.get("error") or "El usuario rechazo la accion.")
+                        if isinstance(aprobacion, dict)
+                        else "El usuario rechazo la accion."
+                    )
+                    res = {"ok": False, "error": motivo}
             else:
                 res = await ejecutar_herramienta(nombre, args)
 

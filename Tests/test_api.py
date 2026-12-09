@@ -1933,8 +1933,8 @@ def test_tendencias_diseno_y_referencias_redes(tmp_path: Path, monkeypatch) -> N
         def __init__(self, contenido: bytes) -> None:
             self._contenido = contenido
 
-        def read(self) -> bytes:
-            return self._contenido
+        def read(self, _n: int | None = None) -> bytes:
+            return self._contenido if _n is None else self._contenido[:_n]
 
         def __enter__(self):
             return self
@@ -2045,3 +2045,18 @@ def test_referentes_arquitectura_y_comparador(tmp_path: Path, monkeypatch) -> No
         r_del = cliente.delete(f"/api/codigo/referentes-arquitectura/{nuevo_id}")
         assert r_del.status_code == 200
         assert r_del.json()["eliminada"] is True
+
+
+def test_correcciones_auditoria_ia_local(tmp_path: Path) -> None:
+    """Valida invariantes de seguridad y bordes corregidos tras la auditoria iterativa."""
+    import pytest
+    from Modulos.Codigo import explorador
+    from Modulos.Referentes import ingestor
+
+    (tmp_path / "demo.py").write_text("print('hola')\n", encoding="utf-8")
+    res_vacio = explorador.generar_diff_archivo(str(tmp_path), "demo.py", buscar="", reemplazar="x")
+    assert res_vacio["ok"] is False
+    assert "vacio" in res_vacio["error"].lower()
+
+    with pytest.raises(ValueError):
+        ingestor.extraer_template_web("http://127.0.0.1:8765/")
