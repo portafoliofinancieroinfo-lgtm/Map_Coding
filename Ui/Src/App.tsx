@@ -34,10 +34,7 @@ import {
 } from "./Base/api";
 import {
   aplicarTemaEstudio,
-  guardarProveedorIA,
-  leerProveedorIA,
   leerTemaEstudio,
-  suscribirProveedorIA,
   type TemaEstudio,
 } from "./Base/preferencias";
 import type {
@@ -45,7 +42,6 @@ import type {
   EstadoKanban,
   PiezaActiva,
   PlantillaEstudio,
-  ProveedorCodigo,
   ReferenteWeb,
   RespuestaProveedoresCodigo,
   SaludServidor,
@@ -169,7 +165,6 @@ export function App() {
     modo_offline: true,
   });
   const [tema, setTema] = useState<TemaEstudio>(() => leerTemaEstudio());
-  const [proveedorIA, setProveedorIA] = useState<ProveedorCodigo>(() => leerProveedorIA());
   const [proveedoresIA, setProveedoresIA] = useState<
     RespuestaProveedoresCodigo["proveedores"] | null
   >(null);
@@ -188,10 +183,6 @@ export function App() {
   useEffect(() => {
     aplicarTemaEstudio(tema);
   }, [tema]);
-
-  useEffect(() => {
-    return suscribirProveedorIA(setProveedorIA);
-  }, []);
 
   async function cargarEstadoIA() {
     setCargandoIA(true);
@@ -243,12 +234,6 @@ export function App() {
       setCargandoInicial(false);
       setCargandoIA(false);
     }
-  }
-
-  function manejarCambiarProveedorIA(nuevo: ProveedorCodigo) {
-    setProveedorIA(nuevo);
-    guardarProveedorIA(nuevo);
-    setMensajeIA(null);
   }
 
   async function manejarAlternarIA() {
@@ -438,21 +423,8 @@ export function App() {
 
   const motorOllama = motoresIA.find((m) => m.id === "ollama");
   const ollamaActivo = Boolean(motorOllama?.activo || proveedoresIA?.ollama?.disponible);
-  const infoProveedorActivo = proveedoresIA?.[proveedorIA];
-  const iaActiva =
-    proveedorIA === "ollama"
-      ? ollamaActivo
-      : Boolean(infoProveedorActivo?.disponible);
   const sinDatosIA = cargandoIA && !proveedoresIA && motoresIA.length === 0;
-  const textoEstadoIA = sinDatosIA
-    ? "Comprobando…"
-    : iaActiva
-      ? proveedorIA !== "ollama" &&
-        infoProveedorActivo?.modo?.toLowerCase().includes("cli")
-        ? "CLI listo"
-        : "Activa"
-      : "Apagada";
-  const mostrarBotonIA = proveedorIA === "ollama";
+  const textoEstadoIA = sinDatosIA ? "Comprobando…" : ollamaActivo ? "Activa" : "Apagada";
   const cambiandoIA = accionIA !== null;
 
   return (
@@ -508,50 +480,36 @@ export function App() {
           <div className="estado-divisor" />
 
           <div className="estado-ia-bloque">
-            <label className="estado-fila" htmlFor="selector-ia-lateral">
-              <span>IA activa</span>
-            </label>
-            <select
-              id="selector-ia-lateral"
-              className="estado-ia-select"
-              value={proveedorIA}
-              disabled={cambiandoIA}
-              onChange={(e) => manejarCambiarProveedorIA(e.target.value as ProveedorCodigo)}
-            >
-              <option value="ollama">Ollama (Local)</option>
-              <option value="gemini">Gemini (agy)</option>
-              <option value="claude">Claude (CLI)</option>
-            </select>
-
-            <div className="estado-ia-acciones">
+            <div className="estado-fila">
+              <span>Ollama (Local)</span>
               <span
                 className={`pildora-estado ${
-                  sinDatosIA ? "" : iaActiva ? "disponible" : "offline"
+                  sinDatosIA ? "" : ollamaActivo ? "disponible" : "offline"
                 }`}
               >
                 {textoEstadoIA}
               </span>
+            </div>
 
-              {mostrarBotonIA && (
-                <button
-                  type="button"
-                  className={`boton-prender-ia ${ollamaActivo ? "activo" : ""}`}
-                  disabled={cambiandoIA}
-                  onClick={() => void manejarAlternarIA()}
-                >
-                  {cambiandoIA ? (
-                    <>
-                      <Loader2 size={12} className="icono-girando" />
-                      <span>{accionIA === "apagar" ? "Apagando…" : "Prendiendo…"}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Power size={12} />
-                      <span>{ollamaActivo ? "Apagar IA" : "Prender IA"}</span>
-                    </>
-                  )}
-                </button>
-              )}
+            <div className="estado-ia-acciones">
+              <button
+                type="button"
+                className={`boton-prender-ia ${ollamaActivo ? "activo" : ""}`}
+                disabled={cambiandoIA}
+                onClick={() => void manejarAlternarIA()}
+              >
+                {cambiandoIA ? (
+                  <>
+                    <Loader2 size={12} className="icono-girando" />
+                    <span>{accionIA === "apagar" ? "Apagando…" : "Prendiendo…"}</span>
+                  </>
+                ) : (
+                  <>
+                    <Power size={12} />
+                    <span>{ollamaActivo ? "Apagar Ollama" : "Prender Ollama"}</span>
+                  </>
+                )}
+              </button>
             </div>
 
             {mensajeIA && <p className="estado-ia-nota">{mensajeIA}</p>}

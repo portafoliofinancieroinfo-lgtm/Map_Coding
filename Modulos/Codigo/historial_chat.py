@@ -135,6 +135,13 @@ def eliminar_conversacion(conv_id: int) -> dict[str, Any]:
     return {"eliminada": True, "id": conv_id}
 
 
+def eliminar_todas_conversaciones() -> dict[str, Any]:
+    """Vacia todas las conversaciones y mensajes del historial de chat."""
+    with base_datos.obtener_conexion() as conn:
+        cursor = conn.execute("DELETE FROM conversaciones_chat")
+    return {"eliminadas": int(cursor.rowcount)}
+
+
 def agregar_mensaje(
     conv_id: int,
     autor: str,

@@ -33,6 +33,7 @@ import {
   consumirChatStream,
   elegirCarpetaSistema,
   eliminarConversacionChat,
+  eliminarTodasConversacionesChat,
   listarConversacionesChat,
   listarModelosOllama,
   obtenerConversacionChat,
@@ -130,39 +131,6 @@ const ETIQUETA_ACCION: Record<string, string> = {
   consulta: "Consulta técnica",
   bienvenida: "Asistente Todo-en-Uno",
 };
-
-const MODOS_CHAT: Array<{
-  id: ModoAsistente;
-  etiqueta: string;
-  descripcion: string;
-  icono: typeof Sparkles;
-}> = [
-  {
-    id: "auto",
-    etiqueta: "Auto",
-    descripcion: "Detecta automáticamente qué acción o herramienta ejecutar",
-    icono: Sparkles,
-  },
-  {
-    id: "agente",
-    etiqueta: "Agente SSE",
-    descripcion: "Bucle de agente con Tool Calling en streaming y confirmación de escrituras",
-    icono: Zap,
-  },
-  {
-    id: "plan",
-    etiqueta: "Plan Mode",
-    descripcion: "Arma el plan multi-modelo (/agent-model) sin ejecutar todavía",
-    icono: ClipboardList,
-  },
-  {
-    id: "swarm",
-    etiqueta: "Modo /swarm",
-    descripcion:
-      "Ejecuta en paralelo con varios modelos y versiones según la necesidad",
-    icono: Network,
-  },
-];
 
 function horaActual(): string {
   return new Date().toLocaleTimeString("es-ES", {
@@ -1005,7 +973,10 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
   const [rutaApp, setRutaApp] = useState<string>(() => leerRutaProyecto());
   const [errorRuta, setErrorRuta] = useState<string | null>(null);
   const [eligiendoCarpeta, setEligiendoCarpeta] = useState(false);
-  const [modo, setModo] = useState<ModoAsistente>("auto");
+  const [usarHerramientas, setUsarHerramientas] = useState(true);
+  const [planificarPrimero, setPlanificarPrimero] = useState(false);
+  const [usarSwarm, setUsarSwarm] = useState(false);
+  const [borrandoConvId, setBorrandoConvId] = useState<number | "todas" | null>(null);
   const [aplicarArchivos, setAplicarArchivos] = useState(false);
   const [entrada, setEntrada] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -1084,10 +1055,37 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
     }
   }
 
+  const valorSelectorModelo =
+    proveedor === "ollama"
+      ? modeloOllama === "auto"
+        ? "auto"
+        : `ollama:${modeloOllama}`
+      : proveedor;
+
+  function manejarSelectorModeloUnificado(valor: string) {
+    if (valor === "auto") {
+      cambiarProveedor("ollama");
+      cambiarModeloOllama("auto");
+      return;
+    }
+    if (valor.startsWith("ollama:")) {
+      cambiarProveedor("ollama");
+      cambiarModeloOllama(valor.slice(7));
+      return;
+    }
+    if (valor === "gemini" || valor === "claude") {
+      cambiarProveedor(valor);
+      setMotivoModelo(`Proveedor seleccionado: ${valor === "gemini" ? "Gemini (Nube)" : "Claude (Nube)"}.`);
+    }
+  }
+
   async function cargarConversacion(id: number) {
     if (enviando) return;
     const res = await obtenerConversacionChat(id);
-    if (!res.ok) return;
+    if (!res.ok) {
+      setErrorRuta(res.error);
+      return;
+    }
     const conv = res.datos;
     setConversacionId(conv.id);
     const rutaConv = conv.ruta_app || "";
@@ -1113,11 +1111,42 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
   }
 
   async function borrarConversacionActual(id: number) {
-    const res = await eliminarConversacionChat(id);
-    if (!res.ok) return;
-    setConversaciones((prev) => prev.filter((c) => c.id !== id));
-    if (conversacionId === id) {
+    if (borrandoConvId !== null) return;
+    setBorrandoConvId(id);
+    setErrorRuta(null);
+    try {
+      const res = await eliminarConversacionChat(id);
+      if (!res.ok) {
+        setErrorRuta(`No se pudo eliminar del historial: ${res.error}`);
+        return;
+      }
+      setConversaciones((prev) => prev.filter((c) => c.id !== id));
+      if (conversacionId === id) {
+        limpiarChat();
+      }
+      await refrescarConversaciones();
+    } finally {
+      setBorrandoConvId(null);
+    }
+  }
+
+  async function vaciarHistorialChat() {
+    if (borrandoConvId !== null || conversaciones.length === 0) return;
+    if (!window.confirm(`¿Borrar las ${conversaciones.length} conversaciones del historial?`)) {
+      return;
+    }
+    setBorrandoConvId("todas");
+    setErrorRuta(null);
+    try {
+      const res = await eliminarTodasConversacionesChat();
+      if (!res.ok) {
+        setErrorRuta(`No se pudo vaciar el historial: ${res.error}`);
+        return;
+      }
+      setConversaciones([]);
       limpiarChat();
+    } finally {
+      setBorrandoConvId(null);
     }
   }
 
@@ -1142,7 +1171,9 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       setErrorRuta(null);
     }
     if (borradorInicial.modo) {
-      setModo(borradorInicial.modo);
+      setPlanificarPrimero(borradorInicial.modo === "plan");
+      setUsarSwarm(borradorInicial.modo === "swarm");
+      setUsarHerramientas(borradorInicial.modo === "agente" || borradorInicial.modo === "auto");
     }
     onBorradorConsumido?.();
   }, [borradorInicial, onBorradorConsumido]);
@@ -1181,7 +1212,19 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       setErrorRuta(null);
     }
 
-    const modoEfectivo = opciones?.modoForzado ?? modo;
+    if (planificarPrimero && !usarSwarm && textoBruto === undefined && !opciones?.modoForzado) {
+      await manejarRefinarPrompt();
+      return;
+    }
+
+    const modoCalculado: ModoAsistente = usarSwarm
+      ? planificarPrimero
+        ? "plan"
+        : "swarm"
+      : usarHerramientas
+        ? "agente"
+        : "auto";
+    const modoEfectivo = opciones?.modoForzado ?? modoCalculado;
     const ejecutarSwarmIaEfectivo =
       opciones?.ejecutarSwarmIaForzado ?? modoEfectivo === "swarm";
     const aplicarArchivosEfectivo =
@@ -1191,8 +1234,8 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       mensajeLimpio
     );
     const usarStreamAgente =
-      modoEfectivo === "agente" ||
-      (modoEfectivo === "auto" && proveedor === "ollama" && !esComandoSlash);
+      !esComandoSlash &&
+      (modoEfectivo === "agente" || (modoEfectivo === "auto" && proveedor === "ollama" && usarHerramientas));
 
     const mensajeUsuario: MensajeChat = {
       id: crearIdMensaje(),
@@ -1357,7 +1400,8 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
 
   function ejecutarPlanConSwarm(objetivo: string) {
     if (enviando) return;
-    setModo("swarm");
+    setPlanificarPrimero(false);
+    setUsarSwarm(true);
     void enviarMensaje(objetivo, {
       modoForzado: "swarm",
       ejecutarSwarmIaForzado: true,
@@ -1434,37 +1478,23 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       <div className="chat-barra-superior">
         <div className="chat-controles-config">
           <label className="chat-control-inline">
-            <span className="campo-etiqueta">Proveedor IA</span>
+            <span className="campo-etiqueta">Modelo IA</span>
             <select
               className="campo-select chat-select-proveedor"
-              value={proveedor}
+              value={valorSelectorModelo}
               disabled={enviando}
-              onChange={(e) => cambiarProveedor(e.target.value as ProveedorCodigo)}
+              onChange={(e) => manejarSelectorModeloUnificado(e.target.value)}
             >
-              <option value="ollama">Ollama (Local)</option>
-              <option value="gemini">Gemini</option>
-              <option value="claude">Claude</option>
+              <option value="auto">Automático (según tarea)</option>
+              {modelosOllama.map((m) => (
+                <option key={m.nombre} value={`ollama:${m.nombre}`}>
+                  Ollama · {m.nombre}
+                </option>
+              ))}
+              <option value="gemini">Gemini (Nube)</option>
+              <option value="claude">Claude (Nube)</option>
             </select>
           </label>
-
-          {proveedor === "ollama" && (
-            <label className="chat-control-inline">
-              <span className="campo-etiqueta">Modelo local</span>
-              <select
-                className="campo-select chat-select-proveedor"
-                value={modeloOllama}
-                disabled={enviando}
-                onChange={(e) => cambiarModeloOllama(e.target.value)}
-              >
-                <option value="auto">Automático (según tarea)</option>
-                {modelosOllama.map((m) => (
-                  <option key={m.nombre} value={m.nombre}>
-                    {m.nombre}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
 
           <div className="chat-control-inline chat-control-ruta">
             <span className="campo-etiqueta">Proyecto objetivo</span>
@@ -1498,34 +1528,49 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
           </div>
 
           <div className="chat-control-inline">
-            <span className="campo-etiqueta">Modo de ejecución</span>
+            <span className="campo-etiqueta">Opciones combinables</span>
             <div className="chat-modos-fila">
               <div
                 className="chat-modos-grupo"
                 role="group"
-                aria-label="Modo de ejecución del chat"
+                aria-label="Opciones combinables del chat"
               >
-                {MODOS_CHAT.map((opcion) => {
-                  const Icono = opcion.icono;
-                  const activo = modo === opcion.id;
-                  return (
-                    <button
-                      key={opcion.id}
-                      type="button"
-                      className={`chat-modo-pill modo-${opcion.id} ${activo ? "activo" : ""}`}
-                      aria-pressed={activo}
-                      title={opcion.descripcion}
-                      disabled={enviando}
-                      onClick={() => setModo(opcion.id)}
-                    >
-                      <Icono size={13} />
-                      <span>{opcion.etiqueta}</span>
-                    </button>
-                  );
-                })}
+                <button
+                  type="button"
+                  className={`chat-modo-pill modo-agente ${usarHerramientas ? "activo" : ""}`}
+                  aria-pressed={usarHerramientas}
+                  title="Permite leer/editar archivos con diff y confirmación"
+                  disabled={enviando}
+                  onClick={() => setUsarHerramientas((v) => !v)}
+                >
+                  <Zap size={13} />
+                  <span>Herramientas / Diff</span>
+                </button>
+                <button
+                  type="button"
+                  className={`chat-modo-pill modo-plan ${planificarPrimero ? "activo" : ""}`}
+                  aria-pressed={planificarPrimero}
+                  title="Refina el prompt y arma un plan seco antes de ejecutar"
+                  disabled={enviando}
+                  onClick={() => setPlanificarPrimero((v) => !v)}
+                >
+                  <ClipboardList size={13} />
+                  <span>Planificar primero</span>
+                </button>
+                <button
+                  type="button"
+                  className={`chat-modo-pill modo-swarm ${usarSwarm ? "activo" : ""}`}
+                  aria-pressed={usarSwarm}
+                  title="Divide la tarea en múltiples agentes (/swarm)"
+                  disabled={enviando}
+                  onClick={() => setUsarSwarm((v) => !v)}
+                >
+                  <Network size={13} />
+                  <span>Multi-agente /swarm</span>
+                </button>
               </div>
 
-              {modo === "swarm" && tieneRutaObjetivo && (
+              {usarSwarm && tieneRutaObjetivo && (
                 <button
                   type="button"
                   className={`chat-toggle-archivos ${aplicarArchivos ? "activo" : ""}`}
@@ -1612,12 +1657,23 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
                 style={{ padding: "3px 6px" }}
                 title="Eliminar conversación"
                 aria-label={`Eliminar ${conv.titulo}`}
+                disabled={borrandoConvId !== null}
                 onClick={() => void borrarConversacionActual(conv.id)}
               >
                 <Trash2 size={12} />
               </button>
             </span>
           ))}
+          <button
+            type="button"
+            className="boton-secundario"
+            style={{ padding: "3px 8px", marginLeft: "auto" }}
+            disabled={borrandoConvId !== null || enviando}
+            onClick={() => void vaciarHistorialChat()}
+          >
+            <Trash2 size={12} />
+            <span>{borrandoConvId === "todas" ? "Vaciando…" : "Vaciar historial"}</span>
+          </button>
         </div>
       )}
 
@@ -1852,9 +1908,9 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
             <div className="chat-burbuja burbuja-asistente chat-burbuja-cargando">
               <Loader2 size={15} className="icono-girando" />
               <span>
-                {modo === "plan"
-                  ? "Armando Plan Mode (/agent-model)..."
-                  : modo === "swarm"
+                {planificarPrimero
+                  ? "Refinando / planeando..."
+                  : usarSwarm
                     ? "Ejecutando Modo /swarm en paralelo..."
                     : `Ejecutando solicitud con ${proveedor}...`}
               </span>

@@ -2221,3 +2221,20 @@ def test_auditoria_incluye_cohesion_y_poda(tmp_path: Path, monkeypatch) -> None:
     nombres = {c["nombre"]: c for c in res["checks"]}
     assert "cohesion_y_poda" in nombres
     assert nombres["cohesion_y_poda"]["ok"] is True, nombres["cohesion_y_poda"]["detalle"]
+
+
+def test_vaciar_historial_chat(tmp_path: Path, monkeypatch) -> None:
+    """Valida DELETE /api/chat/conversaciones para vaciar el historial."""
+    db_temporal = tmp_path / "test_vaciar_hist.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    with TestClient(app) as cliente:
+        cliente.post("/api/chat/conversaciones", json={"titulo": "Conv 1"})
+        cliente.post("/api/chat/conversaciones", json={"titulo": "Conv 2"})
+        assert len(cliente.get("/api/chat/conversaciones").json()["conversaciones"]) == 2
+
+        r_del = cliente.delete("/api/chat/conversaciones")
+        assert r_del.status_code == 200
+        assert r_del.json()["eliminadas"] == 2
+        assert cliente.get("/api/chat/conversaciones").json()["conversaciones"] == []

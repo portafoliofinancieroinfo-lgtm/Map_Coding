@@ -116,7 +116,7 @@ def _check_ui() -> tuple[bool, str]:
 
 
 def _check_cohesion_y_poda() -> tuple[bool, str]:
-    """Verifica limite de pantallas principales, componentes UI huerfanos y documentacion."""
+    """Verifica limite de pantallas, cero controles duplicados, cero huerfanos y documentacion detallada."""
     problemas: list[str] = []
     app_tsx = rutas.RAIZ / "Ui" / "Src" / "App.tsx"
     if app_tsx.is_file():
@@ -128,6 +128,8 @@ def _check_cohesion_y_poda() -> tuple[bool, str]:
                 problemas.append(
                     f"Demasiadas vistas principales en ELEMENTOS_NAV ({len(vistas_nav)} > {MAX_VISTAS_NAV}); consolida espacios."
                 )
+        if "selector-ia-lateral" in texto_app:
+            problemas.append("Selector IA duplicado en barra lateral (selector-ia-lateral); debe vivir solo en Chat.")
 
     modulos_ui = rutas.RAIZ / "Ui" / "Src" / "Modulos"
     src_ui = rutas.RAIZ / "Ui" / "Src"
@@ -150,9 +152,22 @@ def _check_cohesion_y_poda() -> tuple[bool, str]:
         if huerfanos:
             problemas.append(f"Componentes UI sin uso (podar): {', '.join(huerfanos[:8])}")
 
+    asistente_tsx = modulos_ui / "Asistente" / "Asistente.tsx"
+    if asistente_tsx.is_file():
+        txt_asis = asistente_tsx.read_text(encoding="utf-8", errors="replace")
+        bloque_borrar = re.search(r"async function borrarConversacionActual[\s\S]*?\n  \}", txt_asis)
+        if bloque_borrar and "if (!res.ok) return;" in bloque_borrar.group(0):
+            problemas.append("borrarConversacionActual silencia errores HTTP (if (!res.ok) return).")
+
     doc = rutas.RAIZ / "Documentacion" / "1_PROGRAMA.md"
-    if not doc.is_file() or "Vision general" not in doc.read_text(encoding="utf-8", errors="replace"):
-        problemas.append("Falta seccion de Vision general en Documentacion/1_PROGRAMA.md.")
+    if not doc.is_file():
+        problemas.append("Falta Documentacion/1_PROGRAMA.md.")
+    else:
+        txt_doc = doc.read_text(encoding="utf-8", errors="replace")
+        if "Vision general" not in txt_doc:
+            problemas.append("Falta seccion de Vision general en Documentacion/1_PROGRAMA.md.")
+        if "Inventario detallado de pantallas y botones" not in txt_doc:
+            problemas.append("Falta seccion 'Inventario detallado de pantallas y botones' en Documentacion/1_PROGRAMA.md.")
 
     return (not problemas), ("Cohesion y poda OK." if not problemas else " | ".join(problemas))
 

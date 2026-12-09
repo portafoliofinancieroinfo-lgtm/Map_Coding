@@ -127,4 +127,45 @@ Al generar una plantilla, `formatos`, `paleta` (fondo = color mas oscuro, texto 
 - **Backend y Codigo:** tabla `referentes_arquitectura`; endpoints `GET/POST/DELETE /api/codigo/referentes-arquitectura*`, `GET /api/codigo/referentes-arquitectura/comparar` (`Modulos/Codigo/referentes_arquitectura.py`), `POST /api/codigo/explorar`, `POST /api/codigo/leer-archivo` (con bloqueo de path traversal y archivos sensibles), `GET /api/backend/bd`, `GET /api/backend/entorno` (`Modulos/Codigo/explorador.py`), y `ruta_app` en `POST /api/auditoria/ejecutar`.
 
 ## Gestion de VRAM (RTX 3050 6GB)
-La GPU local dispone de 6 GB de VRAM compartida entre generacion de texto (`qwen2.5:7b`), vision (`gemma3:4b`, aun sin uso) y transcripcion de audio (Faster-Whisper). `Backend/cola_gpu.py` implementa un bloqueo exclusivo (`threading.Lock`) y coordinacion de descarga de modelos (por ejemplo, enviando `keep_alive=0` a Ollama antes de cargar Faster-Whisper) para evitar errores de memoria insuficiente (`OOM`).
+La GPU local dispone de 6 GB de VRAM compartida entre generacion de texto (`qwen2.5:7b`), vision (`gemma3:4b`, usado en analisis de imagenes via `Modulos/Multimedia/generador_visual.py`) y transcripcion de audio (Faster-Whisper). `Backend/cola_gpu.py` implementa un bloqueo exclusivo (`threading.Lock`) y coordinacion de descarga de modelos (por ejemplo, enviando `keep_alive=0` a Ollama antes de cargar Faster-Whisper) para evitar errores de memoria insuficiente (`OOM`).
+
+## Inventario detallado de pantallas y botones
+
+### Marco global (`Ui/Src/App.tsx`)
+- **Barra lateral (11 controles):** 6 botones de navegacion (`Inicio`, `Chat y Agentes`, `Referentes y Frontend`, `Estudio Creativo`, `Marketing y Publicacion`, `Codigo y Arquitectura`), 1 boton de estado local (`Prender Ollama` / `Apagar Ollama`, sin selector de proveedor duplicado) y 4 botones circulares de tema (`Grafito`, `Negro`, `Esmeralda`, `Purpura`).
+- **Cabecera global (1 boton):** `Actualizar` (recarga salud, plantillas, referentes, tareas, proveedores y motores).
+
+### 1. Inicio (`Ui/Src/Modulos/Inicio/Inicio.tsx`)
+- **5 tarjetas-boton** (1 por espacio de trabajo) + bloque de diagnostico automatico (IA local, FFmpeg/Whisper y canales conectados).
+
+### 2. Chat y Agentes (`Ui/Src/Modulos/Asistente/Asistente.tsx`)
+- **Barra superior:**
+  - 1 selector unificado `Modelo IA` (`Automatico (segun tarea)`, cada modelo Ollama instalado, `Gemini (Nube)`, `Claude (Nube)`).
+  - 1 boton `Elegir carpeta` (abre dialogo nativo del SO) + 1 boton condicional `Limpiar carpeta` (`X`, vuelve a `Map_Studio`).
+  - 3 interruptores combinables (`Herramientas / Diff`, `Planificar primero`, `Multi-agente /swarm`) + 1 interruptor condicional `Escribir archivos` (visible cuando `Multi-agente /swarm` y carpeta externa estan activos).
+  - 2 botones de utilidad: `Ajustes` (despliega instruccion de sistema + panel de motores MCP con Activar/Desactivar) y `Nuevo chat`.
+- **Barra de historial:** hasta 8 chips de conversacion recientes, 1 boton `Eliminar` por conversacion (con reporte visible de error si falla `DELETE`) y 1 boton `Vaciar historial` (`DELETE /api/chat/conversaciones`).
+- **Pie del chat:** 5 chips de acciones rapidas (`/auto_mejora`, `/auto`, `/auditar`, `/swarm`, `/proveedores`), 1 boton `Adjuntar archivo`, 1 boton `Refinar y planear` (prompt refinado + preguntas + plan seco sin ejecutar) y 1 boton `Enviar`.
+- **Sobre mensajes y confirmaciones:** 1 boton `Verificar en nube` por respuesta del asistente, y en solicitudes de escritura con diff: 2 botones (`Aplicar cambio` y `Rechazar`).
+
+### 3. Referentes y Frontend (`referentes_ui` — 5 pestanas internas)
+- `Referentes web`: formulario (enlace/carpeta, nombre, etiquetas) + filtro `Todos / Guardados` + tarjetas con captura/paleta, enlace y 3 botones por tarjeta (`Guardar`, `Analizar`, `Usar como referencia`).
+- `Templates extraidas`: formulario de extraccion + tarjetas con visor de 7 pestanas (`HTML`, `CSS`, `JS`, `ASSETS`, `TOKENS`, `COMPONENTES`, `LICENCIA`) + exportador con 4 botones de framework (`HTML / CSS plano`, `React`, `Vue 3`, `Svelte`) y boton `Copiar archivo`.
+- `Design Tokens y WCAG`, `Componentes UI` y `Landings`: edicion de tokens, verificador WCAG, exportacion CSS/Tailwind y vista previa responsive.
+
+### 4. Estudio Creativo (`estudio_creativo` — 4 pestanas internas)
+- `Crear publicacion` (Lienzo M13/Zero, brand kits, carrusel, exportacion PNG/WebP), `Estudio Visual IA` (3 formularios: generar foto en nube/ComfyUI, generar video en nube Gemini Veo, analizar imagen con Gemma 3 local + boton `Actualizar estado`), `Clips verticales` (recorte 9:16 + subtitulos Whisper) y `Mis disenos` (cargar plantilla en Lienzo).
+
+### 5. Marketing y Publicacion (`marketing` — 3 pestanas internas)
+- `Planificar (Kanban)` (crear, mover, eliminar tarjetas, repurposing, calendario), `Publicar en redes` (simular o publicar en 6 canales con confirmacion) y `Tendencias y Redes` (buscador RSS/Atom con 3 filtros + registro de canales sociales por URL).
+
+### 6. Codigo y Arquitectura (`codigo_arq` — 4 pestanas internas)
+- `Proyectos y Codigo` (generador de apps, auto-analisis, explorador en solo lectura), `Arquitecturas` (comparador por tipo y escenario + tarjetas + alta/baja), `Auto-Auditoria` (ejecuta checks reales) y `Entorno y Base de Datos` (tablas SQLite + diagnostico).
+
+### Regla estricta `cohesion_y_poda` (`Modulos/Auditoria/auditor.py`)
+Ejecutada en toda auto-auditoria y en `/auto_mejora`:
+1. `ELEMENTOS_NAV` en `App.tsx` <= `7` espacios principales.
+2. Cero selectores duplicados de proveedor IA (`selector-ia-lateral` prohibido en `App.tsx`).
+3. Cero componentes `.tsx` huerfanos sin importar en `Ui/Src/Modulos/`.
+4. Cero errores silenciados al borrar conversaciones en `Asistente.tsx`.
+5. Presencia obligatoria de `Vision general` e `Inventario detallado de pantallas y botones` en `Documentacion/1_PROGRAMA.md`.

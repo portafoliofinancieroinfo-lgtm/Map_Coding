@@ -1095,6 +1095,10 @@ export async function eliminarConversacionChat(convId: number): Promise<Resultad
   return llamarApi<{ eliminada: boolean; id: number }>(`/api/chat/conversaciones/${convId}`, { method: "DELETE" });
 }
 
+export async function eliminarTodasConversacionesChat(): Promise<ResultadoApi<{ eliminadas: number }>> {
+  return llamarApi<{ eliminadas: number }>("/api/chat/conversaciones", { method: "DELETE" });
+}
+
 export async function obtenerTokensFrontend(): Promise<ResultadoApi<TokensFrontend>> {
   const res = await llamarApi<{ tokens: TokensFrontend }>("/api/frontend/tokens");
   return transformar(res, (crudo) => crudo.tokens);

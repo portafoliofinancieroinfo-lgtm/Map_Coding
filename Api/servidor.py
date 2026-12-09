@@ -1457,6 +1457,12 @@ def eliminar_conversacion_chat(conv_id: int) -> dict[str, Any]:
     return historial_chat.eliminar_conversacion(conv_id)
 
 
+@app.delete("/api/chat/conversaciones")
+def vaciar_conversaciones_chat() -> dict[str, Any]:
+    """Vacia todo el historial de conversaciones del chat."""
+    return historial_chat.eliminar_todas_conversaciones()
+
+
 @app.post("/api/codigo/asistente")
 def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
     """Chat Automatico todo-en-uno: interpreta el mensaje, guarda historial y ejecuta la accion real."""
