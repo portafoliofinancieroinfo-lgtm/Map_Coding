@@ -729,6 +729,7 @@ export interface SolicitudExportarRender {
   tipo_imagen: TipoImagenExportacion;
   nombre_archivo?: string;
   device_scale_factor?: EscalaDispositivoExportacion;
+  colores?: Partial<Record<"fondo" | "texto" | "primario" | "acento", string>>;
 }
 
 export interface DimensionesRender {

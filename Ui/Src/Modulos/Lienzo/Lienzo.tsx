@@ -23,6 +23,7 @@ import {
   type TipoImagenExportacion,
 } from "../../Base/api";
 import type { PiezaActiva } from "../../Base/tipos";
+import { clasesColores, variablesColores } from "../../Base/colores";
 import { BarraFormatos } from "./-barra-formatos";
 import { InspectorLienzo } from "./-inspector";
 
@@ -191,6 +192,7 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
       etiqueta: pieza.etiqueta,
       variante: pieza.variante,
       tema: pieza.contraste_claro ? "claro" : "oscuro",
+      colores: pieza.colores,
       tipo_imagen: tipoImagen,
       device_scale_factor: escala,
     });
@@ -261,7 +263,8 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
           <article
             className={`pieza-preview ${claseFormato(pieza.formato)} ${
               pieza.contraste_claro ? "pieza-tema-claro" : "pieza-tema-oscuro"
-            } ${pieza.variante === "B" ? "pieza-variante-b" : ""}`}
+            } ${pieza.variante === "B" ? "pieza-variante-b" : ""} ${clasesColores(pieza.colores)}`}
+            style={variablesColores(pieza.colores)}
           >
             <div>
               <span className="pieza-badge">{pieza.etiqueta || "MAP STUDIO"}</span>

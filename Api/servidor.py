@@ -10,9 +10,9 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
-from Backend import base_datos, cola_gpu, rutas
+from Backend import base_datos, cola_gpu, colores, rutas
 from Modulos.Diseno import gestor_plantillas, tokens
 from Modulos.Flujos import kanban
 from Modulos.Mcp import servidor_mcp
@@ -79,6 +79,17 @@ class RenderEntrada(BaseModel):
     tipo_imagen: Literal["png", "webp"] = Field(default="png")
     nombre_archivo: str | None = Field(default=None)
     device_scale_factor: int = Field(default=1, ge=1, le=3)
+    colores: dict[str, str] | None = Field(default=None)
+
+    @field_validator("colores")
+    @classmethod
+    def _validar_colores(cls, valor: dict[str, str] | None) -> dict[str, str] | None:
+        if valor is None:
+            return None
+        for clave, hexa in valor.items():
+            if clave not in colores.CLAVES_COLOR_PIEZA or colores.normalizar_hex(hexa) is None:
+                raise ValueError(f"Color invalido '{clave}': usa fondo, texto, primario o acento en #RRGGBB.")
+        return valor
 
 
 class CopyEntrada(BaseModel):

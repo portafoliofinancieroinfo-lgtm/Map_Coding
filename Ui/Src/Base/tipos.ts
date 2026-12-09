@@ -29,6 +29,9 @@ export interface SaludServidor {
   modo_offline?: boolean;
 }
 
+export type ClaveColorPieza = "fondo" | "texto" | "primario" | "acento";
+export type ColoresPieza = Partial<Record<ClaveColorPieza, string>>;
+
 export interface PiezaActiva {
   codigo: string;
   arquetipo: ArquetipoEstetico;
@@ -39,6 +42,8 @@ export interface PiezaActiva {
   subtitulo: string;
   cta: string;
   contraste_claro: boolean;
+  /** Colores elegidos por el usuario; los que falten usan el tema. */
+  colores?: ColoresPieza;
 }
 
 export interface PlantillaEstudio {

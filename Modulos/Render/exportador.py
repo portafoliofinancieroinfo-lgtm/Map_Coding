@@ -6,7 +6,7 @@ import io
 from pathlib import Path
 from typing import Any
 
-from Backend import rutas
+from Backend import colores as colores_backend, rutas
 
 DIMENSIONES_FORMATO: dict[str, tuple[int, int]] = {
     "4:5": (1080, 1350),
@@ -58,6 +58,26 @@ def compilar_html_pieza(datos_pieza: dict[str, Any], tokens_css: str) -> str:
     fondo_cta = "var(--m13-azul-primario, #206FE3)" if variante == "A" else "var(--m13-acento-magenta, #F9AFED)"
     color_cta = "#FFFFFF" if variante == "A" else "#0D043A"
 
+    # Colores elegidos por el usuario: solo '#RRGGBB' valido llega al CSS.
+    colores = {
+        k: hexa
+        for k in colores_backend.CLAVES_COLOR_PIEZA
+        if (hexa := colores_backend.normalizar_hex((datos_pieza.get("colores") or {}).get(k)))
+    }
+    if "fondo" in colores:
+        fondo_principal = colores["fondo"]
+    if "texto" in colores:
+        color_texto = colores["texto"]
+        color_subtexto = f"color-mix(in srgb, {colores['texto']} 80%, transparent)"
+    if "acento" in colores:
+        color_kicker = colores["acento"]
+        fondo_kicker = f"color-mix(in srgb, {colores['acento']} 18%, transparent)"
+    cta_personalizado = colores.get("primario") if variante == "A" else colores.get("acento")
+    if cta_personalizado:
+        fondo_cta = cta_personalizado
+        color_cta = colores_backend.texto_legible_sobre(cta_personalizado)
+
+    color_pulso = colores.get("acento", "var(--m13-acento-magenta, #F9AFED)")
     tam_titular = "76px" if formato == "16:9" else ("72px" if formato == "landing" else ("74px" if es_vertical_alto else "68px"))
     tam_subtitulo = "30px" if formato in ("16:9", "9:16") else "28px"
     padding_lienzo = "76px 88px" if es_horizontal else ("110px 76px" if es_vertical_alto else "84px 76px")
@@ -128,8 +148,8 @@ def compilar_html_pieza(datos_pieza: dict[str, Any], tokens_css: str) -> str:
       width: 12px;
       height: 12px;
       border-radius: 999px;
-      background: var(--m13-acento-magenta, #F9AFED);
-      box-shadow: 0 0 18px rgba(249, 175, 237, 0.75);
+      background: {color_pulso};
+      box-shadow: 0 0 18px color-mix(in srgb, {color_pulso} 75%, transparent);
     }}
     .tarjeta {{
       position: relative;

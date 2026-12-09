@@ -641,3 +641,58 @@ textarea {
     grid-column: span 1;
   }
 }
+
+/* Colores personalizados de la pieza (variables --pc-* puestas desde el inspector) */
+.pieza-c-fondo {
+  background: var(--pc-fondo);
+}
+
+.pieza-c-texto {
+  color: var(--pc-texto);
+}
+
+.pieza-c-texto .pieza-pie {
+  border-top-color: color-mix(in srgb, var(--pc-texto) 25%, transparent);
+}
+
+.pieza-c-acento .pieza-badge {
+  color: var(--pc-acento);
+  border-color: var(--pc-acento);
+  background: color-mix(in srgb, var(--pc-acento) 16%, transparent);
+}
+
+.pieza-c-primario:not(.pieza-variante-b) .pieza-cta {
+  background: var(--pc-primario);
+  color: var(--pc-primario-texto);
+}
+
+.pieza-c-acento.pieza-variante-b .pieza-cta {
+  background: var(--pc-acento);
+  color: var(--pc-acento-texto);
+}
+
+.selector-colores {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.selector-colores label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--fuente-mono);
+  font-size: 11px;
+  color: var(--color-texto-frio);
+}
+
+.selector-colores input[type="color"] {
+  width: 100%;
+  height: 34px;
+  padding: 0;
+  border: var(--borde-oscuro);
+  border-radius: var(--radio-control);
+  background: transparent;
+  cursor: pointer;
+}

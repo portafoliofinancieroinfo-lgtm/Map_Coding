@@ -17,6 +17,7 @@ import type {
   RespuestaValidarMarca,
   TipoImagenExportacion,
 } from "../../Base/api";
+import { CLAVES_COLOR, coloresPorDefecto } from "../../Base/colores";
 import type { ArquetipoEstetico, PiezaActiva } from "../../Base/tipos";
 
 interface PropsInspector {
@@ -186,6 +187,39 @@ export function InspectorLienzo({
               : "Alternar contraste claro Questrade"}
           </span>
         </button>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <strong style={{ fontSize: "13px" }}>Colores</strong>
+            {pieza.colores && Object.keys(pieza.colores).length > 0 && (
+              <button
+                type="button"
+                className="boton-secundario"
+                style={{ fontSize: "11px", padding: "3px 8px" }}
+                onClick={() => onActualizar({ colores: undefined })}
+              >
+                Restablecer
+              </button>
+            )}
+          </div>
+          <div className="selector-colores">
+            {CLAVES_COLOR.map(({ clave, nombre }) => (
+              <label key={clave}>
+                <input
+                  type="color"
+                  aria-label={`Color de ${nombre.toLowerCase()}`}
+                  value={(pieza.colores?.[clave] ?? coloresPorDefecto(pieza.contraste_claro)[clave]).toLowerCase()}
+                  onChange={(evento) =>
+                    onActualizar({
+                      colores: { ...pieza.colores, [clave]: evento.target.value.toUpperCase() },
+                    })
+                  }
+                />
+                {nombre}
+              </label>
+            ))}
+          </div>
+        </div>
 
         <div
           style={{

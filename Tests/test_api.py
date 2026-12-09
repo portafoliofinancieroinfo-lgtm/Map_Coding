@@ -771,3 +771,37 @@ def test_decodificar_audio_a_float32_16k(tmp_path: Path) -> None:
     audio = procesador._decodificar_audio(tono)
     assert str(audio.dtype) == "float32"
     assert abs(len(audio) - 16000) < 200  # 1 s a 16 kHz mono
+
+
+def test_render_colores_personalizados(tmp_path: Path, monkeypatch) -> None:
+    html_pieza = exportador.compilar_html_pieza(
+        {
+            "titular": "Hola",
+            "cta": "Ir",
+            "etiqueta": "X",
+            "variante": "A",
+            "colores": {"fondo": "#112233", "texto": "#ffeedd", "primario": "#FFD400", "acento": "#00FF88"},
+        },
+        "",
+    )
+    for esperado in ("#112233", "#FFEEDD", "#FFD400", "#00FF88"):
+        assert esperado in html_pieza
+    # Primario claro -> texto oscuro del boton para mantener legibilidad.
+    assert "color: #0D043A;" in html_pieza
+
+    # Un valor que no sea #RRGGBB nunca llega al CSS.
+    inyectado = exportador.compilar_html_pieza(
+        {"titular": "x", "colores": {"fondo": "red;}</style><script>1</script>"}}, ""
+    )
+    assert "<script>1" not in inyectado
+
+    monkeypatch.setattr(rutas, "DB_PATH", tmp_path / "c.db")
+    with TestClient(app) as cliente:
+        malo = cliente.post(
+            "/api/render/exportar", json={"titular": "x", "colores": {"fondo": "rojo"}}
+        )
+        assert malo.status_code == 422
+        desconocido = cliente.post(
+            "/api/render/exportar", json={"titular": "x", "colores": {"borde": "#FFFFFF"}}
+        )
+        assert desconocido.status_code == 422
