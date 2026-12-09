@@ -71,6 +71,155 @@ def detectar_proveedores() -> dict[str, dict[str, Any]]:
     }
 
 
+def listar_modelos_ollama() -> list[dict[str, Any]]:
+    """Lista los modelos locales instalados en Ollama consultando /api/tags."""
+    try:
+        with urllib.request.urlopen(f"{URL_OLLAMA}/api/tags", timeout=2) as resp:
+            datos = json.loads(resp.read().decode("utf-8"))
+    except (OSError, ValueError):
+        return []
+    salida: list[dict[str, Any]] = []
+    for item in datos.get("models", []):
+        if not isinstance(item, dict):
+            continue
+        nombre = str(item.get("name") or "").strip()
+        if nombre:
+            salida.append({
+                "nombre": nombre,
+                "tamano_bytes": int(item.get("size") or 0),
+            })
+    return salida
+
+
+def clasificar_tarea_chat(mensaje: str, modo: str = "auto") -> str:
+    """Clasifica la tarea del mensaje en tool_calling, codigo, diseno o redactar."""
+    bajo = (mensaje or "").lower()
+    if modo == "agente" or any(
+        p in bajo
+        for p in (
+            "corregir",
+            "corrige",
+            "editar",
+            "edita",
+            "aplicar cambio",
+            "aplica el cambio",
+            "arreglar",
+            "arregla",
+            "refactor",
+            "auditar",
+            "herramienta",
+            "mcp",
+        )
+    ):
+        return "tool_calling"
+    if any(
+        p in bajo
+        for p in (
+            "codigo",
+            "código",
+            "bug",
+            "error",
+            "funcion",
+            "función",
+            "endpoint",
+            "python",
+            "react",
+            "typescript",
+            "sql",
+            "diff",
+            "test",
+            "api",
+        )
+    ):
+        return "codigo"
+    if any(
+        p in bajo
+        for p in (
+            "diseno",
+            "diseño",
+            "ui",
+            "css",
+            "paleta",
+            "color",
+            "tipografia",
+            "tipografía",
+            "layout",
+            "imagen",
+            "plantilla",
+            "landing",
+            "visual",
+        )
+    ):
+        return "diseno"
+    return "redactar"
+
+
+_PRIORIDAD_OLLAMA: dict[str, tuple[str, ...]] = {
+    "tool_calling": ("qwen2.5-coder", "qwen2.5", "qwen3", "deepseek-coder", "codellama", "llama3.1", "llama3.2", "mistral"),
+    "codigo": ("qwen2.5-coder", "qwen2.5", "qwen3", "deepseek-coder", "codellama", "llama3.1", "llama3.2", "mistral"),
+    "diseno": ("gemma3", "llava", "minicpm", "qwen2.5-vl", "qwen2.5"),
+    "redactar": ("qwen2.5", "gemma3", "llama3", "mistral"),
+}
+
+_RAZON_TAREA: dict[str, str] = {
+    "tool_calling": "tool calling y edicion segura",
+    "codigo": "analisis y generacion de codigo",
+    "diseno": "diseno visual y UI",
+    "redactar": "redaccion en espanol",
+}
+
+
+def seleccionar_modelo_ollama(
+    mensaje: str,
+    modelo_solicitado: str | None = None,
+    modo: str = "auto",
+    modelos_instalados: list[str] | None = None,
+) -> dict[str, Any]:
+    """Elige el mejor modelo Ollama local para la tarea o respeta el elegido manualmente."""
+    tarea = clasificar_tarea_chat(mensaje, modo)
+    disponibles = (
+        [m.strip() for m in modelos_instalados if m and m.strip()]
+        if modelos_instalados is not None
+        else [m["nombre"] for m in listar_modelos_ollama()]
+    )
+
+    solicitado = (modelo_solicitado or "").strip()
+    if solicitado and solicitado.lower() != "auto":
+        return {
+            "modelo": solicitado,
+            "automatico": False,
+            "tarea": tarea,
+            "motivo": f"Modelo elegido manualmente ({solicitado}).",
+            "disponibles": disponibles,
+        }
+
+    elegido: str | None = None
+    for prefijo in _PRIORIDAD_OLLAMA.get(tarea, _PRIORIDAD_OLLAMA["redactar"]):
+        for nombre in disponibles:
+            if prefijo in nombre.lower():
+                elegido = nombre
+                break
+        if elegido:
+            break
+
+    if not elegido:
+        elegido = disponibles[0] if disponibles else MODELO_REDACCION_DEFECTO
+
+    razon = _RAZON_TAREA.get(tarea, "tarea general")
+    if disponibles:
+        motivo = f"Automatico eligio {elegido} para {razon} entre {len(disponibles)} modelo(s) local(es)."
+    else:
+        motivo = f"Automatico uso el modelo por defecto {elegido} para {razon} (sin lista activa de Ollama)."
+
+    return {
+        "modelo": elegido,
+        "automatico": True,
+        "tarea": tarea,
+        "motivo": motivo,
+        "disponibles": disponibles,
+    }
+
+
 def obtener_snippets_mcp() -> dict[str, Any]:
     """Genera configuraciones MCP listas para copiar en Gemini CLI y Claude."""
     raiz = str(RAIZ)

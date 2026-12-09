@@ -521,7 +521,7 @@ def test_fase5_mcp_exportar_web_y_auto_iterar(tmp_path: Path, monkeypatch) -> No
         assert rpc_init["result"]["serverInfo"]["name"] == "map_studio_mcp"
 
         rpc_list = servidor_mcp.manejar_mensaje_mcp({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-        assert len(rpc_list["result"]["tools"]) == 12
+        assert len(rpc_list["result"]["tools"]) == 15
 
         rpc_call = servidor_mcp.manejar_mensaje_mcp(
             {
@@ -1575,7 +1575,7 @@ def test_mcp_validacion_esquema_y_auditoria(tmp_path: Path, monkeypatch) -> None
     base_datos.inicializar_bd(db_temporal)
 
     herrs = servidor_mcp.herramientas_para_ollama()
-    assert 1 <= len(herrs) <= 6
+    assert 1 <= len(herrs) <= 9
     assert servidor_mcp.es_herramienta_escritura("exportar_pieza") is True
     assert servidor_mcp.es_herramienta_escritura("listar_plantillas") is False
 
@@ -1661,3 +1661,168 @@ def test_agente_stream_tool_calling_y_confirmacion(tmp_path: Path, monkeypatch) 
         assert len(conv["mensajes"]) == 2
         aud = cliente.get("/api/mcp/auditoria").json()["auditoria"]
         assert any(a["herramienta"] == "planificar_repurposing" and a["escritura"] is True for a in aud)
+
+
+def test_selector_modelo_automatico_y_manual() -> None:
+    """Valida seleccion automatica por tarea y respeto de seleccion manual."""
+    from Modulos.Codigo import proveedores_ia
+
+    instalados = ["gemma3:4b", "qwen2.5:7b"]
+    sel_codigo = proveedores_ia.seleccionar_modelo_ollama(
+        "Corrige el bug en este endpoint python",
+        modelo_solicitado="auto",
+        modo="auto",
+        modelos_instalados=instalados,
+    )
+    assert sel_codigo["automatico"] is True
+    assert sel_codigo["modelo"] == "qwen2.5:7b"
+    assert "qwen2.5:7b" in sel_codigo["motivo"]
+
+    sel_diseno = proveedores_ia.seleccionar_modelo_ollama(
+        "Mejora la paleta visual y el css de la landing",
+        modelo_solicitado="auto",
+        modo="auto",
+        modelos_instalados=instalados,
+    )
+    assert sel_diseno["automatico"] is True
+    assert sel_diseno["modelo"] == "gemma3:4b"
+
+    sel_manual = proveedores_ia.seleccionar_modelo_ollama(
+        "Corrige este bug",
+        modelo_solicitado="gemma3:4b",
+        modo="agente",
+        modelos_instalados=instalados,
+    )
+    assert sel_manual["automatico"] is False
+    assert sel_manual["modelo"] == "gemma3:4b"
+
+
+def test_validar_carpeta_y_motores_mcp(tmp_path: Path, monkeypatch) -> None:
+    """Valida /api/sistema/validar-carpeta y activar/desactivar motores MCP."""
+    db_temporal = tmp_path / "test_motores.db"
+    datos_tmp = tmp_path / "Datos"
+    datos_tmp.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    monkeypatch.setattr(rutas, "DATOS", datos_tmp)
+    base_datos.inicializar_bd(db_temporal)
+
+    carpeta_ok = tmp_path / "ProyectoDemo"
+    carpeta_ok.mkdir()
+    carpeta_no = tmp_path / "NoExiste"
+
+    with TestClient(app) as cliente:
+        r_ok = cliente.post("/api/sistema/validar-carpeta", json={"ruta": str(carpeta_ok)})
+        assert r_ok.status_code == 200
+        assert r_ok.json()["valida"] is True
+
+        r_no = cliente.post("/api/sistema/validar-carpeta", json={"ruta": str(carpeta_no)})
+        assert r_no.status_code == 200
+        assert r_no.json()["valida"] is False
+
+        r_stream_bad = cliente.post(
+            "/api/chat/stream",
+            json={"mensaje": "Hola", "ruta_app": str(carpeta_no)},
+        )
+        assert r_stream_bad.status_code == 400
+
+        motores = cliente.get("/api/mcp/motores").json()["motores"]
+        assert any(m["id"] == "codigo" and m["activo"] is True for m in motores)
+
+        off = cliente.patch("/api/mcp/motores/codigo", json={"activo": False})
+        assert off.status_code == 200
+        assert off.json()["motor"]["activo"] is False
+        assert off.json()["motor"]["estado"] == "desactivado"
+
+        nombres_ollama = [h["function"]["name"] for h in servidor_mcp.herramientas_para_ollama()]
+        assert "editar_archivo_proyecto" not in nombres_ollama
+        res_bloq = servidor_mcp.ejecutar_herramienta_mcp("leer_archivo_proyecto", {"ruta_relativa": "a.py"})
+        assert res_bloq["ok"] is False
+
+        on = cliente.patch("/api/mcp/motores/codigo", json={"activo": True})
+        assert on.status_code == 200
+        assert on.json()["motor"]["activo"] is True
+        nombres_ollama_on = [h["function"]["name"] for h in servidor_mcp.herramientas_para_ollama()]
+        assert "editar_archivo_proyecto" in nombres_ollama_on
+
+
+def test_agente_edicion_con_diff_y_confirmacion(tmp_path: Path, monkeypatch) -> None:
+    """Reproduce y verifica lectura + diff + confirmacion interactiva de edicion de archivo."""
+    import threading
+    from Api import servidor as servidor_modulo
+    from Modulos.Codigo import agente_stream, proveedores_ia
+
+    db_temporal = tmp_path / "test_edicion.db"
+    datos_tmp = tmp_path / "Datos"
+    datos_tmp.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    monkeypatch.setattr(rutas, "DATOS", datos_tmp)
+    base_datos.inicializar_bd(db_temporal)
+
+    proyecto = tmp_path / "MiApp"
+    proyecto.mkdir()
+    archivo = proyecto / "app.py"
+    archivo.write_text("def suma(a, b):\n    return a - b\n", encoding="utf-8")
+
+    monkeypatch.setattr(proveedores_ia, "listar_modelos_ollama", lambda: [{"nombre": "qwen2.5:7b", "tamano_bytes": 1}])
+    monkeypatch.setattr(servidor_modulo, "_asegurar_ia", lambda: None)
+
+    paso = {"n": 0}
+
+    async def _mock_stream(modelo, mensajes, herramientas=None, **_kwargs):
+        paso["n"] += 1
+        if paso["n"] == 1:
+            yield {
+                "message": {
+                    "content": "",
+                    "tool_calls": [{"function": {"name": "leer_archivo_proyecto", "arguments": {"ruta_relativa": "app.py"}}}],
+                }
+            }
+        elif paso["n"] == 2:
+            yield {
+                "message": {
+                    "content": "",
+                    "tool_calls": [
+                        {
+                            "function": {
+                                "name": "editar_archivo_proyecto",
+                                "arguments": {
+                                    "ruta_relativa": "app.py",
+                                    "buscar": "return a - b",
+                                    "reemplazar": "return a + b",
+                                },
+                            }
+                        }
+                    ],
+                }
+            }
+        else:
+            yield {"message": {"content": "Correccion aplicada."}}
+
+    monkeypatch.setattr(agente_stream, "chat_stream_ollama", _mock_stream)
+
+    with TestClient(app) as cliente:
+        eventos = []
+        with cliente.stream(
+            "POST",
+            "/api/chat/stream",
+            json={"mensaje": "Corrige la funcion suma en app.py", "ruta_app": str(proyecto)},
+        ) as resp:
+            assert resp.status_code == 200
+            for linea in resp.iter_lines():
+                if linea.startswith("data: "):
+                    ev = json.loads(linea[6:])
+                    eventos.append(ev)
+                    if ev.get("tipo") == "pedir_confirmacion":
+                        assert "-    return a - b" in ev.get("diff", "")
+                        assert "+    return a + b" in ev.get("diff", "")
+                        # El archivo aun no debe haberse modificado antes de aprobar
+                        assert "return a - b" in archivo.read_text(encoding="utf-8")
+                        threading.Thread(
+                            target=lambda cid=ev["id"]: cliente.post(f"/api/chat/confirmar/{cid}", json={"aprobar": True}),
+                            daemon=True,
+                        ).start()
+
+        inicio = next(e for e in eventos if e["tipo"] == "inicio")
+        assert inicio["modelo_elegido"] == "qwen2.5:7b"
+        assert inicio["automatico"] is True
+        assert "return a + b" in archivo.read_text(encoding="utf-8")

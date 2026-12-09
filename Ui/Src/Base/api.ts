@@ -12,6 +12,8 @@ import type {
   HerramientaMcp,
   MapaCanalesPublicacion,
   MarcaEstudio,
+  ModeloOllamaInfo,
+  MotorMcp,
   PiezaGuardada,
   PlantillaEstudio,
   ReferenteWeb,
@@ -36,6 +38,8 @@ import type {
   RespuestaRepurposing,
   RespuestaTareas,
   ResultadoContrasteWcag,
+  ResultadoElegirCarpeta,
+  ResultadoValidarCarpeta,
   ResumenAnalisisReferente,
   SaludServidor,
   SolicitudAsistente,
@@ -810,6 +814,7 @@ export async function consultarAsistenteEstudio(
     mensaje: datos.mensaje.trim(),
     ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
     ...(datos.proveedor ? { proveedor: datos.proveedor } : {}),
+    ...(datos.modelo ? { modelo: datos.modelo } : {}),
     ...(datos.modo ? { modo: datos.modo } : {}),
     ...(typeof datos.ejecutar_swarm_ia === "boolean"
       ? { ejecutar_swarm_ia: datos.ejecutar_swarm_ia }
@@ -837,6 +842,10 @@ export async function consultarAsistenteEstudio(
     sugerencias: textos(crudo.sugerencias),
     conversacion_id:
       typeof crudo.conversacion_id === "number" ? crudo.conversacion_id : undefined,
+    modelo_elegido:
+      typeof crudo.modelo_elegido === "string" ? crudo.modelo_elegido : undefined,
+    motivo_modelo:
+      typeof crudo.motivo_modelo === "string" ? crudo.motivo_modelo : undefined,
   }));
 }
 
@@ -987,4 +996,42 @@ export async function responderConfirmacionChat(
     `/api/chat/confirmar/${confirmacionId}`,
     { aprobar }
   );
+}
+
+export async function listarModelosOllama(): Promise<ResultadoApi<ModeloOllamaInfo[]>> {
+  const res = await llamarApi<{ modelos: ModeloOllamaInfo[] }>("/api/codigo/modelos-ollama");
+  return transformar(res, (crudo) => (Array.isArray(crudo.modelos) ? crudo.modelos : []));
+}
+
+export function elegirCarpetaSistema(
+  rutaInicial?: string
+): Promise<ResultadoApi<ResultadoElegirCarpeta>> {
+  return enviarJson<ResultadoElegirCarpeta>("/api/sistema/elegir-carpeta", {
+    ruta: rutaInicial?.trim() || "",
+  });
+}
+
+export function validarCarpetaSistema(
+  ruta: string
+): Promise<ResultadoApi<ResultadoValidarCarpeta>> {
+  return enviarJson<ResultadoValidarCarpeta>("/api/sistema/validar-carpeta", {
+    ruta: ruta.trim(),
+  });
+}
+
+export async function listarMotoresMcp(): Promise<ResultadoApi<MotorMcp[]>> {
+  const res = await llamarApi<{ motores: MotorMcp[] }>("/api/mcp/motores");
+  return transformar(res, (crudo) => (Array.isArray(crudo.motores) ? crudo.motores : []));
+}
+
+export async function actualizarMotorMcp(
+  motorId: string,
+  activo: boolean
+): Promise<ResultadoApi<MotorMcp>> {
+  const res = await enviarJson<{ motor: MotorMcp }>(
+    `/api/mcp/motores/${encodeURIComponent(motorId)}`,
+    { activo },
+    "PATCH"
+  );
+  return transformar(res, (crudo) => crudo.motor);
 }

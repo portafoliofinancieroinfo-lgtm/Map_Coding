@@ -547,6 +547,39 @@ def obtener_auditoria_mcp(limite: int = 50) -> dict[str, Any]:
     return {"auditoria": servidor_mcp.listar_auditoria_herramientas(limite=limite)}
 
 
+class MotorMcpActualizarEntrada(BaseModel):
+    activo: bool
+
+
+class CarpetaEntrada(BaseModel):
+    ruta: str = Field(default="")
+
+
+@app.get("/api/mcp/motores")
+def listar_motores_mcp_endpoint() -> dict[str, Any]:
+    """Lista los motores MCP con su estado activo/desactivado y herramientas."""
+    return {"motores": servidor_mcp.listar_motores_mcp()}
+
+
+@app.patch("/api/mcp/motores/{motor_id}")
+def actualizar_motor_mcp_endpoint(motor_id: str, datos: MotorMcpActualizarEntrada) -> dict[str, Any]:
+    """Activa o desactiva un motor MCP."""
+    return {"motor": servidor_mcp.actualizar_motor_mcp(motor_id, datos.activo)}
+
+
+@app.post("/api/sistema/elegir-carpeta")
+async def elegir_carpeta_sistema(datos: CarpetaEntrada | None = None) -> dict[str, Any]:
+    """Abre el selector nativo de carpetas del sistema operativo."""
+    ruta_inicial = datos.ruta if datos else None
+    return await asyncio.to_thread(explorador.elegir_carpeta_nativa, ruta_inicial)
+
+
+@app.post("/api/sistema/validar-carpeta")
+def validar_carpeta_sistema(datos: CarpetaEntrada) -> dict[str, Any]:
+    """Valida si una ruta de carpeta existe en el sistema."""
+    return explorador.validar_carpeta_proyecto(datos.ruta)
+
+
 @app.post("/api/diseno/exportar-web")
 def exportar_kit_web_diseno(datos: ExportarWebEntrada) -> dict[str, Any]:
     """Exporta tokens_m13.css y tokens_estudio.json hacia <ruta_destino>/Map_Studio_Tokens/."""
@@ -687,6 +720,7 @@ class AsistenteEntrada(BaseModel):
     mensaje: str = Field(default="")
     ruta_app: str | None = Field(default=None)
     proveedor: str = Field(default="ollama")
+    modelo: str | None = Field(default=None)
     ejecutar_swarm_ia: bool = Field(default=False)
     modo: str = Field(default="auto", pattern="^(auto|plan|swarm)$")
     aplicar_archivos: bool = Field(default=False)
@@ -761,6 +795,12 @@ def obtener_proveedores_codigo() -> dict[str, Any]:
         "proveedores": proveedores_ia.detectar_proveedores(),
         "snippets_mcp": proveedores_ia.obtener_snippets_mcp(),
     }
+
+
+@app.get("/api/codigo/modelos-ollama")
+def obtener_modelos_ollama() -> dict[str, Any]:
+    """Lista los modelos locales instalados en Ollama."""
+    return {"modelos": proveedores_ia.listar_modelos_ollama()}
 
 
 @app.get("/api/codigo/arquetipos")
@@ -851,6 +891,7 @@ class ChatStreamEntrada(BaseModel):
     conversacion_id: int | None = Field(default=None)
     proveedor: str = Field(default="ollama")
     modelo: str | None = Field(default=None)
+    ruta_app: str | None = Field(default=None)
     modulo: str | None = Field(default=None)
     sistema_prompt: str | None = Field(default=None)
     auto_aprobar: bool = Field(default=False)
@@ -873,18 +914,40 @@ async def chat_stream_endpoint(datos: ChatStreamEntrada):
     if not mensaje:
         raise HTTPException(status_code=400, detail="El mensaje no puede estar vacio.")
 
+    ruta_app_limpia = (datos.ruta_app or "").strip() or None
+    if ruta_app_limpia:
+        validacion_ruta = explorador.validar_carpeta_proyecto(ruta_app_limpia)
+        if not validacion_ruta["valida"]:
+            raise HTTPException(status_code=400, detail=validacion_ruta["error"] or "Carpeta de proyecto invalida.")
+        ruta_app_limpia = validacion_ruta["ruta"]
+
+    seleccion_modelo: dict[str, Any] | None = None
+    if datos.proveedor == "ollama":
+        seleccion_modelo = proveedores_ia.seleccionar_modelo_ollama(
+            mensaje=mensaje,
+            modelo_solicitado=datos.modelo,
+            modo="agente",
+        )
+
     conv_id = datos.conversacion_id
     sistema_conv = ""
     if conv_id is not None:
         conv_actual = historial_chat.obtener_conversacion(conv_id)
         sistema_conv = str(conv_actual.get("sistema_prompt") or "")
-        if datos.sistema_prompt is not None:
-            historial_chat.actualizar_conversacion(conv_id, sistema_prompt=datos.sistema_prompt, proveedor=datos.proveedor)
-            sistema_conv = datos.sistema_prompt.strip()
+        if datos.sistema_prompt is not None or ruta_app_limpia is not None:
+            historial_chat.actualizar_conversacion(
+                conv_id,
+                sistema_prompt=datos.sistema_prompt,
+                proveedor=datos.proveedor,
+                ruta_app=ruta_app_limpia,
+            )
+            if datos.sistema_prompt is not None:
+                sistema_conv = datos.sistema_prompt.strip()
     else:
         creada = historial_chat.crear_conversacion(
             titulo=mensaje[:60].replace("\n", " ").strip() or "Chat Agente",
             proveedor=datos.proveedor,
+            ruta_app=ruta_app_limpia or "",
             sistema_prompt=datos.sistema_prompt or "",
         )
         conv_id = int(creada["id"])
@@ -902,7 +965,17 @@ async def chat_stream_endpoint(datos: ChatStreamEntrada):
         def _sse(evento: dict[str, Any]) -> str:
             return f"data: {json.dumps(evento, ensure_ascii=False)}\n\n"
 
-        yield _sse({"tipo": "inicio", "conversacion_id": conv_id})
+        evento_inicio: dict[str, Any] = {"tipo": "inicio", "conversacion_id": conv_id}
+        if seleccion_modelo is not None:
+            evento_inicio.update(
+                {
+                    "modelo_elegido": seleccion_modelo["modelo"],
+                    "motivo_modelo": seleccion_modelo["motivo"],
+                    "automatico": seleccion_modelo["automatico"],
+                    "tarea": seleccion_modelo["tarea"],
+                }
+            )
+        yield _sse(evento_inicio)
         texto_acumulado: list[str] = []
         herramientas_usadas: list[dict[str, Any]] = []
 
@@ -927,30 +1000,70 @@ async def chat_stream_endpoint(datos: ChatStreamEntrada):
             cola: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
             loop = asyncio.get_running_loop()
 
-            async def _confirmar(nombre: str, args: dict[str, Any]) -> bool:
+            def _inyectar_ruta(nombre: str, args: dict[str, Any]) -> dict[str, Any]:
+                copia = dict(args)
+                if ruta_app_limpia and nombre in (
+                    "explorar_proyecto",
+                    "leer_archivo_proyecto",
+                    "editar_archivo_proyecto",
+                    "analizar_app_automatico",
+                ):
+                    if not str(copia.get("ruta_app") or "").strip():
+                        copia["ruta_app"] = ruta_app_limpia
+                return copia
+
+            async def _confirmar(nombre: str, args: dict[str, Any]) -> dict[str, Any]:
+                args_eff = _inyectar_ruta(nombre, args)
+                diff_info: dict[str, Any] = {}
+                if nombre == "editar_archivo_proyecto":
+                    previa = await asyncio.to_thread(
+                        explorador.generar_diff_archivo,
+                        args_eff.get("ruta_app"),
+                        str(args_eff.get("ruta_relativa") or ""),
+                        args_eff.get("buscar"),
+                        args_eff.get("reemplazar"),
+                        args_eff.get("contenido_nuevo"),
+                    )
+                    if not previa.get("ok"):
+                        return {"aprobada": False, "error": previa.get("error") or "No se pudo generar el diff."}
+                    if not previa.get("cambios"):
+                        return {"aprobada": False, "error": "La edicion propuesta no produce cambios."}
+                    diff_info = {"diff": previa.get("diff", ""), "ruta": previa.get("ruta", "")}
+
                 if datos.auto_aprobar:
-                    return True
+                    return {"aprobada": True}
                 conf_id = uuid4().hex[:12]
                 fut: asyncio.Future[bool] = loop.create_future()
                 _CONFIRMACIONES_PENDIENTES[conf_id] = fut
                 await cola.put(
-                    {"tipo": "pedir_confirmacion", "id": conf_id, "nombre": nombre, "argumentos": args}
+                    {
+                        "tipo": "pedir_confirmacion",
+                        "id": conf_id,
+                        "nombre": nombre,
+                        "argumentos": args_eff,
+                        **diff_info,
+                    }
                 )
                 try:
-                    return bool(await asyncio.wait_for(fut, timeout=120.0))
+                    return {"aprobada": bool(await asyncio.wait_for(fut, timeout=120.0))}
                 except TimeoutError:
-                    return False
+                    return {"aprobada": False, "error": "Tiempo de espera agotado para confirmar."}
                 finally:
                     _CONFIRMACIONES_PENDIENTES.pop(conf_id, None)
 
             async def _ejecutar(nombre: str, args: dict[str, Any]) -> dict[str, Any]:
-                return await asyncio.to_thread(servidor_mcp.ejecutar_herramienta_mcp, nombre, args)
+                args_eff = _inyectar_ruta(nombre, args)
+                return await asyncio.to_thread(servidor_mcp.ejecutar_herramienta_mcp, nombre, args_eff)
 
             async def _productor() -> None:
                 try:
                     await asyncio.to_thread(_asegurar_ia)
-                    modelo_obj = (datos.modelo or "").strip() or configuracion.MODELO_REDACCION_DEFECTO
-                    herrs = servidor_mcp.herramientas_para_ollama(modulo=datos.modulo, limite=6)
+                    modelo_obj = (
+                        seleccion_modelo["modelo"]
+                        if seleccion_modelo is not None
+                        else ((datos.modelo or "").strip() or configuracion.MODELO_REDACCION_DEFECTO)
+                    )
+                    herrs = servidor_mcp.herramientas_para_ollama(modulo=datos.modulo, limite=9)
                     async for ev in agente_stream.correr_agente_stream(
                         modelo=modelo_obj,
                         historial=historial_msgs,
@@ -1155,7 +1268,7 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
     if accion == "proveedores":
         resultado = {"proveedores": proveedores_ia.detectar_proveedores(),
                      "snippets_mcp": proveedores_ia.obtener_snippets_mcp(),
-                     "herramientas_mcp": servidor_mcp.listar_herramientas()}
+                     "herramientas_mcp": servidor_mcp.listar_herramientas_mcp()}
         activos = [n for n, p in resultado["proveedores"].items() if isinstance(p, dict) and p.get("disponible")]
         return _responder(True, accion,
                           f"Motores disponibles: {', '.join(activos) or 'ninguno'}. Herramientas MCP: {len(resultado['herramientas_mcp'])}.",
@@ -1175,10 +1288,23 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
     prompt_final = "\n\n".join(bloques_prompt)
     sistema_efectivo = (datos.sistema_prompt or "").strip() or sistema_conv or _SISTEMA_ASISTENTE
 
-    respuesta = _consultar_ia(datos.proveedor, prompt_final, None, sistema_efectivo)
+    seleccion_modelo: dict[str, Any] | None = None
+    modelo_consulta = datos.modelo
+    if datos.proveedor == "ollama":
+        seleccion_modelo = proveedores_ia.seleccionar_modelo_ollama(mensaje, datos.modelo, modo=datos.modo)
+        modelo_consulta = seleccion_modelo["modelo"]
+
+    respuesta = _consultar_ia(datos.proveedor, prompt_final, modelo_consulta, sistema_efectivo)
+    if seleccion_modelo is not None and isinstance(respuesta, dict):
+        respuesta["modelo_elegido"] = seleccion_modelo["modelo"]
+        respuesta["motivo_modelo"] = seleccion_modelo["motivo"]
     if respuesta.get("ok"):
-        return _responder(True, "consulta", respuesta.get("respuesta", ""), respuesta,
-                          ["/auto", "/auditar"])
+        salida_resp = _responder(True, "consulta", respuesta.get("respuesta", ""), respuesta,
+                                 ["/auto", "/auditar"])
+        if seleccion_modelo is not None:
+            salida_resp["modelo_elegido"] = seleccion_modelo["modelo"]
+            salida_resp["motivo_modelo"] = seleccion_modelo["motivo"]
+        return salida_resp
     return _responder(False, "consulta", f"No se pudo consultar a {datos.proveedor}: {respuesta.get('error', 'error desconocido')}",
                       None, ["Prueba con otro proveedor (gemini, claude)", "/auditar"])
 
@@ -1261,6 +1387,27 @@ def _registrar_herramientas_mcp_estudio() -> None:
                 "ok": True,
                 **proveedores_ia.obtener_snippets_mcp(),
             },
+            "explorar_proyecto": lambda args: {
+                "ok": True,
+                **explorador.listar_arbol_proyecto(
+                    args.get("ruta_app"),
+                    int(args.get("profundidad", 3)),
+                ),
+            },
+            "leer_archivo_proyecto": lambda args: {
+                "ok": True,
+                **explorador.leer_archivo_proyecto(
+                    args.get("ruta_app"),
+                    str(args.get("ruta_relativa", "")),
+                ),
+            },
+            "editar_archivo_proyecto": lambda args: explorador.aplicar_edicion_archivo(
+                ruta_app=args.get("ruta_app"),
+                ruta_relativa=str(args.get("ruta_relativa", "")),
+                buscar=args.get("buscar"),
+                reemplazar=args.get("reemplazar"),
+                contenido_nuevo=args.get("contenido_nuevo"),
+            ),
         }
     )
 

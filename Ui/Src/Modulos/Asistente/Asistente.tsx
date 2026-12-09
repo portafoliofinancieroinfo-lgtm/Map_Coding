@@ -9,6 +9,7 @@ import {
   FileCheck2,
   FilePenLine,
   FolderGit2,
+  FolderOpen,
   History,
   Loader2,
   MessageSquarePlus,
@@ -17,8 +18,8 @@ import {
   Play,
   ScanSearch,
   Send,
+  Settings,
   ShieldCheck,
-  SlidersHorizontal,
   Sparkles,
   Trash2,
   User,
@@ -30,28 +31,39 @@ import {
 import {
   consultarAsistenteEstudio,
   consumirChatStream,
+  elegirCarpetaSistema,
   eliminarConversacionChat,
   listarConversacionesChat,
+  listarModelosOllama,
   obtenerConversacionChat,
   responderConfirmacionChat,
+  validarCarpetaSistema,
 } from "../../Base/api";
 import {
+  guardarModeloOllama,
   guardarProveedorIA,
+  guardarRutaProyecto,
+  leerModeloOllama,
   leerProveedorIA,
+  leerRutaProyecto,
   suscribirProveedorIA,
 } from "../../Base/preferencias";
 import type {
   BorradorChat,
   ConversacionChat,
+  ModeloOllamaInfo,
   ModoAsistente,
   ProveedorCodigo,
 } from "../../Base/tipos";
 import { MarkdownChat } from "./-markdown";
+import { MotoresMcp } from "./MotoresMcp";
 
 interface ConfirmacionPendienteUI {
   id: string;
   nombre: string;
   argumentos: Record<string, unknown>;
+  diff?: string;
+  ruta?: string;
 }
 
 interface MensajeChat {
@@ -982,7 +994,12 @@ interface PropsAsistente {
 
 export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsistente) {
   const [proveedor, setProveedor] = useState<ProveedorCodigo>(() => leerProveedorIA());
-  const [rutaApp, setRutaApp] = useState("");
+  const [modeloOllama, setModeloOllama] = useState<string>(() => leerModeloOllama());
+  const [modelosOllama, setModelosOllama] = useState<ModeloOllamaInfo[]>([]);
+  const [motivoModelo, setMotivoModelo] = useState<string>("");
+  const [rutaApp, setRutaApp] = useState<string>(() => leerRutaProyecto());
+  const [errorRuta, setErrorRuta] = useState<string | null>(null);
+  const [eligiendoCarpeta, setEligiendoCarpeta] = useState(false);
   const [modo, setModo] = useState<ModoAsistente>("auto");
   const [aplicarArchivos, setAplicarArchivos] = useState(false);
   const [entrada, setEntrada] = useState("");
@@ -993,7 +1010,7 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
   const [conversaciones, setConversaciones] = useState<ConversacionChat[]>([]);
   const [conversacionId, setConversacionId] = useState<number | null>(null);
   const [sistemaPrompt, setSistemaPrompt] = useState("");
-  const [mostrarSistema, setMostrarSistema] = useState(false);
+  const [mostrarAjustes, setMostrarAjustes] = useState(false);
   const [adjunto, setAdjunto] = useState<{ nombre: string; contenido: string } | null>(null);
   const [confirmacionPendiente, setConfirmacionPendiente] = useState<ConfirmacionPendienteUI | null>(null);
 
@@ -1008,9 +1025,55 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
     }
   }
 
+  async function refrescarModelosOllama() {
+    const res = await listarModelosOllama();
+    if (res.ok) {
+      setModelosOllama(res.datos);
+    }
+  }
+
   useEffect(() => {
     void refrescarConversaciones();
+    void refrescarModelosOllama();
   }, []);
+
+  async function manejarElegirCarpeta() {
+    if (eligiendoCarpeta || enviando) return;
+    setEligiendoCarpeta(true);
+    setErrorRuta(null);
+    try {
+      const res = await elegirCarpetaSistema(rutaApp);
+      if (!res.ok) {
+        setErrorRuta(res.error);
+        return;
+      }
+      if (res.datos.cancelado) return;
+      if (!res.datos.existe) {
+        setErrorRuta(`La carpeta elegida no existe: ${res.datos.ruta}`);
+        return;
+      }
+      setRutaApp(res.datos.ruta);
+      guardarRutaProyecto(res.datos.ruta);
+    } finally {
+      setEligiendoCarpeta(false);
+    }
+  }
+
+  function limpiarRutaProyecto() {
+    setRutaApp("");
+    setErrorRuta(null);
+    guardarRutaProyecto("");
+  }
+
+  function cambiarModeloOllama(nuevo: string) {
+    setModeloOllama(nuevo);
+    guardarModeloOllama(nuevo);
+    if (nuevo === "auto") {
+      setMotivoModelo("");
+    } else {
+      setMotivoModelo(`Modelo elegido manualmente (${nuevo}).`);
+    }
+  }
 
   async function cargarConversacion(id: number) {
     if (enviando) return;
@@ -1018,7 +1081,10 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
     if (!res.ok) return;
     const conv = res.datos;
     setConversacionId(conv.id);
-    setRutaApp(conv.ruta_app || "");
+    const rutaConv = conv.ruta_app || "";
+    setRutaApp(rutaConv);
+    guardarRutaProyecto(rutaConv);
+    setErrorRuta(null);
     setSistemaPrompt(conv.sistema_prompt || "");
     if (conv.mensajes.length === 0) {
       setMensajes([crearMensajeBienvenida()]);
@@ -1063,6 +1129,8 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
     setEntrada(borradorInicial.objetivo);
     if (borradorInicial.ruta_app !== undefined) {
       setRutaApp(borradorInicial.ruta_app);
+      guardarRutaProyecto(borradorInicial.ruta_app);
+      setErrorRuta(null);
     }
     if (borradorInicial.modo) {
       setModo(borradorInicial.modo);
@@ -1094,12 +1162,28 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
     const mensajeLimpio = (textoBruto ?? entrada).trim();
     if (!mensajeLimpio || enviando) return;
 
+    const rutaLimpia = rutaApp.trim();
+    if (rutaLimpia) {
+      const val = await validarCarpetaSistema(rutaLimpia);
+      if (!val.ok || !val.datos.valida) {
+        setErrorRuta(val.ok ? (val.datos.error || "La carpeta seleccionada no existe.") : val.error);
+        return;
+      }
+      setErrorRuta(null);
+    }
+
     const modoEfectivo = opciones?.modoForzado ?? modo;
     const ejecutarSwarmIaEfectivo =
       opciones?.ejecutarSwarmIaForzado ?? modoEfectivo === "swarm";
     const aplicarArchivosEfectivo =
       opciones?.aplicarArchivosForzado ??
       (modoEfectivo === "swarm" && tieneRutaObjetivo && aplicarArchivos);
+    const esComandoSlash = /^\/(auto|auto_mejora|automejora|auditar|plan|swarm|agent-model|mcp|proveedores)\b/i.test(
+      mensajeLimpio
+    );
+    const usarStreamAgente =
+      modoEfectivo === "agente" ||
+      (modoEfectivo === "auto" && proveedor === "ollama" && !esComandoSlash);
 
     const mensajeUsuario: MensajeChat = {
       id: crearIdMensaje(),
@@ -1115,7 +1199,7 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
     setEnviando(true);
 
     try {
-      if (modoEfectivo === "agente") {
+      if (usarStreamAgente) {
         const idAsistente = crearIdMensaje();
         setMensajes((previos) => [
           ...previos,
@@ -1137,11 +1221,16 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
               : mensajeLimpio,
             ...(conversacionId !== null ? { conversacion_id: conversacionId } : {}),
             proveedor,
+            ...(proveedor === "ollama" ? { modelo: modeloOllama } : {}),
+            ...(rutaLimpia ? { ruta_app: rutaLimpia } : {}),
             ...(sistemaPrompt.trim() ? { sistema_prompt: sistemaPrompt.trim() } : {}),
           },
           (ev) => {
             if (ev.tipo === "inicio") {
               setConversacionId(ev.conversacion_id);
+              if (ev.motivo_modelo) {
+                setMotivoModelo(ev.motivo_modelo);
+              }
             } else if (ev.tipo === "texto") {
               setMensajes((prev) =>
                 prev.map((m) => (m.id === idAsistente ? { ...m, texto: m.texto + ev.dato } : m))
@@ -1161,7 +1250,13 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
                 )
               );
             } else if (ev.tipo === "pedir_confirmacion") {
-              setConfirmacionPendiente({ id: ev.id, nombre: ev.nombre, argumentos: ev.argumentos });
+              setConfirmacionPendiente({
+                id: ev.id,
+                nombre: ev.nombre,
+                argumentos: ev.argumentos,
+                diff: ev.diff,
+                ruta: ev.ruta,
+              });
             } else if (ev.tipo === "error") {
               setMensajes((prev) =>
                 prev.map((m) =>
@@ -1190,8 +1285,9 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
 
       const resultado = await consultarAsistenteEstudio({
         mensaje: mensajeLimpio,
-        ...(rutaApp.trim() ? { ruta_app: rutaApp.trim() } : {}),
+        ...(rutaLimpia ? { ruta_app: rutaLimpia } : {}),
         proveedor,
+        ...(proveedor === "ollama" ? { modelo: modeloOllama } : {}),
         modo: modoEfectivo,
         ejecutar_swarm_ia: ejecutarSwarmIaEfectivo,
         ...(aplicarArchivosEfectivo ? { aplicar_archivos: true } : {}),
@@ -1220,6 +1316,9 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       }
 
       const resp = resultado.datos;
+      if (resp.motivo_modelo) {
+        setMotivoModelo(resp.motivo_modelo);
+      }
       if (resp.conversacion_id !== undefined) {
         setConversacionId(resp.conversacion_id);
         void refrescarConversaciones();
@@ -1289,17 +1388,55 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
             </select>
           </label>
 
-          <label className="chat-control-inline chat-control-ruta">
-            <span className="campo-etiqueta">Ruta proyecto objetivo</span>
-            <input
-              type="text"
-              className="campo-entrada"
-              value={rutaApp}
-              disabled={enviando}
-              placeholder="Vacío = Map_Studio"
-              onChange={(e) => setRutaApp(e.target.value)}
-            />
-          </label>
+          {proveedor === "ollama" && (
+            <label className="chat-control-inline">
+              <span className="campo-etiqueta">Modelo local</span>
+              <select
+                className="campo-select chat-select-proveedor"
+                value={modeloOllama}
+                disabled={enviando}
+                onChange={(e) => cambiarModeloOllama(e.target.value)}
+              >
+                <option value="auto">Automático (según tarea)</option>
+                {modelosOllama.map((m) => (
+                  <option key={m.nombre} value={m.nombre}>
+                    {m.nombre}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          <div className="chat-control-inline chat-control-ruta">
+            <span className="campo-etiqueta">Proyecto objetivo</span>
+            <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="boton-secundario"
+                disabled={enviando || eligiendoCarpeta}
+                onClick={() => void manejarElegirCarpeta()}
+              >
+                <FolderOpen size={14} />
+                <span>{eligiendoCarpeta ? "Abriendo..." : "Elegir carpeta"}</span>
+              </button>
+              <span className="celda-mono" style={{ fontSize: 12 }}>
+                {rutaApp.trim() || "Map_Studio (actual)"}
+              </span>
+              {tieneRutaObjetivo && (
+                <button
+                  type="button"
+                  className="boton-secundario"
+                  style={{ padding: "3px 6px" }}
+                  title="Volver al proyecto Map_Studio"
+                  aria-label="Limpiar carpeta seleccionada"
+                  disabled={enviando}
+                  onClick={limpiarRutaProyecto}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+          </div>
 
           <div className="chat-control-inline">
             <span className="campo-etiqueta">Modo de ejecución</span>
@@ -1349,12 +1486,12 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button
             type="button"
-            className="boton-secundario"
+            className={`boton-secundario ${mostrarAjustes ? "activo" : ""}`}
             disabled={enviando}
-            onClick={() => setMostrarSistema((v) => !v)}
+            onClick={() => setMostrarAjustes((v) => !v)}
           >
-            <SlidersHorizontal size={14} />
-            <span>Skill / Sistema</span>
+            <Settings size={14} />
+            <span>Ajustes</span>
           </button>
           <button
             type="button"
@@ -1367,6 +1504,27 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
           </button>
         </div>
       </div>
+
+      {(motivoModelo || errorRuta) && (
+        <div
+          style={{
+            padding: "6px 14px",
+            borderBottom: "var(--borde-oscuro)",
+            display: "flex",
+            justifyContent: "space-between",
+            gap: 12,
+            flexWrap: "wrap",
+            fontSize: 12,
+          }}
+        >
+          {motivoModelo && <span className="ayuda-campo" style={{ margin: 0 }}>{motivoModelo}</span>}
+          {errorRuta && (
+            <span role="alert" style={{ color: "#f87171", fontWeight: 500 }}>
+              {errorRuta}
+            </span>
+          )}
+        </div>
+      )}
 
       {conversaciones.length > 0 && (
         <div
@@ -1404,19 +1562,32 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
         </div>
       )}
 
-      {mostrarSistema && (
-        <div style={{ padding: "8px 14px", borderBottom: "var(--borde-oscuro)" }}>
-          <label className="campo-etiqueta" htmlFor="chat-sistema-prompt">
-            Instrucción de sistema / Skill para esta conversación
-          </label>
-          <input
-            id="chat-sistema-prompt"
-            type="text"
-            className="campo-entrada"
-            value={sistemaPrompt}
-            placeholder="Ej. Responde como arquitecto Python/React estricto, sin dependencias extra."
-            onChange={(e) => setSistemaPrompt(e.target.value)}
-          />
+      {mostrarAjustes && (
+        <div
+          style={{
+            padding: "12px 14px",
+            borderBottom: "var(--borde-oscuro)",
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
+            maxHeight: "55vh",
+            overflowY: "auto",
+          }}
+        >
+          <div>
+            <label className="campo-etiqueta" htmlFor="chat-sistema-prompt">
+              Instrucción de sistema / Skill para esta conversación
+            </label>
+            <input
+              id="chat-sistema-prompt"
+              type="text"
+              className="campo-entrada"
+              value={sistemaPrompt}
+              placeholder="Ej. Responde como arquitecto Python/React estricto, sin dependencias extra."
+              onChange={(e) => setSistemaPrompt(e.target.value)}
+            />
+          </div>
+          <MotoresMcp />
         </div>
       )}
 
@@ -1518,11 +1689,40 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
             </div>
             <div className="chat-burbuja burbuja-asistente" role="alertdialog" aria-label="Confirmar acción del agente">
               <p className="chat-texto" style={{ margin: "0 0 8px" }}>
-                El agente solicita permiso para ejecutar <code>{confirmacionPendiente.nombre}</code>:
+                El agente solicita permiso para ejecutar <code>{confirmacionPendiente.nombre}</code>
+                {confirmacionPendiente.ruta ? (
+                  <>
+                    {" "}
+                    sobre <code>{confirmacionPendiente.ruta}</code>
+                  </>
+                ) : null}
+                :
               </p>
-              <pre className="bloque-codigo" style={{ marginBottom: 10 }}>
-                {JSON.stringify(confirmacionPendiente.argumentos, null, 2)}
-              </pre>
+              {confirmacionPendiente.diff ? (
+                <pre
+                  className="bloque-codigo"
+                  style={{ marginBottom: 10, maxHeight: 260, overflowY: "auto", fontSize: 12 }}
+                >
+                  {confirmacionPendiente.diff.split("\n").map((linea, idx) => {
+                    const color = linea.startsWith("+") && !linea.startsWith("+++")
+                      ? "#4ade80"
+                      : linea.startsWith("-") && !linea.startsWith("---")
+                        ? "#f87171"
+                        : linea.startsWith("@@")
+                          ? "#60a5fa"
+                          : "inherit";
+                    return (
+                      <div key={idx} style={{ color }}>
+                        {linea || " "}
+                      </div>
+                    );
+                  })}
+                </pre>
+              ) : (
+                <pre className="bloque-codigo" style={{ marginBottom: 10 }}>
+                  {JSON.stringify(confirmacionPendiente.argumentos, null, 2)}
+                </pre>
+              )}
               <div style={{ display: "flex", gap: 8 }}>
                 <button
                   type="button"
@@ -1534,7 +1734,7 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
                   }}
                 >
                   <CheckCircle2 size={14} />
-                  <span>Aprobar</span>
+                  <span>{confirmacionPendiente.diff ? "Aplicar cambio" : "Aprobar"}</span>
                 </button>
                 <button
                   type="button"

@@ -11,6 +11,9 @@ MAX_PASOS = 6
 
 SISTEMA_AGENTE = (
     "Eres el agente tecnico de Map_Studio. Usa UNICAMENTE las herramientas provistas. "
+    "Cuando el usuario pida corregir, arreglar o editar codigo, primero inspecciona con explorar_proyecto o "
+    "leer_archivo_proyecto y luego propone el cambio llamando a editar_archivo_proyecto con 'buscar' y 'reemplazar' exactos "
+    "(el sistema mostrara el diff al usuario para su confirmacion antes de escribir). "
     "No inventes plantillas, rutas ni resultados. Si una herramienta falla o devuelve un error de validacion, "
     "corrige los argumentos e intentalo de nuevo, o explica con claridad que falta."
 )
@@ -94,9 +97,15 @@ async def correr_agente_stream(
             args = _normalizar_argumentos(fn.get("arguments"))
 
             if es_escritura(nombre):
-                aprobada = await confirmar(nombre, args)
+                aprobacion = await confirmar(nombre, args)
+                if isinstance(aprobacion, dict):
+                    aprobada = bool(aprobacion.get("aprobada"))
+                    motivo_rechazo = str(aprobacion.get("error") or "El usuario rechazo la accion.")
+                else:
+                    aprobada = bool(aprobacion)
+                    motivo_rechazo = "El usuario rechazo la accion."
                 if not aprobada:
-                    res = {"ok": False, "error": "El usuario rechazo la accion."}
+                    res = {"ok": False, "error": motivo_rechazo}
                 else:
                     res = await ejecutar_herramienta(nombre, args)
             else:

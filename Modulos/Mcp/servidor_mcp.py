@@ -247,16 +247,154 @@ _CATALOGO_HERRAMIENTAS_MCP: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "nombre": "explorar_proyecto",
+        "modulo": "codigo",
+        "escritura": False,
+        "descripcion": "Lista carpetas y archivos del proyecto objetivo (o Map_Studio) en solo lectura.",
+        "parametros": {"ruta_app": "string (opcional)", "profundidad": "integer (1-5)"},
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ruta_app": {"type": "string"},
+                "profundidad": {"type": "integer", "default": 3},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "nombre": "leer_archivo_proyecto",
+        "modulo": "codigo",
+        "escritura": False,
+        "descripcion": "Lee el contenido de un archivo de texto del proyecto usando ruta relativa.",
+        "parametros": {"ruta_relativa": "string", "ruta_app": "string (opcional)"},
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ruta_relativa": {"type": "string"},
+                "ruta_app": {"type": "string"},
+            },
+            "required": ["ruta_relativa"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "nombre": "editar_archivo_proyecto",
+        "modulo": "codigo",
+        "escritura": True,
+        "descripcion": "Propone y aplica una edicion en un archivo del proyecto (requiere confirmacion con diff).",
+        "parametros": {
+            "ruta_relativa": "string",
+            "buscar": "string (fragmento exacto a reemplazar)",
+            "reemplazar": "string (nuevo fragmento)",
+            "contenido_nuevo": "string (alternativa para crear o reemplazar completo)",
+            "ruta_app": "string (opcional)",
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ruta_relativa": {"type": "string"},
+                "buscar": {"type": "string"},
+                "reemplazar": {"type": "string"},
+                "contenido_nuevo": {"type": "string"},
+                "ruta_app": {"type": "string"},
+            },
+            "required": ["ruta_relativa"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 _NUCLEO_OLLAMA = (
+    "explorar_proyecto",
+    "leer_archivo_proyecto",
+    "editar_archivo_proyecto",
+    "analizar_app_automatico",
+    "auditar_estudio",
     "listar_plantillas",
     "generar_copy_marca",
     "exportar_pieza",
     "planificar_repurposing",
-    "analizar_app_automatico",
-    "auditar_estudio",
 )
+
+_MOTORES_MCP_DEFINICION: tuple[dict[str, str], ...] = (
+    {
+        "id": "codigo",
+        "nombre": "Codigo y archivos",
+        "descripcion": "Exploracion, lectura y edicion con diff de proyectos, auditoria y generacion de apps.",
+    },
+    {
+        "id": "diseno",
+        "nombre": "Diseno y plantillas",
+        "descripcion": "Plantillas JSON, render PNG/WebP, copy de marca, referentes y repurposing.",
+    },
+    {
+        "id": "general",
+        "nombre": "Multimedia y utilidades",
+        "descripcion": "Estado multimedia (FFmpeg/Whisper) y configuracion MCP para clientes externos.",
+    },
+)
+
+
+def _ruta_estado_motores_mcp() -> Any:
+    return rutas.DATOS / "mcp_motores.json"
+
+
+def _cargar_estado_motores_mcp() -> dict[str, bool]:
+    ruta_cfg = _ruta_estado_motores_mcp()
+    estado = {m["id"]: True for m in _MOTORES_MCP_DEFINICION}
+    if not ruta_cfg.is_file():
+        return estado
+    try:
+        crudo = json.loads(ruta_cfg.read_text(encoding="utf-8"))
+        if isinstance(crudo, dict):
+            for clave in estado:
+                if clave in crudo:
+                    estado[clave] = bool(crudo[clave])
+    except (OSError, json.JSONDecodeError):
+        pass
+    return estado
+
+
+def _guardar_estado_motores_mcp(estado: dict[str, bool]) -> None:
+    ruta_cfg = _ruta_estado_motores_mcp()
+    ruta_cfg.parent.mkdir(parents=True, exist_ok=True)
+    ruta_cfg.write_text(json.dumps(estado, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def listar_motores_mcp() -> list[dict[str, Any]]:
+    """Lista los motores MCP logicos, su estado activo/inactivo y sus herramientas."""
+    estado = _cargar_estado_motores_mcp()
+    salida: list[dict[str, Any]] = []
+    for meta in _MOTORES_MCP_DEFINICION:
+        mid = meta["id"]
+        activo = estado.get(mid, True)
+        herrs = [h["nombre"] for h in _CATALOGO_HERRAMIENTAS_MCP if h.get("modulo") == mid]
+        salida.append({
+            "id": mid,
+            "nombre": meta["nombre"],
+            "descripcion": meta["descripcion"],
+            "activo": activo,
+            "estado": "activo" if activo else "desactivado",
+            "herramientas": herrs,
+        })
+    return salida
+
+
+def actualizar_motor_mcp(motor_id: str, activo: bool) -> dict[str, Any]:
+    """Activa o desactiva un motor MCP y persiste el cambio en Datos/mcp_motores.json."""
+    limpio = (motor_id or "").strip().lower()
+    validos = {m["id"] for m in _MOTORES_MCP_DEFINICION}
+    if limpio not in validos:
+        raise LookupError(f"Motor MCP desconocido: {motor_id}")
+    estado = _cargar_estado_motores_mcp()
+    estado[limpio] = bool(activo)
+    _guardar_estado_motores_mcp(estado)
+    for item in listar_motores_mcp():
+        if item["id"] == limpio:
+            return item
+    raise LookupError(f"Motor MCP desconocido: {motor_id}")
 
 
 def listar_herramientas_mcp() -> list[dict[str, Any]]:
@@ -318,14 +456,21 @@ def validar_argumentos_esquema(esquema: dict[str, Any], argumentos: Any) -> str 
     return None
 
 
-def herramientas_para_ollama(modulo: str | None = None, limite: int = 6) -> list[dict[str, Any]]:
-    """Devuelve hasta `limite` herramientas en formato Ollama function calling."""
-    tope = max(1, min(limite, 6))
+def herramientas_para_ollama(modulo: str | None = None, limite: int = 9) -> list[dict[str, Any]]:
+    """Devuelve hasta `limite` herramientas activas en formato Ollama function calling."""
+    tope = max(1, min(limite, 12))
+    estado_motores = _cargar_estado_motores_mcp()
     if modulo:
-        candidatas = [h for h in _CATALOGO_HERRAMIENTAS_MCP if h.get("modulo") == modulo]
+        candidatas = [
+            h for h in _CATALOGO_HERRAMIENTAS_MCP
+            if h.get("modulo") == modulo and estado_motores.get(str(h.get("modulo", "")), True)
+        ]
     else:
         por_nombre = {h["nombre"]: h for h in _CATALOGO_HERRAMIENTAS_MCP}
-        candidatas = [por_nombre[n] for n in _NUCLEO_OLLAMA if n in por_nombre]
+        candidatas = [
+            por_nombre[n] for n in _NUCLEO_OLLAMA
+            if n in por_nombre and estado_motores.get(str(por_nombre[n].get("modulo", "")), True)
+        ]
     return [
         {
             "type": "function",
@@ -439,6 +584,13 @@ def ejecutar_herramienta_mcp(
     meta = _catalogo_por_nombre(nombre)
     if meta is None:
         return {"ok": False, "error": f"Herramienta MCP desconocida: {nombre}"}
+
+    modulo_meta = str(meta.get("modulo", ""))
+    if modulo_meta and not _cargar_estado_motores_mcp().get(modulo_meta, True):
+        err_motor = f"Motor MCP '{modulo_meta}' desactivado en Ajustes."
+        duracion = int((time.perf_counter() - inicio) * 1000)
+        registrar_auditoria_herramienta(nombre, args if isinstance(args, dict) else {}, bool(meta.get("escritura", False)), False, False, err_motor, duracion)
+        return {"ok": False, "error": err_motor}
 
     escritura = bool(meta.get("escritura", False))
     err_validacion = validar_argumentos_esquema(meta["inputSchema"], args)

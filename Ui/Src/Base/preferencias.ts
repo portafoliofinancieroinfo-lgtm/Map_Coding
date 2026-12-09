@@ -4,6 +4,8 @@ export type TemaEstudio = "grafito" | "negro" | "esmeralda" | "purpura";
 
 export const CLAVE_PROVEEDOR_IA = "map_studio_proveedor_ia";
 export const CLAVE_TEMA_ESTUDIO = "map_studio_tema";
+export const CLAVE_RUTA_PROYECTO = "map_studio_ruta_proyecto";
+export const CLAVE_MODELO_OLLAMA = "map_studio_modelo_ollama";
 export const EVENTO_PROVEEDOR_IA = "map-studio:proveedor-ia";
 
 const PROVEEDORES_VALIDOS: ProveedorCodigo[] = ["ollama", "gemini", "claude"];
@@ -74,6 +76,43 @@ export function aplicarTemaEstudio(tema: TemaEstudio): void {
   document.documentElement.dataset.tema = tema;
   try {
     window.localStorage.setItem(CLAVE_TEMA_ESTUDIO, tema);
+  } catch {
+    // Ignorar errores de almacenamiento
+  }
+}
+
+export function leerRutaProyecto(): string {
+  try {
+    return window.localStorage.getItem(CLAVE_RUTA_PROYECTO) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function guardarRutaProyecto(ruta: string): void {
+  try {
+    const limpia = ruta.trim();
+    if (limpia) {
+      window.localStorage.setItem(CLAVE_RUTA_PROYECTO, limpia);
+    } else {
+      window.localStorage.removeItem(CLAVE_RUTA_PROYECTO);
+    }
+  } catch {
+    // Ignorar errores de almacenamiento
+  }
+}
+
+export function leerModeloOllama(): string {
+  try {
+    return window.localStorage.getItem(CLAVE_MODELO_OLLAMA) || "auto";
+  } catch {
+    return "auto";
+  }
+}
+
+export function guardarModeloOllama(modelo: string): void {
+  try {
+    window.localStorage.setItem(CLAVE_MODELO_OLLAMA, modelo || "auto");
   } catch {
     // Ignorar errores de almacenamiento
   }

@@ -1,9 +1,11 @@
 """Explorador seguro de proyectos, inspector de SQLite y diagnostico de entorno tecnico."""
 
+import difflib
 import importlib.util
 from pathlib import Path
 import platform
 import shutil
+import subprocess
 import sys
 from typing import Any
 
@@ -162,3 +164,163 @@ def estado_entorno_tecnico() -> dict[str, Any]:
         "herramientas": herramientas,
         "variables_env": variables_env,
     }
+
+
+def validar_carpeta_proyecto(ruta: str | None) -> dict[str, Any]:
+    """Valida que la ruta de proyecto no este vacia, exista y sea un directorio."""
+    texto = (ruta or "").strip()
+    if not texto:
+        return {"valida": False, "ruta": "", "error": "La ruta de carpeta esta vacia."}
+    objetivo = Path(texto).expanduser()
+    try:
+        resuelta = objetivo.resolve()
+    except OSError as exc:
+        return {"valida": False, "ruta": texto, "error": f"Ruta invalida: {exc}"}
+    if not resuelta.exists() or not resuelta.is_dir():
+        return {"valida": False, "ruta": str(resuelta), "error": f"La carpeta no existe: {resuelta}"}
+    return {"valida": True, "ruta": str(resuelta), "error": None}
+
+
+def elegir_carpeta_nativa(ruta_inicial: str | None = None) -> dict[str, Any]:
+    """Abre el selector nativo de carpetas del sistema operativo y devuelve la ruta elegida."""
+    inicial = str(rutas.RAIZ)
+    if ruta_inicial and ruta_inicial.strip():
+        candidato = Path(ruta_inicial.strip())
+        if candidato.is_dir():
+            inicial = str(candidato)
+
+    seleccionada = ""
+    uso_fallback = False
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+
+        raiz_tk = tk.Tk()
+        raiz_tk.withdraw()
+        try:
+            raiz_tk.attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        seleccionada = filedialog.askdirectory(
+            title="Elegir carpeta del proyecto",
+            initialdir=inicial,
+        ) or ""
+        raiz_tk.destroy()
+    except Exception:  # noqa: BLE001 - fallback si tkinter no esta disponible o falla en hilo
+        uso_fallback = True
+
+    if uso_fallback and platform.system().lower() == "windows":
+        script_ps = (
+            "Add-Type -AssemblyName System.Windows.Forms; "
+            "$d = New-Object System.Windows.Forms.FolderBrowserDialog; "
+            "$d.Description = 'Elegir carpeta del proyecto'; "
+            f"$d.SelectedPath = '{inicial.replace(chr(39), chr(39) * 2)}'; "
+            "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }"
+        )
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", script_ps],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+        )
+        if proc.returncode == 0:
+            seleccionada = proc.stdout.strip()
+
+    limpia = seleccionada.strip()
+    if not limpia:
+        return {"cancelado": True, "ruta": "", "existe": False}
+    validacion = validar_carpeta_proyecto(limpia)
+    return {"cancelado": False, "ruta": validacion["ruta"], "existe": validacion["valida"]}
+
+
+def _resolver_archivo_editable(ruta_app: str | None, ruta_relativa: str) -> tuple[Path, Path, str]:
+    raiz = _resolver_raiz(ruta_app)
+    rel = (ruta_relativa or "").strip()
+    if not rel:
+        raise ValueError("Debes indicar una ruta relativa.")
+    objetivo = (raiz / rel).resolve()
+    try:
+        objetivo.relative_to(raiz)
+    except ValueError as exc:
+        raise ValueError("Acceso denegado fuera de la raiz del proyecto.") from exc
+    if _es_archivo_sensible(objetivo):
+        raise ValueError(f"Edicion bloqueada por seguridad para archivo sensible: {objetivo.name}")
+    rel_limpia = str(objetivo.relative_to(raiz)).replace("\\", "/")
+    return raiz, objetivo, rel_limpia
+
+
+def generar_diff_archivo(
+    ruta_app: str | None,
+    ruta_relativa: str,
+    buscar: str | None = None,
+    reemplazar: str | None = None,
+    contenido_nuevo: str | None = None,
+) -> dict[str, Any]:
+    """Calcula el diff unificado de una edicion propuesta sin escribir en disco."""
+    try:
+        _raiz, objetivo, rel = _resolver_archivo_editable(ruta_app, ruta_relativa)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+
+    if buscar is None and contenido_nuevo is None:
+        return {"ok": False, "error": "Indica 'buscar' y 'reemplazar', o 'contenido_nuevo'."}
+
+    if buscar is not None:
+        if not objetivo.is_file():
+            return {"ok": False, "error": f"Archivo no encontrado: {rel}"}
+        original = objetivo.read_text(encoding="utf-8", errors="replace")
+        if buscar not in original:
+            return {
+                "ok": False,
+                "error": "No se encontro el fragmento exacto en el archivo. Leelo primero con leer_archivo_proyecto.",
+            }
+        nuevo_texto = original.replace(buscar, "" if reemplazar is None else str(reemplazar), 1)
+    else:
+        original = objetivo.read_text(encoding="utf-8", errors="replace") if objetivo.is_file() else ""
+        nuevo_texto = str(contenido_nuevo)
+
+    diff_lineas = list(
+        difflib.unified_diff(
+            original.splitlines(keepends=True),
+            nuevo_texto.splitlines(keepends=True),
+            fromfile=f"a/{rel}",
+            tofile=f"b/{rel}",
+            lineterm="",
+        )
+    )
+    diff_str = "\n".join(linea.rstrip("\r\n") for linea in diff_lineas)
+    return {
+        "ok": True,
+        "ruta": rel,
+        "diff": diff_str,
+        "nuevo_contenido": nuevo_texto,
+        "cambios": nuevo_texto != original,
+    }
+
+
+def aplicar_edicion_archivo(
+    ruta_app: str | None,
+    ruta_relativa: str,
+    buscar: str | None = None,
+    reemplazar: str | None = None,
+    contenido_nuevo: str | None = None,
+) -> dict[str, Any]:
+    """Aplica la edicion propuesta en disco tras validacion de ruta y calculo de diff."""
+    previa = generar_diff_archivo(
+        ruta_app=ruta_app,
+        ruta_relativa=ruta_relativa,
+        buscar=buscar,
+        reemplazar=reemplazar,
+        contenido_nuevo=contenido_nuevo,
+    )
+    if not previa.get("ok"):
+        return previa
+    if not previa.get("cambios"):
+        return {"ok": True, "ruta": previa["ruta"], "diff": previa["diff"], "aplicado": False}
+
+    _raiz, objetivo, rel = _resolver_archivo_editable(ruta_app, ruta_relativa)
+    objetivo.parent.mkdir(parents=True, exist_ok=True)
+    objetivo.write_text(str(previa["nuevo_contenido"]), encoding="utf-8")
+    return {"ok": True, "ruta": rel, "diff": previa["diff"], "aplicado": True}

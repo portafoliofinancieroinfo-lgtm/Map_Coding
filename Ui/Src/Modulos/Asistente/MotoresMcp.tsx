@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bot, Check, Code2, Copy, Cpu, RefreshCw, Terminal, Wrench } from "lucide-react";
-import { listarHerramientasMcp, obtenerProveedoresCodigo } from "../../Base/api";
+import { Bot, Check, Code2, Copy, Cpu, Power, RefreshCw, Terminal, Wrench } from "lucide-react";
+import {
+  actualizarMotorMcp,
+  listarHerramientasMcp,
+  listarMotoresMcp,
+  obtenerProveedoresCodigo,
+} from "../../Base/api";
 import { Aviso, Paso } from "../../Base/componentes";
 import {
   guardarProveedorIA,
@@ -9,6 +14,7 @@ import {
 } from "../../Base/preferencias";
 import type {
   HerramientaMcp,
+  MotorMcp,
   ProveedorCodigo,
   RespuestaProveedoresCodigo,
 } from "../../Base/tipos";
@@ -29,6 +35,8 @@ type ClienteMcp = "gemini_cli" | "claude_desktop";
 export function MotoresMcp() {
   const [infoProveedores, setInfoProveedores] = useState<RespuestaProveedoresCodigo | null>(null);
   const [herramientasMcp, setHerramientasMcp] = useState<HerramientaMcp[]>([]);
+  const [motoresMcp, setMotoresMcp] = useState<MotorMcp[]>([]);
+  const [cambiandoMotorId, setCambiandoMotorId] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [proveedorActivo, setProveedorActivo] = useState<ProveedorCodigo>(() => leerProveedorIA());
@@ -39,9 +47,10 @@ export function MotoresMcp() {
     setCargando(true);
     setError(null);
     try {
-      const [resProv, resMcp] = await Promise.all([
+      const [resProv, resMcp, resMotores] = await Promise.all([
         obtenerProveedoresCodigo(),
         listarHerramientasMcp(),
+        listarMotoresMcp(),
       ]);
       if (resProv.ok) {
         setInfoProveedores(resProv.datos);
@@ -51,10 +60,28 @@ export function MotoresMcp() {
       if (resMcp.ok) {
         setHerramientasMcp(resMcp.datos);
       }
+      if (resMotores.ok) {
+        setMotoresMcp(resMotores.datos);
+      }
     } finally {
       setCargando(false);
     }
   }, []);
+
+  async function alternarMotorMcp(motor: MotorMcp) {
+    setCambiandoMotorId(motor.id);
+    setError(null);
+    try {
+      const res = await actualizarMotorMcp(motor.id, !motor.activo);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setMotoresMcp((prev) => prev.map((m) => (m.id === motor.id ? res.datos : m)));
+    } finally {
+      setCambiandoMotorId(null);
+    }
+  }
 
   useEffect(() => {
     void cargarTodo();
@@ -88,6 +115,48 @@ export function MotoresMcp() {
     <div className="modulo-columna">
       <Paso
         numero={1}
+        titulo="Motores MCP"
+        ayuda="Activa o desactiva cada motor MCP disponible para el agente y verifica su estado."
+      >
+        {motoresMcp.length === 0 ? (
+          <Aviso tipo="info">No se pudieron cargar los motores MCP.</Aviso>
+        ) : (
+          <div className="grid-proveedores">
+            {motoresMcp.map((motor) => {
+              const ocupado = cambiandoMotorId === motor.id;
+              return (
+                <div key={motor.id} className={`tarjeta-proveedor ${motor.activo ? "activo" : ""}`}>
+                  <div className="tarjeta-proveedor-cabecera">
+                    <span className="tarjeta-proveedor-titulo">
+                      <Cpu size={15} />
+                      <span>{motor.nombre}</span>
+                    </span>
+                    <span className={`pildora-estado ${motor.activo ? "disponible" : "offline"}`}>
+                      {motor.activo ? "Activo" : "Desactivado"}
+                    </span>
+                  </div>
+                  <p className="ayuda-campo">{motor.descripcion}</p>
+                  <div className="tarjeta-proveedor-meta">
+                    <span className="etiqueta-item">{motor.herramientas.length} herramientas</span>
+                    <button
+                      type="button"
+                      className={motor.activo ? "boton-secundario" : "boton-primario"}
+                      disabled={ocupado}
+                      onClick={() => void alternarMotorMcp(motor)}
+                    >
+                      <Power size={13} />
+                      <span>{ocupado ? "Actualizando..." : motor.activo ? "Desactivar" : "Activar"}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Paso>
+
+      <Paso
+        numero={2}
         titulo="Proveedores de Chat y Agentes"
         ayuda="Elige el motor por defecto para el Chat, /swarm y generación de código."
       >
@@ -159,7 +228,7 @@ export function MotoresMcp() {
       </Paso>
 
       <Paso
-        numero={2}
+        numero={3}
         titulo="Conexión MCP para Gemini CLI y Claude Desktop"
         ayuda="Copia el bloque JSON para conectar agentes externos con las herramientas de Map_Studio."
       >
@@ -204,7 +273,7 @@ export function MotoresMcp() {
       </Paso>
 
       <Paso
-        numero={3}
+        numero={4}
         titulo={`Herramientas MCP registradas (${herramientasMcp.length})`}
         ayuda="Acciones que los clientes MCP externos pueden invocar sobre Map_Studio."
       >

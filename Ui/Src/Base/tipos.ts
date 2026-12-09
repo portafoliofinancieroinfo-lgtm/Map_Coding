@@ -1,7 +1,6 @@
 export type VistaEstudio =
   | "inicio"
   | "asistente"
-  | "motores_mcp"
   | "referentes"
   | "tokens_ui"
   | "componentes_ui"
@@ -444,16 +443,31 @@ export interface SolicitudChatStream {
   conversacion_id?: number;
   proveedor?: string;
   modelo?: string;
+  ruta_app?: string;
   modulo?: string;
   sistema_prompt?: string;
   auto_aprobar?: boolean;
 }
 
 export type EventoChatStream =
-  | { tipo: "inicio"; conversacion_id: number }
+  | {
+      tipo: "inicio";
+      conversacion_id: number;
+      modelo_elegido?: string;
+      motivo_modelo?: string;
+      automatico?: boolean;
+      tarea?: string;
+    }
   | { tipo: "texto"; dato: string }
   | { tipo: "herramienta"; nombre: string; argumentos: Record<string, unknown>; resultado: Record<string, unknown> }
-  | { tipo: "pedir_confirmacion"; id: string; nombre: string; argumentos: Record<string, unknown> }
+  | {
+      tipo: "pedir_confirmacion";
+      id: string;
+      nombre: string;
+      argumentos: Record<string, unknown>;
+      diff?: string;
+      ruta?: string;
+    }
   | { tipo: "error"; error: string }
   | { tipo: "fin"; conversacion_id: number; ok: boolean };
 
@@ -461,6 +475,7 @@ export interface SolicitudAsistente {
   mensaje: string;
   ruta_app?: string;
   proveedor?: string;
+  modelo?: string;
   ejecutar_swarm_ia?: boolean;
   modo?: ModoAsistente;
   aplicar_archivos?: boolean;
@@ -477,6 +492,34 @@ export interface RespuestaAsistente {
   datos: Record<string, unknown> | null;
   sugerencias: string[];
   conversacion_id?: number;
+  modelo_elegido?: string;
+  motivo_modelo?: string;
+}
+
+export interface ModeloOllamaInfo {
+  nombre: string;
+  tamano_bytes: number;
+}
+
+export interface MotorMcp {
+  id: string;
+  nombre: string;
+  descripcion: string;
+  activo: boolean;
+  estado: string;
+  herramientas: string[];
+}
+
+export interface ResultadoElegirCarpeta {
+  cancelado: boolean;
+  ruta: string;
+  existe: boolean;
+}
+
+export interface ResultadoValidarCarpeta {
+  valida: boolean;
+  ruta: string;
+  error: string | null;
 }
 
 export interface ConversacionChat {
