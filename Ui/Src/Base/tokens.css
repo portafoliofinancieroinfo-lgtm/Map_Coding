@@ -1,19 +1,20 @@
-:root {
-  /* Paleta M13 + Contraste Questrade */
-  --color-fondo-profundo: #0d043a;
-  --color-fondo-elevado: #12084a;
-  --color-azul-oscuro: #032787;
-  --color-acento-primario: #206fe3;
-  --color-acento-suave: #7090e8;
-  --color-texto-frio: #b8c3e8;
-  --color-acento-creativo: #f9afed;
+:root,
+:root[data-tema="grafito"] {
+  /* Tema Grafito por defecto (descansado para sesiones largas) */
+  --color-fondo-profundo: #0f172a;
+  --color-fondo-elevado: #1e293b;
+  --color-azul-oscuro: #1d4ed8;
+  --color-acento-primario: #3b82f6;
+  --color-acento-suave: #93c5fd;
+  --color-texto-frio: #cbd5e1;
+  --color-acento-creativo: #38bdf8;
   --color-superficie-clara: #ffffff;
   --color-superficie-tenue: #f4f6fc;
 
-  /* Divisores 1px estilo Questrade */
-  --borde-oscuro: 1px solid rgba(184, 195, 232, 0.18);
-  --borde-claro: 1px solid rgba(13, 4, 58, 0.12);
-  --borde-acento: 1px solid rgba(32, 111, 227, 0.55);
+  /* Divisores 1px */
+  --borde-oscuro: 1px solid rgba(148, 163, 184, 0.22);
+  --borde-claro: 1px solid rgba(15, 23, 42, 0.12);
+  --borde-acento: 1px solid color-mix(in srgb, var(--color-acento-primario) 55%, transparent);
 
   /* Tipografia */
   --fuente-display: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -25,4 +26,37 @@
   --radio-tarjeta: 12px;
   --radio-control: 8px;
   --radio-pildora: 999px;
+}
+
+:root[data-tema="negro"] {
+  --color-fondo-profundo: #09090b;
+  --color-fondo-elevado: #18181b;
+  --color-azul-oscuro: #1d4ed8;
+  --color-acento-primario: #3b82f6;
+  --color-acento-suave: #93c5fd;
+  --color-texto-frio: #d4d4d8;
+  --color-acento-creativo: #60a5fa;
+  --borde-oscuro: 1px solid rgba(161, 161, 170, 0.2);
+}
+
+:root[data-tema="esmeralda"] {
+  --color-fondo-profundo: #061a14;
+  --color-fondo-elevado: #0d2b22;
+  --color-azul-oscuro: #047857;
+  --color-acento-primario: #10b981;
+  --color-acento-suave: #6ee7b7;
+  --color-texto-frio: #a7f3d0;
+  --color-acento-creativo: #34d399;
+  --borde-oscuro: 1px solid rgba(110, 231, 183, 0.2);
+}
+
+:root[data-tema="purpura"] {
+  --color-fondo-profundo: #0d043a;
+  --color-fondo-elevado: #12084a;
+  --color-azul-oscuro: #032787;
+  --color-acento-primario: #206fe3;
+  --color-acento-suave: #7090e8;
+  --color-texto-frio: #b8c3e8;
+  --color-acento-creativo: #f9afed;
+  --borde-oscuro: 1px solid rgba(184, 195, 232, 0.18);
 }

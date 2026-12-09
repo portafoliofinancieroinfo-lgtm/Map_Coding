@@ -1,30 +1,46 @@
 import type {
+  ArquetipoApp,
   ArquetipoEstetico,
   EstadoKanban,
   EstadoMultimedia,
+  FaseAlcanceApp,
   FormatoPieza,
   HerramientaMcp,
   MapaCanalesPublicacion,
   PlantillaEstudio,
   ReferenteWeb,
+  RespuestaAsistente,
+  RespuestaAuditoria,
+  RespuestaAutoAnalisis,
+  RespuestaAutoIterarEstudio,
+  RespuestaConsultarCodigo,
+  RespuestaEjecutarSwarm,
   RespuestaEliminarTarea,
   RespuestaEnviarPublicacion,
   RespuestaEstadoPublicacion,
   RespuestaExportarKitWeb,
-  RespuestaAutoIterarEstudio,
+  RespuestaGenerarApp,
   RespuestaIterarPieza,
+  RespuestaPlanSwarm,
   RespuestaPlantillas,
   RespuestaProcesarClipVertical,
+  RespuestaProveedoresCodigo,
   RespuestaRepurposing,
   RespuestaTareas,
   ResumenAnalisisReferente,
   SaludServidor,
+  SolicitudAsistente,
+  SolicitudAuditoria,
+  SolicitudAutoAnalisis,
+  SolicitudConsultarCodigo,
   SolicitudCrearTareaFlujo,
   SolicitudEnviarPublicacion,
+  SolicitudGenerarApp,
   SolicitudIterarPieza,
   SolicitudProcesarClipVertical,
   SolicitudRepurposing,
   TareaFlujo,
+  TareaSwarmPlan,
   TipoReferente,
   VariantePieza,
 } from "./tipos";
@@ -462,6 +478,18 @@ export async function iniciarMotorIA(
     : { ok: false, error: respuesta.error };
 }
 
+export async function detenerMotorIA(
+  id: string
+): Promise<{ ok: boolean; resultado?: string; error?: string }> {
+  const respuesta = await llamarApi<{ resultado?: string }>(
+    `/api/ia/motores/${encodeURIComponent(id)}/detener`,
+    { method: "POST" }
+  );
+  return respuesta.ok
+    ? { ok: true, resultado: respuesta.datos.resultado }
+    : { ok: false, error: respuesta.error };
+}
+
 export interface EstadoOllama {
   disponible: boolean;
   modelos_instalados: string[];
@@ -655,4 +683,116 @@ export function enviarPublicacion(
     ...(entrada.destino?.trim() ? { destino: entrada.destino.trim() } : {}),
   };
   return enviarJson<RespuestaEnviarPublicacion>("/api/publicacion/enviar", carga);
+}
+
+export function obtenerProveedoresCodigo(): Promise<
+  ResultadoApi<RespuestaProveedoresCodigo>
+> {
+  return llamarApi<RespuestaProveedoresCodigo>("/api/codigo/proveedores");
+}
+
+export async function obtenerArquetiposApp(): Promise<ResultadoApi<ArquetipoApp[]>> {
+  const resultado = await llamarApi<{ arquetipos?: ArquetipoApp[] }>(
+    "/api/codigo/arquetipos"
+  );
+  return transformar(resultado, (datos) =>
+    Array.isArray(datos.arquetipos) ? datos.arquetipos : []
+  );
+}
+
+export function generarAppEstructurada(
+  datos: SolicitudGenerarApp
+): Promise<ResultadoApi<RespuestaGenerarApp>> {
+  return enviarJson<RespuestaGenerarApp>("/api/codigo/generar", {
+    nombre: datos.nombre.trim(),
+    ruta_destino: datos.ruta_destino.trim(),
+    arquetipo: datos.arquetipo,
+    descripcion: datos.descripcion.trim(),
+    ...(datos.proveedor ? { proveedor: datos.proveedor } : {}),
+    ...(datos.modelo?.trim() ? { modelo: datos.modelo.trim() } : {}),
+  });
+}
+
+export function consultarIaCodigo(
+  datos: SolicitudConsultarCodigo
+): Promise<ResultadoApi<RespuestaConsultarCodigo>> {
+  return enviarJson<RespuestaConsultarCodigo>("/api/codigo/consultar", {
+    proveedor: datos.proveedor,
+    prompt: datos.prompt.trim(),
+    ...(datos.modelo?.trim() ? { modelo: datos.modelo.trim() } : {}),
+    ...(datos.sistema?.trim() ? { sistema: datos.sistema.trim() } : {}),
+  });
+}
+
+export function ejecutarAutoAuditoria(
+  datos: SolicitudAuditoria = {}
+): Promise<ResultadoApi<RespuestaAuditoria>> {
+  return enviarJson<RespuestaAuditoria>("/api/auditoria/ejecutar", {
+    incluir_ui: datos.incluir_ui ?? true,
+    analizar_con_ia: datos.analizar_con_ia ?? false,
+    ...(datos.proveedor ? { proveedor: datos.proveedor } : {}),
+  });
+}
+
+export function autoAnalizarApp(
+  datos: SolicitudAutoAnalisis = {}
+): Promise<ResultadoApi<RespuestaAutoAnalisis>> {
+  return enviarJson<RespuestaAutoAnalisis>("/api/codigo/auto-analizar", {
+    ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
+    ...(datos.proveedor ? { proveedor: datos.proveedor } : {}),
+    usar_ia: datos.usar_ia ?? false,
+  });
+}
+
+export function planificarSwarmCodigo(datos: {
+  objetivo: string;
+  ruta_app?: string;
+  alcance?: FaseAlcanceApp[];
+}): Promise<ResultadoApi<RespuestaPlanSwarm>> {
+  return enviarJson<RespuestaPlanSwarm>("/api/codigo/swarm/plan", {
+    objetivo: datos.objetivo.trim(),
+    ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
+    ...(datos.alcance && datos.alcance.length > 0 ? { alcance: datos.alcance } : {}),
+  });
+}
+
+export function ejecutarSwarmCodigo(datos: {
+  objetivo: string;
+  ruta_app?: string;
+  plan?: TareaSwarmPlan[];
+  ejecutar_ia?: boolean;
+}): Promise<ResultadoApi<RespuestaEjecutarSwarm>> {
+  return enviarJson<RespuestaEjecutarSwarm>("/api/codigo/swarm/ejecutar", {
+    objetivo: datos.objetivo.trim(),
+    ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
+    ...(datos.plan && datos.plan.length > 0 ? { plan: datos.plan } : {}),
+    ejecutar_ia: datos.ejecutar_ia ?? false,
+  });
+}
+
+export async function consultarAsistenteEstudio(
+  datos: SolicitudAsistente
+): Promise<ResultadoApi<RespuestaAsistente>> {
+  const resultado = await enviarJson<RespuestaAsistente>("/api/codigo/asistente", {
+    mensaje: datos.mensaje.trim(),
+    ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
+    ...(datos.proveedor ? { proveedor: datos.proveedor } : {}),
+    ...(datos.modo ? { modo: datos.modo } : {}),
+    ...(typeof datos.ejecutar_swarm_ia === "boolean"
+      ? { ejecutar_swarm_ia: datos.ejecutar_swarm_ia }
+      : {}),
+    ...(typeof datos.aplicar_archivos === "boolean"
+      ? { aplicar_archivos: datos.aplicar_archivos }
+      : {}),
+  });
+  return transformar(resultado, (crudo) => ({
+    ok: Boolean(crudo.ok),
+    accion: texto(crudo.accion) || "consulta",
+    respuesta: texto(crudo.respuesta),
+    datos:
+      crudo.datos && typeof crudo.datos === "object" && !Array.isArray(crudo.datos)
+        ? crudo.datos
+        : null,
+    sugerencias: textos(crudo.sugerencias),
+  }));
 }

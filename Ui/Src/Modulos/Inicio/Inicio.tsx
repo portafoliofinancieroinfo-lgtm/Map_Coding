@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Clapperboard, Compass, Kanban, LayoutTemplate, PenTool } from "lucide-react";
+import { Clapperboard, Code2, Compass, Kanban, LayoutTemplate, PenTool, ShieldCheck } from "lucide-react";
 import {
   obtenerEstadoMultimedia,
   obtenerEstadoPublicacion,
@@ -49,6 +49,18 @@ const TAREAS: Array<{
     titulo: "Ver mis diseños guardados",
     texto: "Modelos listos para usar como punto de partida.",
     icono: LayoutTemplate,
+  },
+  {
+    vista: "codigo",
+    titulo: "Código, IA y conexión MCP",
+    texto: "Genera apps estructuradas, consulta código y copia snippets MCP para Gemini CLI o Claude.",
+    icono: Code2,
+  },
+  {
+    vista: "auditoria",
+    titulo: "Ejecutar auto-auditoría",
+    texto: "Comprueba tests, fronteras de arquitectura, SQLite y compilación UI en un clic.",
+    icono: ShieldCheck,
   },
 ];
 

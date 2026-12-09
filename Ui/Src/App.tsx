@@ -1,39 +1,65 @@
 import { useEffect, useState } from "react";
 import {
   Clapperboard,
+  Code2,
   Compass,
   Home,
   Kanban,
   LayoutTemplate,
+  Loader2,
+  Megaphone,
+  MessageSquareText,
+  Palette,
   PenTool,
+  Power,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import {
   analizarReferente,
   crearReferente,
   crearTareaFlujo,
+  detenerMotorIA,
   eliminarTareaFlujo,
   generarPlantillaDesdeReferente,
+  iniciarMotorIA,
   moverTareaFlujo,
+  obtenerMotoresIA,
   obtenerPlantillas,
+  obtenerProveedoresCodigo,
   obtenerReferentes,
   obtenerSalud,
   obtenerTareasFlujo,
   planificarRepurposing,
+  type MotorIA,
   type RespuestaGenerarPlantillaReferente,
   type ResultadoApi,
 } from "./Base/api";
+import {
+  aplicarTemaEstudio,
+  guardarProveedorIA,
+  leerProveedorIA,
+  leerTemaEstudio,
+  suscribirProveedorIA,
+  type TemaEstudio,
+} from "./Base/preferencias";
 import type {
   EstadoKanban,
   PiezaActiva,
   PlantillaEstudio,
+  ProveedorCodigo,
   ReferenteWeb,
+  RespuestaProveedoresCodigo,
   SaludServidor,
+  SuiteEstudio,
   TareaFlujo,
   TipoReferente,
   VistaEstudio,
 } from "./Base/tipos";
+import { Asistente } from "./Modulos/Asistente/Asistente";
+import { Auditoria } from "./Modulos/Auditoria/Auditoria";
+import { Codigo } from "./Modulos/Codigo/Codigo";
 import { Flujos } from "./Modulos/Flujos/Flujos";
 import { Inicio } from "./Modulos/Inicio/Inicio";
 import { Lienzo } from "./Modulos/Lienzo/Lienzo";
@@ -41,48 +67,129 @@ import { MediaLab } from "./Modulos/MediaLab/MediaLab";
 import { Plantillas } from "./Modulos/Plantillas/Plantillas";
 import { Referentes } from "./Modulos/Referentes/Referentes";
 
+const SUITES_ESTUDIO: Array<{
+  id: SuiteEstudio;
+  etiqueta: string;
+  descripcion: string;
+  vistas: VistaEstudio[];
+  vistaDefecto: VistaEstudio;
+  icono: typeof Palette;
+}> = [
+  {
+    id: "diseno",
+    etiqueta: "Diseño y UI",
+    descripcion: "Lienzo, referentes, diseños y clips verticales",
+    vistas: ["inicio", "lienzo", "referentes", "plantillas", "medialab"],
+    vistaDefecto: "inicio",
+    icono: Palette,
+  },
+  {
+    id: "marketing",
+    etiqueta: "Marketing",
+    descripcion: "Planificación Kanban, repurposing y publicación",
+    vistas: ["flujos"],
+    vistaDefecto: "flujos",
+    icono: Megaphone,
+  },
+  {
+    id: "codigo",
+    etiqueta: "Código y Auditoría",
+    descripcion: "Motores IA, MCP, generador de apps y auto-auditoría",
+    vistas: ["codigo", "auditoria"],
+    vistaDefecto: "codigo",
+    icono: Code2,
+  },
+  {
+    id: "asistente",
+    etiqueta: "Chat Automático",
+    descripcion: "Todo-en-uno: analiza, audita, lanza /swarm y consulta por chat",
+    vistas: ["asistente"],
+    vistaDefecto: "asistente",
+    icono: MessageSquareText,
+  },
+];
+
 const ELEMENTOS_NAV: Array<{
   id: VistaEstudio;
+  suite: SuiteEstudio;
   etiqueta: string;
   subtitulo: string;
   icono: typeof PenTool;
 }> = [
   {
     id: "inicio",
+    suite: "diseno",
     etiqueta: "Inicio",
     subtitulo: "¿Qué quieres hacer hoy?",
     icono: Home,
   },
   {
     id: "lienzo",
+    suite: "diseno",
     etiqueta: "Crear publicación",
     subtitulo: "Diseña una imagen para tus redes en cuatro pasos.",
     icono: PenTool,
   },
   {
     id: "referentes",
+    suite: "diseno",
     etiqueta: "Aprender de una web",
     subtitulo: "Pega el enlace de una web que te guste y saca sus colores y tipografías.",
     icono: Compass,
   },
   {
     id: "medialab",
+    suite: "diseno",
     etiqueta: "Clips verticales",
     subtitulo: "Convierte un vídeo en un clip para TikTok, Reels o Shorts.",
     icono: Clapperboard,
   },
   {
+    id: "plantillas",
+    suite: "diseno",
+    etiqueta: "Mis diseños",
+    subtitulo: "Modelos listos para usar como punto de partida.",
+    icono: LayoutTemplate,
+  },
+  {
     id: "flujos",
+    suite: "marketing",
     etiqueta: "Planificar",
     subtitulo: "Tu tablero de trabajo: por hacer, en proceso y publicado.",
     icono: Kanban,
   },
   {
-    id: "plantillas",
-    etiqueta: "Mis diseños",
-    subtitulo: "Modelos listos para usar como punto de partida.",
-    icono: LayoutTemplate,
+    id: "codigo",
+    suite: "codigo",
+    etiqueta: "Código & MCP",
+    subtitulo: "Motores IA, snippets MCP, generador de apps estructuradas y agente de código.",
+    icono: Code2,
   },
+  {
+    id: "auditoria",
+    suite: "codigo",
+    etiqueta: "Auto-Auditoría",
+    subtitulo: "Verifica tests, arquitectura, SQLite y build UI con diagnóstico opcional de IA.",
+    icono: ShieldCheck,
+  },
+  {
+    id: "asistente",
+    suite: "asistente",
+    etiqueta: "Chat Automático",
+    subtitulo: "Ejecuta auto-análisis, auto-auditoría, modo /swarm, proveedores IA y consultas desde un solo chat.",
+    icono: MessageSquareText,
+  },
+];
+
+const TEMAS_ESTUDIO: Array<{
+  id: TemaEstudio;
+  etiqueta: string;
+  muestra: string;
+}> = [
+  { id: "grafito", etiqueta: "Grafito", muestra: "linear-gradient(135deg, #1e293b 50%, #3b82f6 50%)" },
+  { id: "negro", etiqueta: "Negro", muestra: "linear-gradient(135deg, #09090b 50%, #52525b 50%)" },
+  { id: "esmeralda", etiqueta: "Esmeralda", muestra: "linear-gradient(135deg, #064e3b 50%, #10b981 50%)" },
+  { id: "purpura", etiqueta: "Púrpura", muestra: "linear-gradient(135deg, #12084a 50%, #a855f7 50%)" },
 ];
 
 const PIEZA_INICIAL: PiezaActiva = {
@@ -98,8 +205,12 @@ const PIEZA_INICIAL: PiezaActiva = {
 };
 
 export function App() {
-  const [vista, setVista] = useState<VistaEstudio>("inicio");
+  const [vista, setVista] = useState<VistaEstudio>("asistente");
   const [pieza, setPieza] = useState<PiezaActiva>(PIEZA_INICIAL);
+
+  function navegarAVista(destino: VistaEstudio) {
+    setVista(destino);
+  }
 
   const [salud, setSalud] = useState<SaludServidor>({
     estado: "cargando",
@@ -107,6 +218,15 @@ export function App() {
     motor_gpu_activo: null,
     modo_offline: true,
   });
+  const [tema, setTema] = useState<TemaEstudio>(() => leerTemaEstudio());
+  const [proveedorIA, setProveedorIA] = useState<ProveedorCodigo>(() => leerProveedorIA());
+  const [proveedoresIA, setProveedoresIA] = useState<
+    RespuestaProveedoresCodigo["proveedores"] | null
+  >(null);
+  const [motoresIA, setMotoresIA] = useState<MotorIA[]>([]);
+  const [cargandoIA, setCargandoIA] = useState(true);
+  const [accionIA, setAccionIA] = useState<"prender" | "apagar" | null>(null);
+  const [mensajeIA, setMensajeIA] = useState<string | null>(null);
   const [plantillas, setPlantillas] = useState<PlantillaEstudio[]>([]);
   const [referentes, setReferentes] = useState<ReferenteWeb[]>([]);
   const [tareas, setTareas] = useState<TareaFlujo[]>([]);
@@ -115,24 +235,99 @@ export function App() {
   const [errorReferentes, setErrorReferentes] = useState<string | null>(null);
   const [errorTareas, setErrorTareas] = useState<string | null>(null);
 
+  useEffect(() => {
+    aplicarTemaEstudio(tema);
+  }, [tema]);
+
+  useEffect(() => {
+    return suscribirProveedorIA(setProveedorIA);
+  }, []);
+
+  async function cargarEstadoIA() {
+    setCargandoIA(true);
+    try {
+      const [resProveedores, resMotores] = await Promise.all([
+        obtenerProveedoresCodigo(),
+        obtenerMotoresIA(),
+      ]);
+      if (resProveedores.ok) {
+        setProveedoresIA(resProveedores.datos.proveedores);
+      }
+      if (resMotores.ok) {
+        setMotoresIA(resMotores.datos);
+      }
+    } finally {
+      setCargandoIA(false);
+    }
+  }
+
   async function cargarDatosEstudio() {
     setCargandoInicial(true);
+    setCargandoIA(true);
     try {
-      const [resSalud, resPlantillas, resReferentes, resTareas] = await Promise.all([
+      const [
+        resSalud,
+        resPlantillas,
+        resReferentes,
+        resTareas,
+        resProveedores,
+        resMotores,
+      ] = await Promise.all([
         obtenerSalud(),
         obtenerPlantillas(),
         obtenerReferentes(),
         obtenerTareasFlujo(),
+        obtenerProveedoresCodigo(),
+        obtenerMotoresIA(),
       ]);
       setSalud(resSalud);
       if (resPlantillas.ok) setPlantillas(resPlantillas.datos.plantillas);
       if (resReferentes.ok) setReferentes(resReferentes.datos);
       if (resTareas.ok) setTareas(resTareas.datos.tareas);
+      if (resProveedores.ok) setProveedoresIA(resProveedores.datos.proveedores);
+      if (resMotores.ok) setMotoresIA(resMotores.datos);
       setErrorPlantillas(resPlantillas.ok ? null : resPlantillas.error);
       setErrorReferentes(resReferentes.ok ? null : resReferentes.error);
       setErrorTareas(resTareas.ok ? null : resTareas.error);
     } finally {
       setCargandoInicial(false);
+      setCargandoIA(false);
+    }
+  }
+
+  function manejarCambiarProveedorIA(nuevo: ProveedorCodigo) {
+    setProveedorIA(nuevo);
+    guardarProveedorIA(nuevo);
+    setMensajeIA(null);
+  }
+
+  async function manejarAlternarIA() {
+    const apagar = ollamaActivo;
+    const motorObjetivo =
+      motoresIA.find((m) => m.id === "ollama")?.id ??
+      motoresIA.find((m) => (apagar ? m.activo : m.instalado && !m.activo))?.id ??
+      "ollama";
+
+    setAccionIA(apagar ? "apagar" : "prender");
+    setMensajeIA(null);
+    try {
+      const res = apagar
+        ? await detenerMotorIA(motorObjetivo)
+        : await iniciarMotorIA(motorObjetivo);
+      const [resSalud] = await Promise.all([obtenerSalud(), cargarEstadoIA()]);
+      setSalud(resSalud);
+      if (!res.ok) {
+        setMensajeIA(
+          res.error ??
+            (apagar
+              ? "No se pudo apagar la IA local."
+              : "No se pudo prender la IA local.")
+        );
+      } else {
+        setMensajeIA(apagar ? "IA local apagada." : "IA local encendida.");
+      }
+    } finally {
+      setAccionIA(null);
     }
   }
 
@@ -156,7 +351,7 @@ export function App() {
       cta: plantilla.cta_ejemplo,
       contraste_claro: plantilla.contraste_claro,
     });
-    setVista("lienzo");
+    navegarAVista("lienzo");
   }
 
   // Los manejadores devuelven el mensaje de error (o null) para que la vista lo muestre.
@@ -276,6 +471,29 @@ export function App() {
   const vistaActual =
     ELEMENTOS_NAV.find((item) => item.id === vista) ?? ELEMENTOS_NAV[0];
 
+  const suitesOrdenadas = [...SUITES_ESTUDIO].sort((a, b) =>
+    a.id === "asistente" ? -1 : b.id === "asistente" ? 1 : 0
+  );
+
+  const motorOllama = motoresIA.find((m) => m.id === "ollama");
+  const ollamaActivo = Boolean(motorOllama?.activo || proveedoresIA?.ollama?.disponible);
+  const infoProveedorActivo = proveedoresIA?.[proveedorIA];
+  const iaActiva =
+    proveedorIA === "ollama"
+      ? ollamaActivo
+      : Boolean(infoProveedorActivo?.disponible);
+  const sinDatosIA = cargandoIA && !proveedoresIA && motoresIA.length === 0;
+  const textoEstadoIA = sinDatosIA
+    ? "Comprobando…"
+    : iaActiva
+      ? proveedorIA !== "ollama" &&
+        infoProveedorActivo?.modo?.toLowerCase().includes("cli")
+        ? "CLI listo"
+        : "Activa"
+      : "Apagada";
+  const mostrarBotonIA = proveedorIA === "ollama";
+  const cambiandoIA = accionIA !== null;
+
   return (
     <div className="estudio-marco">
       <aside className="barra-lateral">
@@ -286,23 +504,31 @@ export function App() {
             </div>
             <div>
               <p className="marca-nombre">Map_Studio</p>
-              <p className="marca-sub">Diseno + IA Local</p>
+              <p className="marca-sub">4 Apps en 1 · IA Local</p>
             </div>
           </div>
 
           <nav className="nav-lista" aria-label="Navegacion principal">
-            {ELEMENTOS_NAV.map((item) => {
-              const Icono = item.icono;
+            {suitesOrdenadas.map((suite) => {
+              const items = ELEMENTOS_NAV.filter((item) => item.suite === suite.id);
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`nav-boton ${vista === item.id ? "activo" : ""}`}
-                  onClick={() => setVista(item.id)}
-                >
-                  <Icono size={16} />
-                  <span>{item.etiqueta}</span>
-                </button>
+                <div key={suite.id}>
+                  <p className="nav-seccion-titulo">{suite.etiqueta}</p>
+                  {items.map((item) => {
+                    const Icono = item.icono;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className={`nav-boton ${vista === item.id ? "activo" : ""}`}
+                        onClick={() => navegarAVista(item.id)}
+                      >
+                        <Icono size={16} />
+                        <span>{item.etiqueta}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               );
             })}
           </nav>
@@ -324,6 +550,78 @@ export function App() {
             <span style={{ fontSize: "12px" }}>
               {salud.motor_gpu_activo ? `Ocupada (${salud.motor_gpu_activo})` : "Libre"}
             </span>
+          </div>
+
+          <div className="estado-divisor" />
+
+          <div className="estado-ia-bloque">
+            <label className="estado-fila" htmlFor="selector-ia-lateral">
+              <span>IA activa</span>
+            </label>
+            <select
+              id="selector-ia-lateral"
+              className="estado-ia-select"
+              value={proveedorIA}
+              disabled={cambiandoIA}
+              onChange={(e) => manejarCambiarProveedorIA(e.target.value as ProveedorCodigo)}
+            >
+              <option value="ollama">Ollama (Local)</option>
+              <option value="gemini">Gemini (agy)</option>
+              <option value="claude">Claude (CLI)</option>
+            </select>
+
+            <div className="estado-ia-acciones">
+              <span
+                className={`pildora-estado ${
+                  sinDatosIA ? "" : iaActiva ? "disponible" : "offline"
+                }`}
+              >
+                {textoEstadoIA}
+              </span>
+
+              {mostrarBotonIA && (
+                <button
+                  type="button"
+                  className={`boton-prender-ia ${ollamaActivo ? "activo" : ""}`}
+                  disabled={cambiandoIA}
+                  onClick={() => void manejarAlternarIA()}
+                >
+                  {cambiandoIA ? (
+                    <>
+                      <Loader2 size={12} className="icono-girando" />
+                      <span>{accionIA === "apagar" ? "Apagando…" : "Prendiendo…"}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Power size={12} />
+                      <span>{ollamaActivo ? "Apagar IA" : "Prender IA"}</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+
+            {mensajeIA && <p className="estado-ia-nota">{mensajeIA}</p>}
+          </div>
+
+          <div className="estado-divisor" />
+
+          <div className="selector-tema-fila">
+            <span>Tema</span>
+            <div className="selector-tema-bolitas" role="group" aria-label="Selector de tema de color">
+              {TEMAS_ESTUDIO.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  title={item.etiqueta}
+                  aria-label={`Tema ${item.etiqueta}`}
+                  aria-pressed={tema === item.id}
+                  className={`boton-tema ${tema === item.id ? "activo" : ""}`}
+                  style={{ background: item.muestra }}
+                  onClick={() => setTema(item.id)}
+                />
+              ))}
+            </div>
           </div>
         </div>
       </aside>
@@ -348,7 +646,7 @@ export function App() {
 
         <section className="cuerpo-vista">
           <div hidden={vista !== "inicio"}>
-            <Inicio onIr={setVista} />
+            <Inicio onIr={navegarAVista} />
           </div>
 
           <div hidden={vista !== "lienzo"}>
@@ -389,6 +687,18 @@ export function App() {
 
           <div hidden={vista !== "medialab"}>
             <MediaLab salud={salud} />
+          </div>
+
+          <div hidden={vista !== "codigo"}>
+            <Codigo />
+          </div>
+
+          <div hidden={vista !== "auditoria"}>
+            <Auditoria />
+          </div>
+
+          <div hidden={vista !== "asistente"}>
+            <Asistente />
           </div>
         </section>
       </main>

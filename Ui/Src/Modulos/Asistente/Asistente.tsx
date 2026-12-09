@@ -1,0 +1,1306 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  AlertTriangle,
+  Bot,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  Cpu,
+  FileCheck2,
+  FilePenLine,
+  FolderGit2,
+  Loader2,
+  Network,
+  Play,
+  ScanSearch,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  User,
+  Wand2,
+  XCircle,
+} from "lucide-react";
+import { consultarAsistenteEstudio } from "../../Base/api";
+import {
+  guardarProveedorIA,
+  leerProveedorIA,
+  suscribirProveedorIA,
+} from "../../Base/preferencias";
+import type { ModoAsistente, ProveedorCodigo } from "../../Base/tipos";
+
+interface MensajeChat {
+  id: string;
+  autor: "usuario" | "asistente";
+  texto: string;
+  hora: string;
+  ok?: boolean;
+  accion?: string;
+  datos?: Record<string, unknown> | null;
+  sugerencias?: string[];
+  error?: boolean;
+}
+
+const ACCIONES_RAPIDAS: Array<{
+  etiqueta: string;
+  comando: string;
+  icono: typeof ScanSearch;
+  destacada?: boolean;
+}> = [
+  {
+    etiqueta: "Auto_Mejora (App o sí misma)",
+    comando: "/auto_mejora",
+    icono: Wand2,
+    destacada: true,
+  },
+  {
+    etiqueta: "Analizar app automáticamente",
+    comando: "/auto",
+    icono: ScanSearch,
+  },
+  {
+    etiqueta: "Ejecutar Auto-Auditoría",
+    comando: "/auditar",
+    icono: ShieldCheck,
+  },
+  {
+    etiqueta: "Lanzar Modo /swarm (/agent-model)",
+    comando: "/swarm",
+    icono: Network,
+  },
+  {
+    etiqueta: "Estado de Ollama, Gemini, Claude y MCP",
+    comando: "/proveedores",
+    icono: Cpu,
+  },
+];
+
+const ETIQUETA_ACCION: Record<string, string> = {
+  auto_mejora: "Auto_Mejora",
+  auto_analizar: "Auto-análisis",
+  auditar: "Auto-Auditoría",
+  plan: "Plan Mode",
+  swarm: "Modo /swarm",
+  generar: "Generador de apps",
+  proveedores: "Motores IA & MCP",
+  consulta: "Consulta técnica",
+  bienvenida: "Asistente Todo-en-Uno",
+};
+
+const MODOS_CHAT: Array<{
+  id: ModoAsistente;
+  etiqueta: string;
+  descripcion: string;
+  icono: typeof Sparkles;
+}> = [
+  {
+    id: "auto",
+    etiqueta: "Auto",
+    descripcion: "Detecta automáticamente qué acción o herramienta ejecutar",
+    icono: Sparkles,
+  },
+  {
+    id: "plan",
+    etiqueta: "Plan Mode",
+    descripcion: "Arma el plan multi-modelo (/agent-model) sin ejecutar todavía",
+    icono: ClipboardList,
+  },
+  {
+    id: "swarm",
+    etiqueta: "Modo /swarm",
+    descripcion:
+      "Ejecuta en paralelo con varios modelos y versiones según la necesidad",
+    icono: Network,
+  },
+];
+
+function horaActual(): string {
+  return new Date().toLocaleTimeString("es-ES", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function crearIdMensaje(): string {
+  return `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function crearMensajeBienvenida(): MensajeChat {
+  return {
+    id: crearIdMensaje(),
+    autor: "asistente",
+    hora: horaActual(),
+    ok: true,
+    accion: "bienvenida",
+    texto:
+      "Listo para operar Map_Studio desde un solo chat. Puedes lanzar Auto_Mejora sobre cualquier app o sobre Map_Studio, analizar proyectos, ejecutar la auto-auditoría, lanzar agentes en modo /swarm (/agent-model), revisar motores IA/MCP o generar una app nueva.",
+    datos: null,
+    sugerencias: ["/auto_mejora", "/auto", "/auditar", "/swarm", "/proveedores"],
+  };
+}
+
+function esObjeto(valor: unknown): valor is Record<string, unknown> {
+  return Boolean(valor) && typeof valor === "object" && !Array.isArray(valor);
+}
+
+function listaTextos(valor: unknown): string[] {
+  return Array.isArray(valor)
+    ? valor.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+function textoDe(valor: unknown): string {
+  return typeof valor === "string" ? valor : "";
+}
+
+function numeroDe(valor: unknown): number | null {
+  return typeof valor === "number" && Number.isFinite(valor) ? valor : null;
+}
+
+function clasePuntaje(puntaje: number): string {
+  if (puntaje >= 80) return "puntaje-alto";
+  if (puntaje >= 50) return "puntaje-medio";
+  return "puntaje-bajo";
+}
+
+function claseImpacto(impacto: string): string {
+  const normalizado = impacto.toLowerCase();
+  if (normalizado.includes("alt")) return "impacto-alto";
+  if (normalizado.includes("med")) return "impacto-medio";
+  return "impacto-bajo";
+}
+
+function BloqueDatosAsistente({
+  accion,
+  datos,
+  enviando = false,
+  onEjecutarPlan,
+}: {
+  accion: string;
+  datos: Record<string, unknown>;
+  enviando?: boolean;
+  onEjecutarPlan?: (objetivo: string) => void;
+}) {
+  if (accion === "auto_mejora") {
+    const esPropia = Boolean(datos.es_propia);
+    const analisis = esObjeto(datos.analisis) ? datos.analisis : null;
+    const auditoria = esObjeto(datos.auditoria) ? datos.auditoria : null;
+    const swarmObj = esObjeto(datos.swarm) ? datos.swarm : null;
+
+    const nombreApp =
+      textoDe(datos.nombre_app) ||
+      (analisis ? textoDe(analisis.nombre_app) : "") ||
+      (esPropia ? "Map_Studio" : "App externa");
+    const rutaAppAnalisis = analisis ? textoDe(analisis.ruta_app) : "";
+
+    const puntajeAuditoria = auditoria ? numeroDe(auditoria.puntaje) : null;
+    const checksAuditoria =
+      auditoria && Array.isArray(auditoria.checks)
+        ? auditoria.checks.filter(esObjeto)
+        : [];
+    const checksAprobados = checksAuditoria.filter((c) => Boolean(c.ok)).length;
+
+    const faltantes = analisis ? listaTextos(analisis.faltantes) : [];
+    const mejoras =
+      analisis && Array.isArray(analisis.mejoras)
+        ? analisis.mejoras.filter(esObjeto)
+        : [];
+
+    const ejecucion =
+      swarmObj && esObjeto(swarmObj.ejecucion) ? swarmObj.ejecucion : swarmObj;
+    const planAnidado =
+      swarmObj && esObjeto(swarmObj.plan) ? swarmObj.plan : null;
+
+    const resultados =
+      ejecucion && Array.isArray(ejecucion.resultados)
+        ? ejecucion.resultados.filter(esObjeto)
+        : [];
+    const tareasPlan =
+      swarmObj && Array.isArray(swarmObj.plan)
+        ? swarmObj.plan.filter(esObjeto)
+        : planAnidado && Array.isArray(planAnidado.plan)
+          ? planAnidado.plan.filter(esObjeto)
+          : [];
+
+    const totalWorkers =
+      (ejecucion ? numeroDe(ejecucion.total_workers) : null) ??
+      (resultados.length > 0 ? resultados.length : tareasPlan.length);
+    const completados = ejecucion ? numeroDe(ejecucion.completados) : null;
+
+    const archivosSet = new Set<string>([
+      ...(ejecucion ? listaTextos(ejecucion.archivos_escritos) : []),
+      ...(swarmObj ? listaTextos(swarmObj.archivos_escritos) : []),
+      ...listaTextos(datos.archivos_escritos),
+    ]);
+    for (const worker of resultados) {
+      for (const archivo of listaTextos(worker.archivos_escritos)) {
+        archivosSet.add(archivo);
+      }
+    }
+    const archivosEscritos = Array.from(archivosSet);
+
+    const fueSimulado =
+      Boolean(swarmObj?.simulado) ||
+      Boolean(ejecucion?.simulado) ||
+      swarmObj?.ejecutar_ia === false ||
+      ejecucion?.ejecutar_ia === false ||
+      resultados.some((worker) => {
+        const st = textoDe(worker.estado).toLowerCase();
+        return st.includes("simul") || st.includes("plan");
+      });
+    const mostrarBotonSwarmReal =
+      Boolean(onEjecutarPlan) && (tareasPlan.length > 0 || fueSimulado);
+
+    return (
+      <div className="chat-datos-bloque">
+        <div className="chat-datos-cabecera">
+          <span className="chat-datos-titulo">
+            <Wand2 size={14} />
+            <span>{nombreApp}</span>
+          </span>
+          <div className="chat-meta-derecha">
+            <span
+              className={`chat-badge-ambito ${esPropia ? "es-propia" : "es-externa"}`}
+            >
+              {esPropia ? "Mejora propia (Map_Studio)" : "Mejora de app externa"}
+            </span>
+            {puntajeAuditoria !== null && (
+              <span
+                className={`chat-puntaje-pill ${clasePuntaje(puntajeAuditoria)}`}
+              >
+                Auditoría {puntajeAuditoria}/100
+                {checksAuditoria.length > 0
+                  ? ` · ${checksAprobados}/${checksAuditoria.length}`
+                  : ""}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {rutaAppAnalisis && <span className="celda-mono">{rutaAppAnalisis}</span>}
+
+        {faltantes.length > 0 && (
+          <div className="chat-subseccion">
+            <p className="campo-etiqueta">
+              Faltantes detectados ({faltantes.length})
+            </p>
+            <div className="lista-faltantes">
+              {faltantes.slice(0, 6).map((faltante, idx) => (
+                <div key={`${faltante}-${idx}`} className="badge-faltante">
+                  <AlertTriangle size={14} />
+                  <span>{faltante}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {mejoras.length > 0 && (
+          <div className="chat-subseccion">
+            <p className="campo-etiqueta">
+              Mejoras detectadas ({mejoras.length})
+            </p>
+            <div className="chat-grid-compacto">
+              {mejoras.slice(0, 4).map((mejora, idx) => {
+                const titulo = textoDe(mejora.titulo) || `Mejora ${idx + 1}`;
+                const impacto = textoDe(mejora.impacto) || "medio";
+                const detalle = textoDe(mejora.detalle);
+                return (
+                  <div key={`${titulo}-${idx}`} className="tarjeta-mejora">
+                    <div className="tarjeta-mejora-cabecera">
+                      <strong>{titulo}</strong>
+                      <span className={`badge-impacto ${claseImpacto(impacto)}`}>
+                        {impacto}
+                      </span>
+                    </div>
+                    {detalle && <p className="tarjeta-kanban-desc">{detalle}</p>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {(resultados.length > 0 || tareasPlan.length > 0) && (
+          <div className="chat-subseccion">
+            <div className="chat-datos-cabecera">
+              <p className="campo-etiqueta">
+                {resultados.length > 0
+                  ? "Resultados /swarm"
+                  : "Plan de Auto_Mejora (/agent-model)"}
+              </p>
+              <span className="etiqueta-item">
+                {completados !== null
+                  ? `${completados}/${totalWorkers} workers`
+                  : `${totalWorkers} ${totalWorkers === 1 ? "worker" : "workers"}`}
+              </span>
+            </div>
+
+            {resultados.length > 0 ? (
+              <div className="contenedor-tabla-swarm">
+                <table className="tabla-swarm">
+                  <thead>
+                    <tr>
+                      <th>Worker</th>
+                      <th>Rol</th>
+                      <th>Proveedor / Modelo</th>
+                      <th>Estado</th>
+                      <th>Tiempo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {resultados.map((worker, idx) => {
+                      const id = textoDe(worker.id) || `w-${idx + 1}`;
+                      const titulo = textoDe(worker.titulo) || id;
+                      const rol = textoDe(worker.rol) || "-";
+                      const prov = textoDe(worker.proveedor) || "-";
+                      const modelo =
+                        textoDe(worker.modelo) || textoDe(worker.modelo_sugerido);
+                      const estado = textoDe(worker.estado) || "ok";
+                      const duracion = numeroDe(worker.duracion_ms);
+                      const esOk =
+                        estado.toLowerCase().includes("complet") ||
+                        estado.toLowerCase().includes("ok") ||
+                        estado.toLowerCase().includes("plan") ||
+                        estado.toLowerCase().includes("simul");
+                      return (
+                        <tr key={`${id}-${idx}`}>
+                          <td>
+                            <strong>{titulo}</strong>
+                            <div className="celda-mono">{id}</div>
+                          </td>
+                          <td>{rol}</td>
+                          <td className="celda-mono">
+                            <div>{prov}</div>
+                            {modelo && (
+                              <div className="chat-plan-motivo">{modelo}</div>
+                            )}
+                          </td>
+                          <td>
+                            <span
+                              className={`pildora-estado ${esOk ? "disponible" : "offline"}`}
+                            >
+                              {estado}
+                            </span>
+                          </td>
+                          <td className="celda-mono">
+                            {duracion !== null ? `${duracion} ms` : "-"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="contenedor-tabla-swarm">
+                <table className="tabla-swarm">
+                  <thead>
+                    <tr>
+                      <th>Worker</th>
+                      <th>Rol</th>
+                      <th>Proveedor</th>
+                      <th>Modelo / Versión</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tareasPlan.map((tarea, idx) => {
+                      const id = textoDe(tarea.id) || `t-${idx + 1}`;
+                      const titulo = textoDe(tarea.titulo) || id;
+                      const motivo = textoDe(tarea.motivo);
+                      return (
+                        <tr key={`${id}-${idx}`}>
+                          <td>
+                            <strong>{titulo}</strong>
+                            <div className="celda-mono">{id}</div>
+                            {motivo && (
+                              <div className="chat-plan-motivo">{motivo}</div>
+                            )}
+                          </td>
+                          <td>{textoDe(tarea.rol) || "-"}</td>
+                          <td className="celda-mono">
+                            {textoDe(tarea.proveedor) || "-"}
+                          </td>
+                          <td className="celda-mono">
+                            {textoDe(tarea.modelo_sugerido) || "-"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {archivosEscritos.length > 0 && (
+          <div className="chat-subseccion chat-archivos-escritos">
+            <p className="campo-etiqueta chat-archivos-titulo">
+              <FileCheck2 size={14} />
+              <span>Archivos escritos ({archivosEscritos.length})</span>
+            </p>
+            <ul className="lista-archivos">
+              {archivosEscritos.map((archivo) => (
+                <li key={archivo} className="celda-mono">
+                  {archivo}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {mostrarBotonSwarmReal && onEjecutarPlan && (
+          <div className="chat-plan-acciones">
+            <button
+              type="button"
+              className="boton-primario chat-boton-ejecutar-plan"
+              disabled={enviando}
+              onClick={() => onEjecutarPlan("/auto_mejora")}
+            >
+              <Play size={14} />
+              <span>Ejecutar Auto_Mejora con /swarm</span>
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (accion === "auditar") {
+    const puntaje = numeroDe(datos.puntaje);
+    const checks = Array.isArray(datos.checks)
+      ? datos.checks.filter(esObjeto)
+      : [];
+    const aprobados = checks.filter((c) => Boolean(c.ok)).length;
+
+    return (
+      <div className="chat-datos-bloque">
+        <div className="chat-datos-cabecera">
+          <span className="chat-datos-titulo">
+            <ShieldCheck size={14} />
+            <span>Resultado de Auto-Auditoría</span>
+          </span>
+          {puntaje !== null && (
+            <span className={`chat-puntaje-pill ${clasePuntaje(puntaje)}`}>
+              {puntaje}/100 · {aprobados}/{checks.length} checks
+            </span>
+          )}
+        </div>
+
+        {checks.length > 0 && (
+          <div className="chat-checks-lista">
+            {checks.map((check, idx) => {
+              const ok = Boolean(check.ok);
+              const nombre = textoDe(check.nombre) || `Check ${idx + 1}`;
+              const detalle = textoDe(check.detalle);
+              const duracion = numeroDe(check.duracion_ms);
+              return (
+                <details
+                  key={`${nombre}-${idx}`}
+                  className={`check-item ${ok ? "check-ok" : "check-error"}`}
+                >
+                  <summary className="check-cabecera chat-check-cabecera">
+                    <span className="check-estado-nombre">
+                      {ok ? (
+                        <CheckCircle2 size={14} className="icono-check-ok" />
+                      ) : (
+                        <XCircle size={14} className="icono-check-error" />
+                      )}
+                      <span>{nombre}</span>
+                    </span>
+                    {duracion !== null && (
+                      <span className="check-duracion">
+                        <Clock size={12} />
+                        <span>{duracion} ms</span>
+                      </span>
+                    )}
+                  </summary>
+                  {detalle && (
+                    <div className="check-detalle">
+                      <pre className="bloque-codigo bloque-texto">{detalle}</pre>
+                    </div>
+                  )}
+                </details>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (accion === "auto_analizar") {
+    const nombreApp = textoDe(datos.nombre_app);
+    const rutaApp = textoDe(datos.ruta_app);
+    const stack = listaTextos(datos.stack);
+    const faltantes = listaTextos(datos.faltantes);
+    const mejoras = Array.isArray(datos.mejoras)
+      ? datos.mejoras.filter(esObjeto)
+      : [];
+    const alcance = Array.isArray(datos.alcance)
+      ? datos.alcance.filter(esObjeto)
+      : [];
+
+    return (
+      <div className="chat-datos-bloque">
+        <div className="chat-datos-cabecera">
+          <span className="chat-datos-titulo">
+            <ScanSearch size={14} />
+            <span>{nombreApp || "Diagnóstico de proyecto"}</span>
+          </span>
+          {rutaApp && <span className="celda-mono">{rutaApp}</span>}
+        </div>
+
+        {stack.length > 0 && (
+          <div className="etiqueta-lista">
+            {stack.map((item) => (
+              <span key={item} className="etiqueta-item">
+                {item}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {faltantes.length > 0 && (
+          <div className="chat-subseccion">
+            <p className="campo-etiqueta">Faltantes detectados ({faltantes.length})</p>
+            <div className="lista-faltantes">
+              {faltantes.slice(0, 6).map((faltante, idx) => (
+                <div key={`${faltante}-${idx}`} className="badge-faltante">
+                  <AlertTriangle size={14} />
+                  <span>{faltante}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {mejoras.length > 0 && (
+          <div className="chat-subseccion">
+            <p className="campo-etiqueta">Mejoras sugeridas ({mejoras.length})</p>
+            <div className="chat-grid-compacto">
+              {mejoras.slice(0, 4).map((mejora, idx) => {
+                const titulo = textoDe(mejora.titulo) || `Mejora ${idx + 1}`;
+                const impacto = textoDe(mejora.impacto) || "medio";
+                const detalle = textoDe(mejora.detalle);
+                return (
+                  <div key={`${titulo}-${idx}`} className="tarjeta-mejora">
+                    <div className="tarjeta-mejora-cabecera">
+                      <strong>{titulo}</strong>
+                      <span className={`badge-impacto ${claseImpacto(impacto)}`}>
+                        {impacto}
+                      </span>
+                    </div>
+                    {detalle && <p className="tarjeta-kanban-desc">{detalle}</p>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {alcance.length > 0 && (
+          <div className="chat-subseccion">
+            <p className="campo-etiqueta">Alcance por fases ({alcance.length})</p>
+            <div className="lista-fases">
+              {alcance.slice(0, 4).map((fase, idx) => {
+                const nombreFase = textoDe(fase.fase) || `Fase ${idx + 1}`;
+                const objetivo = textoDe(fase.objetivo);
+                const rol = textoDe(fase.rol_sugerido);
+                return (
+                  <div key={`${nombreFase}-${idx}`} className="tarjeta-fase">
+                    <div className="tarjeta-fase-cabecera">
+                      <strong>{nombreFase}</strong>
+                      {rol && <span className="etiqueta-item">{rol}</span>}
+                    </div>
+                    {objetivo && <p className="tarjeta-kanban-desc">{objetivo}</p>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (accion === "plan") {
+    const planObj = esObjeto(datos.plan) ? datos.plan : null;
+    const tareasPlan = Array.isArray(datos.plan)
+      ? datos.plan.filter(esObjeto)
+      : planObj && Array.isArray(planObj.plan)
+        ? planObj.plan.filter(esObjeto)
+        : [];
+    const objetivo = textoDe(datos.objetivo) || (planObj ? textoDe(planObj.objetivo) : "");
+    const rutaObjetivo =
+      textoDe(datos.ruta_app) || (planObj ? textoDe(planObj.ruta_app) : "");
+
+    return (
+      <div className="chat-datos-bloque">
+        <div className="chat-datos-cabecera">
+          <span className="chat-datos-titulo">
+            <ClipboardList size={14} />
+            <span>Plan Mode (/agent-model)</span>
+          </span>
+          <div className="chat-meta-derecha">
+            {rutaObjetivo && <span className="celda-mono">{rutaObjetivo}</span>}
+            <span className="etiqueta-item">
+              {tareasPlan.length} {tareasPlan.length === 1 ? "subtarea" : "subtareas"}
+            </span>
+          </div>
+        </div>
+
+        {tareasPlan.length > 0 && (
+          <div className="contenedor-tabla-swarm">
+            <table className="tabla-swarm">
+              <thead>
+                <tr>
+                  <th>Subtarea / Worker</th>
+                  <th>Rol</th>
+                  <th>Proveedor</th>
+                  <th>Modelo / Versión</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tareasPlan.map((tarea, idx) => {
+                  const id = textoDe(tarea.id) || `t-${idx + 1}`;
+                  const titulo = textoDe(tarea.titulo) || id;
+                  const motivo = textoDe(tarea.motivo);
+                  return (
+                    <tr key={`${id}-${idx}`}>
+                      <td>
+                        <strong>{titulo}</strong>
+                        <div className="celda-mono">{id}</div>
+                        {motivo && <div className="chat-plan-motivo">{motivo}</div>}
+                      </td>
+                      <td>{textoDe(tarea.rol) || "-"}</td>
+                      <td className="celda-mono">{textoDe(tarea.proveedor) || "-"}</td>
+                      <td className="celda-mono">
+                        {textoDe(tarea.modelo_sugerido) || "-"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {onEjecutarPlan && (
+          <div className="chat-plan-acciones">
+            <button
+              type="button"
+              className="boton-primario chat-boton-ejecutar-plan"
+              disabled={enviando}
+              onClick={() => onEjecutarPlan(objetivo || "/swarm")}
+            >
+              <Play size={14} />
+              <span>Ejecutar este Plan con /swarm</span>
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (accion === "swarm") {
+    const ejecucion = esObjeto(datos.ejecucion) ? datos.ejecucion : datos;
+    const planObj = esObjeto(datos.plan) ? datos.plan : null;
+
+    const resultados = Array.isArray(ejecucion.resultados)
+      ? ejecucion.resultados.filter(esObjeto)
+      : [];
+    const tareasPlan = Array.isArray(datos.plan)
+      ? datos.plan.filter(esObjeto)
+      : planObj && Array.isArray(planObj.plan)
+        ? planObj.plan.filter(esObjeto)
+        : [];
+
+    const totalWorkers =
+      numeroDe(ejecucion.total_workers) ??
+      (resultados.length > 0 ? resultados.length : tareasPlan.length);
+    const completados = numeroDe(ejecucion.completados);
+
+    const archivosSet = new Set<string>([
+      ...listaTextos(ejecucion.archivos_escritos),
+      ...listaTextos(datos.archivos_escritos),
+    ]);
+    for (const worker of resultados) {
+      for (const archivo of listaTextos(worker.archivos_escritos)) {
+        archivosSet.add(archivo);
+      }
+    }
+    const archivosEscritos = Array.from(archivosSet);
+
+    return (
+      <div className="chat-datos-bloque">
+        <div className="chat-datos-cabecera">
+          <span className="chat-datos-titulo">
+            <Network size={14} />
+            <span>Orquestación /swarm (/agent-model)</span>
+          </span>
+          <span className="etiqueta-item">
+            {completados !== null
+              ? `${completados}/${totalWorkers} workers`
+              : `${totalWorkers} workers`}
+          </span>
+        </div>
+
+        {resultados.length > 0 && (
+          <div className="contenedor-tabla-swarm">
+            <table className="tabla-swarm">
+              <thead>
+                <tr>
+                  <th>Worker</th>
+                  <th>Rol</th>
+                  <th>Proveedor / Modelo</th>
+                  <th>Estado</th>
+                  <th>Tiempo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resultados.map((worker, idx) => {
+                  const id = textoDe(worker.id) || `w-${idx + 1}`;
+                  const titulo = textoDe(worker.titulo) || id;
+                  const rol = textoDe(worker.rol) || "-";
+                  const prov = textoDe(worker.proveedor) || "-";
+                  const modelo =
+                    textoDe(worker.modelo) || textoDe(worker.modelo_sugerido);
+                  const estado = textoDe(worker.estado) || "ok";
+                  const duracion = numeroDe(worker.duracion_ms);
+                  const esOk =
+                    estado.toLowerCase().includes("complet") ||
+                    estado.toLowerCase().includes("ok") ||
+                    estado.toLowerCase().includes("plan") ||
+                    estado.toLowerCase().includes("simul");
+                  return (
+                    <tr key={`${id}-${idx}`}>
+                      <td>
+                        <strong>{titulo}</strong>
+                        <div className="celda-mono">{id}</div>
+                      </td>
+                      <td>{rol}</td>
+                      <td className="celda-mono">
+                        <div>{prov}</div>
+                        {modelo && <div className="chat-plan-motivo">{modelo}</div>}
+                      </td>
+                      <td>
+                        <span
+                          className={`pildora-estado ${esOk ? "disponible" : "offline"}`}
+                        >
+                          {estado}
+                        </span>
+                      </td>
+                      <td className="celda-mono">
+                        {duracion !== null ? `${duracion} ms` : "-"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {resultados.length === 0 && tareasPlan.length > 0 && (
+          <div className="contenedor-tabla-swarm">
+            <table className="tabla-swarm">
+              <thead>
+                <tr>
+                  <th>Worker</th>
+                  <th>Rol</th>
+                  <th>Proveedor</th>
+                  <th>Modelo sugerido</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tareasPlan.map((tarea, idx) => {
+                  const id = textoDe(tarea.id) || `t-${idx + 1}`;
+                  const titulo = textoDe(tarea.titulo) || id;
+                  return (
+                    <tr key={`${id}-${idx}`}>
+                      <td>
+                        <strong>{titulo}</strong>
+                        <div className="celda-mono">{id}</div>
+                      </td>
+                      <td>{textoDe(tarea.rol) || "-"}</td>
+                      <td className="celda-mono">{textoDe(tarea.proveedor) || "-"}</td>
+                      <td className="celda-mono">
+                        {textoDe(tarea.modelo_sugerido) || "-"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {archivosEscritos.length > 0 && (
+          <div className="chat-subseccion chat-archivos-escritos">
+            <p className="campo-etiqueta chat-archivos-titulo">
+              <FileCheck2 size={14} />
+              <span>Archivos escritos ({archivosEscritos.length})</span>
+            </p>
+            <ul className="lista-archivos">
+              {archivosEscritos.map((archivo) => (
+                <li key={archivo} className="celda-mono">
+                  {archivo}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (accion === "proveedores") {
+    const mapaProveedores = esObjeto(datos.proveedores) ? datos.proveedores : datos;
+    const nombres = ["ollama", "gemini", "claude"].filter((clave) =>
+      esObjeto(mapaProveedores[clave])
+    );
+    const tieneMcp = esObjeto(datos.snippets_mcp);
+
+    if (nombres.length === 0 && !tieneMcp) return null;
+
+    return (
+      <div className="chat-datos-bloque">
+        <div className="chat-datos-cabecera">
+          <span className="chat-datos-titulo">
+            <Cpu size={14} />
+            <span>Estado de Motores IA y MCP</span>
+          </span>
+          {tieneMcp && <span className="etiqueta-item">Snippets MCP listos</span>}
+        </div>
+
+        {nombres.length > 0 && (
+          <div className="grid-proveedores">
+            {nombres.map((clave) => {
+              const info = mapaProveedores[clave] as Record<string, unknown>;
+              const disponible = Boolean(info.disponible);
+              const modo = textoDe(info.modo);
+              const detalle = textoDe(info.detalle);
+              return (
+                <div key={clave} className="tarjeta-diagnostico">
+                  <div className="tarjeta-proveedor-cabecera">
+                    <strong style={{ textTransform: "capitalize" }}>{clave}</strong>
+                    <span
+                      className={`pildora-estado ${disponible ? "disponible" : "offline"}`}
+                    >
+                      {disponible ? "Disponible" : "No detectado"}
+                    </span>
+                  </div>
+                  {modo && <span className="celda-mono">{modo}</span>}
+                  {detalle && <p className="tarjeta-kanban-desc">{detalle}</p>}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (accion === "generar") {
+    const rutaProyecto = textoDe(datos.ruta_proyecto);
+    const arquetipo = textoDe(datos.arquetipo);
+    const proveedorUsado = textoDe(datos.proveedor_usado);
+    const archivos = listaTextos(datos.archivos_creados);
+
+    if (!rutaProyecto && archivos.length === 0) return null;
+
+    return (
+      <div className="chat-datos-bloque">
+        <div className="chat-datos-cabecera">
+          <span className="chat-datos-titulo">
+            <FolderGit2 size={14} />
+            <span>Proyecto generado</span>
+          </span>
+          {arquetipo && <span className="etiqueta-item">{arquetipo}</span>}
+        </div>
+
+        <div className="etiqueta-lista">
+          {rutaProyecto && <span className="celda-mono">{rutaProyecto}</span>}
+          {proveedorUsado && (
+            <span className="etiqueta-item">Motor: {proveedorUsado}</span>
+          )}
+        </div>
+
+        {archivos.length > 0 && (
+          <ul className="lista-archivos">
+            {archivos.map((archivo) => (
+              <li key={archivo}>{archivo}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
+
+  return null;
+}
+
+export function Asistente() {
+  const [proveedor, setProveedor] = useState<ProveedorCodigo>(() => leerProveedorIA());
+  const [rutaApp, setRutaApp] = useState("");
+  const [modo, setModo] = useState<ModoAsistente>("auto");
+  const [aplicarArchivos, setAplicarArchivos] = useState(false);
+  const [entrada, setEntrada] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [mensajes, setMensajes] = useState<MensajeChat[]>(() => [
+    crearMensajeBienvenida(),
+  ]);
+
+  const finHiloRef = useRef<HTMLDivElement | null>(null);
+  const tieneRutaObjetivo = rutaApp.trim().length > 0;
+
+  useEffect(() => {
+    return suscribirProveedorIA(setProveedor);
+  }, []);
+
+  function cambiarProveedor(nuevo: ProveedorCodigo) {
+    setProveedor(nuevo);
+    guardarProveedorIA(nuevo);
+  }
+
+  useEffect(() => {
+    finHiloRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [mensajes, enviando]);
+
+  async function enviarMensaje(
+    textoBruto?: string,
+    opciones?: {
+      modoForzado?: ModoAsistente;
+      ejecutarSwarmIaForzado?: boolean;
+      aplicarArchivosForzado?: boolean;
+    }
+  ) {
+    const mensajeLimpio = (textoBruto ?? entrada).trim();
+    if (!mensajeLimpio || enviando) return;
+
+    const modoEfectivo = opciones?.modoForzado ?? modo;
+    const ejecutarSwarmIaEfectivo =
+      opciones?.ejecutarSwarmIaForzado ?? modoEfectivo === "swarm";
+    const aplicarArchivosEfectivo =
+      opciones?.aplicarArchivosForzado ??
+      (modoEfectivo === "swarm" && tieneRutaObjetivo && aplicarArchivos);
+
+    const mensajeUsuario: MensajeChat = {
+      id: crearIdMensaje(),
+      autor: "usuario",
+      texto: mensajeLimpio,
+      hora: horaActual(),
+    };
+
+    setMensajes((previos) => [...previos, mensajeUsuario]);
+    if (textoBruto === undefined) {
+      setEntrada("");
+    }
+    setEnviando(true);
+
+    try {
+      const resultado = await consultarAsistenteEstudio({
+        mensaje: mensajeLimpio,
+        ...(rutaApp.trim() ? { ruta_app: rutaApp.trim() } : {}),
+        proveedor,
+        modo: modoEfectivo,
+        ejecutar_swarm_ia: ejecutarSwarmIaEfectivo,
+        ...(aplicarArchivosEfectivo ? { aplicar_archivos: true } : {}),
+      });
+
+      if (!resultado.ok) {
+        setMensajes((previos) => [
+          ...previos,
+          {
+            id: crearIdMensaje(),
+            autor: "asistente",
+            texto: resultado.error,
+            hora: horaActual(),
+            ok: false,
+            accion: "consulta",
+            datos: null,
+            sugerencias: ["/proveedores", "/auditar"],
+            error: true,
+          },
+        ]);
+        return;
+      }
+
+      const resp = resultado.datos;
+      setMensajes((previos) => [
+        ...previos,
+        {
+          id: crearIdMensaje(),
+          autor: "asistente",
+          texto:
+            resp.respuesta ||
+            (resp.ok
+              ? "Acción completada correctamente."
+              : "No se pudo completar la acción solicitada."),
+          hora: horaActual(),
+          ok: resp.ok,
+          accion: resp.accion,
+          datos: resp.datos,
+          sugerencias: resp.sugerencias,
+          error: !resp.ok,
+        },
+      ]);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  function ejecutarPlanConSwarm(objetivo: string) {
+    if (enviando) return;
+    setModo("swarm");
+    void enviarMensaje(objetivo, {
+      modoForzado: "swarm",
+      ejecutarSwarmIaForzado: true,
+    });
+  }
+
+  function manejarTeclaCaja(evento: KeyboardEvent<HTMLTextAreaElement>) {
+    if (evento.key === "Enter" && !evento.shiftKey) {
+      evento.preventDefault();
+      void enviarMensaje();
+    }
+  }
+
+  function limpiarChat() {
+    if (enviando) return;
+    setMensajes([crearMensajeBienvenida()]);
+    setEntrada("");
+  }
+
+  return (
+    <div className="chat-contenedor panel-oscuro">
+      <div className="chat-barra-superior">
+        <div className="chat-controles-config">
+          <label className="chat-control-inline">
+            <span className="campo-etiqueta">Proveedor IA</span>
+            <select
+              className="campo-select chat-select-proveedor"
+              value={proveedor}
+              disabled={enviando}
+              onChange={(e) => cambiarProveedor(e.target.value as ProveedorCodigo)}
+            >
+              <option value="ollama">Ollama (Local)</option>
+              <option value="gemini">Gemini</option>
+              <option value="claude">Claude</option>
+            </select>
+          </label>
+
+          <label className="chat-control-inline chat-control-ruta">
+            <span className="campo-etiqueta">Ruta proyecto objetivo</span>
+            <input
+              type="text"
+              className="campo-entrada"
+              value={rutaApp}
+              disabled={enviando}
+              placeholder="Vacío = Map_Studio"
+              onChange={(e) => setRutaApp(e.target.value)}
+            />
+          </label>
+
+          <div className="chat-control-inline">
+            <span className="campo-etiqueta">Modo de ejecución</span>
+            <div className="chat-modos-fila">
+              <div
+                className="chat-modos-grupo"
+                role="group"
+                aria-label="Modo de ejecución del chat"
+              >
+                {MODOS_CHAT.map((opcion) => {
+                  const Icono = opcion.icono;
+                  const activo = modo === opcion.id;
+                  return (
+                    <button
+                      key={opcion.id}
+                      type="button"
+                      className={`chat-modo-pill modo-${opcion.id} ${activo ? "activo" : ""}`}
+                      aria-pressed={activo}
+                      title={opcion.descripcion}
+                      disabled={enviando}
+                      onClick={() => setModo(opcion.id)}
+                    >
+                      <Icono size={13} />
+                      <span>{opcion.etiqueta}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {modo === "swarm" && tieneRutaObjetivo && (
+                <button
+                  type="button"
+                  className={`chat-toggle-archivos ${aplicarArchivos ? "activo" : ""}`}
+                  aria-pressed={aplicarArchivos}
+                  title="Permite que los workers escriban archivos reales dentro de la ruta objetivo"
+                  disabled={enviando}
+                  onClick={() => setAplicarArchivos((prev) => !prev)}
+                >
+                  <FilePenLine size={13} />
+                  <span>Escribir archivos</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="boton-secundario"
+          disabled={enviando}
+          onClick={limpiarChat}
+        >
+          <Trash2 size={14} />
+          <span>Limpiar chat</span>
+        </button>
+      </div>
+
+      <div className="chat-hilo" role="log" aria-live="polite" aria-label="Conversación del chat automático">
+        {mensajes.map((msg) => {
+          const esUsuario = msg.autor === "usuario";
+          const etiquetaAccion = msg.accion
+            ? ETIQUETA_ACCION[msg.accion] ?? msg.accion
+            : null;
+
+          return (
+            <article
+              key={msg.id}
+              className={`chat-mensaje ${esUsuario ? "es-usuario" : "es-asistente"}`}
+            >
+              <div className="chat-avatar" aria-hidden="true">
+                {esUsuario ? <User size={15} /> : <Bot size={15} />}
+              </div>
+
+              <div
+                className={`chat-burbuja ${esUsuario ? "burbuja-usuario" : "burbuja-asistente"} ${
+                  msg.error ? "burbuja-error" : ""
+                }`}
+              >
+                <div className="chat-burbuja-meta">
+                  <strong>{esUsuario ? "Tú" : "Map_Studio"}</strong>
+                  <div className="chat-meta-derecha">
+                    {!esUsuario && etiquetaAccion && (
+                      <span className="etiqueta-item chat-badge-accion">
+                        {etiquetaAccion}
+                      </span>
+                    )}
+                    <span className="chat-hora">{msg.hora}</span>
+                  </div>
+                </div>
+
+                <p className="chat-texto bloque-texto">{msg.texto}</p>
+
+                {!esUsuario && msg.accion && msg.datos && (
+                  <BloqueDatosAsistente
+                    accion={msg.accion}
+                    datos={msg.datos}
+                    enviando={enviando}
+                    onEjecutarPlan={ejecutarPlanConSwarm}
+                  />
+                )}
+
+                {!esUsuario && msg.sugerencias && msg.sugerencias.length > 0 && (
+                  <div className="chat-sugerencias">
+                    {msg.sugerencias.map((sugerencia) => (
+                      <button
+                        key={sugerencia}
+                        type="button"
+                        className="chip-sugerencia"
+                        disabled={enviando}
+                        onClick={() => void enviarMensaje(sugerencia)}
+                      >
+                        <Sparkles size={12} />
+                        <span>{sugerencia}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </article>
+          );
+        })}
+
+        {enviando && (
+          <div className="chat-mensaje es-asistente">
+            <div className="chat-avatar" aria-hidden="true">
+              <Bot size={15} />
+            </div>
+            <div className="chat-burbuja burbuja-asistente chat-burbuja-cargando">
+              <Loader2 size={15} className="icono-girando" />
+              <span>
+                {modo === "plan"
+                  ? "Armando Plan Mode (/agent-model)..."
+                  : modo === "swarm"
+                    ? "Ejecutando Modo /swarm en paralelo..."
+                    : `Ejecutando solicitud con ${proveedor}...`}
+              </span>
+            </div>
+          </div>
+        )}
+
+        <div ref={finHiloRef} />
+      </div>
+
+      <div className="chat-pie">
+        <div className="chat-chips-rapidos" aria-label="Acciones rápidas de 1 clic">
+          {ACCIONES_RAPIDAS.map((accion) => {
+            const Icono = accion.icono;
+            return (
+              <button
+                key={accion.comando}
+                type="button"
+                className={`chip-accion-rapida ${accion.destacada ? "destacada" : ""}`}
+                disabled={enviando}
+                onClick={() => void enviarMensaje(accion.comando)}
+              >
+                <Icono size={13} />
+                <span>{accion.etiqueta}</span>
+                <span className="celda-mono">{accion.comando}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <form
+          className="chat-caja-envio"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void enviarMensaje();
+          }}
+        >
+          <textarea
+            className="campo-area chat-textarea"
+            rows={2}
+            value={entrada}
+            disabled={enviando}
+            placeholder="Escribe una orden o comando (/auto_mejora, /auto, /auditar, /swarm, /proveedores)... Enter para enviar, Shift+Enter para salto de línea"
+            onChange={(e) => setEntrada(e.target.value)}
+            onKeyDown={manejarTeclaCaja}
+          />
+          <button
+            type="submit"
+            className="boton-primario chat-boton-enviar"
+            disabled={enviando || !entrada.trim()}
+          >
+            {enviando ? (
+              <>
+                <Loader2 size={15} className="icono-girando" />
+                <span>Ejecutando...</span>
+              </>
+            ) : (
+              <>
+                <Send size={15} />
+                <span>Enviar</span>
+              </>
+            )}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

@@ -15,6 +15,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from Backend.formatos import FORMATOS_REDES
 from Backend import base_datos, cola_gpu, colores, configuracion, rutas
+from Modulos.Auditoria import auditor
+from Modulos.Codigo import asistente_router, generador, inspector_app, orquestador_swarm, proveedores_ia
 from Modulos.Diseno import gestor_plantillas, tokens
 from Modulos.Flujos import kanban
 from Modulos.Ia import motores
@@ -314,6 +316,15 @@ def iniciar_motor_ia(motor_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+@app.post("/api/ia/motores/{motor_id}/detener")
+def detener_motor_ia(motor_id: str) -> dict[str, Any]:
+    """Apaga un motor de IA local (toggle Prender/Apagar de la UI)."""
+    try:
+        return motores.detener_motor(motor_id)
+    except OSError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @app.get("/api/redaccion/estado")
 def obtener_estado_redaccion() -> dict[str, Any]:
     """Verifica la disponibilidad del servidor local Ollama y sus modelos."""
@@ -545,6 +556,243 @@ def enviar_publicacion(datos: PublicacionEnviarEntrada) -> dict[str, Any]:
     )
 
 
+class GenerarAppEntrada(BaseModel):
+    nombre: str = Field(..., min_length=1)
+    ruta_destino: str = Field(..., min_length=1)
+    arquetipo: str = Field(default="fullstack-modular")
+    descripcion: str = Field(default="")
+    proveedor: str = Field(default="ollama")
+    modelo: str | None = Field(default=None)
+
+
+class ConsultarIaEntrada(BaseModel):
+    proveedor: str = Field(default="ollama")
+    prompt: str = Field(..., min_length=1)
+    modelo: str | None = Field(default=None)
+    sistema: str | None = Field(default=None)
+
+
+class AsistenteEntrada(BaseModel):
+    mensaje: str = Field(default="")
+    ruta_app: str | None = Field(default=None)
+    proveedor: str = Field(default="ollama")
+    ejecutar_swarm_ia: bool = Field(default=False)
+    modo: str = Field(default="auto", pattern="^(auto|plan|swarm)$")
+    aplicar_archivos: bool = Field(default=False)
+
+
+class AuditoriaEntrada(BaseModel):
+    incluir_ui: bool = Field(default=True)
+    analizar_con_ia: bool = Field(default=False)
+    proveedor: str = Field(default="ollama")
+
+
+class AutoAnalizarEntrada(BaseModel):
+    ruta_app: str | None = Field(default=None)
+    proveedor: str = Field(default="ollama")
+    usar_ia: bool = Field(default=True)
+
+
+class SwarmPlanEntrada(BaseModel):
+    objetivo: str = Field(..., min_length=1)
+    ruta_app: str | None = Field(default=None)
+    alcance: list[dict[str, Any]] | None = Field(default=None)
+
+
+class SwarmEjecutarEntrada(BaseModel):
+    objetivo: str = Field(..., min_length=1)
+    ruta_app: str | None = Field(default=None)
+    plan: list[dict[str, Any]] | None = Field(default=None)
+    ejecutar_ia: bool = Field(default=True)
+    aplicar_archivos: bool = Field(default=False)
+
+
+def _consultar_ia(proveedor: str, prompt: str, modelo: str | None = None, sistema: str | None = None) -> dict[str, Any]:
+    """Consulta un proveedor de IA; arranca Ollama solo si es el elegido."""
+    if proveedor == "ollama":
+        _asegurar_ia()
+    return proveedores_ia.consultar_proveedor_ia(proveedor, prompt, modelo, sistema)
+
+
+@app.get("/api/codigo/proveedores")
+def obtener_proveedores_codigo() -> dict[str, Any]:
+    """Disponibilidad de proveedores de IA y snippets MCP para clientes."""
+    return {
+        "proveedores": proveedores_ia.detectar_proveedores(),
+        "snippets_mcp": proveedores_ia.obtener_snippets_mcp(),
+    }
+
+
+@app.get("/api/codigo/arquetipos")
+def obtener_arquetipos_codigo() -> dict[str, Any]:
+    """Lista los arquetipos de app generables."""
+    return {"arquetipos": generador.listar_arquetipos_app()}
+
+
+@app.post("/api/codigo/generar")
+def generar_app_codigo(datos: GenerarAppEntrada) -> dict[str, Any]:
+    """Genera una app estructurada enriquecida por IA (con respaldo determinista)."""
+    return generador.generar_estructura_app(
+        nombre=datos.nombre,
+        ruta_destino=datos.ruta_destino,
+        arquetipo=datos.arquetipo,
+        descripcion=datos.descripcion,
+        proveedor=datos.proveedor,
+        modelo=datos.modelo,
+        funcion_ia=_consultar_ia,
+    )
+
+
+@app.post("/api/codigo/consultar")
+def consultar_ia_codigo(datos: ConsultarIaEntrada) -> dict[str, Any]:
+    """Consulta un proveedor de IA para codigo."""
+    return _consultar_ia(datos.proveedor, datos.prompt, datos.modelo, datos.sistema)
+
+
+@app.post("/api/codigo/auto-analizar")
+def auto_analizar_codigo(datos: AutoAnalizarEntrada | None = None) -> dict[str, Any]:
+    """Modo Automatico: analiza una app y propone faltantes, mejoras y alcance."""
+    datos = datos or AutoAnalizarEntrada()
+    if datos.usar_ia and datos.proveedor == "ollama":
+        _asegurar_ia()
+    return inspector_app.analizar_app_automatico(datos.ruta_app, datos.proveedor, datos.usar_ia)
+
+
+@app.post("/api/codigo/swarm/plan")
+def planificar_swarm_codigo(datos: SwarmPlanEntrada) -> dict[str, Any]:
+    """Modo Swarm: plan de subtareas con proveedor asignado."""
+    return orquestador_swarm.planificar_swarm(datos.objetivo, datos.ruta_app, datos.alcance)
+
+
+@app.post("/api/codigo/swarm/ejecutar")
+def ejecutar_swarm_codigo(datos: SwarmEjecutarEntrada) -> dict[str, Any]:
+    """Modo Swarm: ejecuta las subtareas en paralelo y consolida resultados."""
+    if datos.ejecutar_ia:
+        _asegurar_ia()
+    return orquestador_swarm.ejecutar_swarm(datos.objetivo, datos.ruta_app, datos.plan, datos.ejecutar_ia,
+                                      datos.aplicar_archivos)
+
+
+_SISTEMA_ASISTENTE = (
+    "Eres el asistente tecnico todo-en-uno de Map_Studio (FastAPI + React, arquitectura modular "
+    "Api -> Modulos -> Backend). Responde en espanol, conciso y accionable."
+)
+
+
+def _asistente_respuesta(ok: bool, accion: str, respuesta: str, datos: Any = None, sugerencias: list[str] | None = None) -> dict[str, Any]:
+    return {"ok": ok, "accion": accion, "respuesta": respuesta, "datos": datos,
+            "sugerencias": sugerencias if sugerencias is not None else []}
+
+
+@app.post("/api/codigo/asistente")
+def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
+    """Chat Automatico todo-en-uno: interpreta el mensaje y ejecuta la accion real."""
+    mensaje = datos.mensaje.strip()
+    if not mensaje:
+        raise HTTPException(status_code=400, detail="El mensaje no puede estar vacio.")
+    intencion = asistente_router.interpretar_intencion(mensaje)
+    accion, params = intencion["accion"], intencion["parametros"]
+    ruta = params.get("ruta_app") or datos.ruta_app or str(rutas.RAIZ)
+    if datos.modo in ("plan", "swarm") and accion != "auto_mejora":
+        accion = datos.modo
+        params = {**params, "objetivo": params.get("objetivo") or mensaje}
+
+    if accion == "auto_mejora":
+        analisis = inspector_app.analizar_app_automatico(datos.ruta_app, proveedor=datos.proveedor, usar_ia=False)
+        es_propia = not (datos.ruta_app or "").strip()
+        auditoria = auditor.ejecutar_auto_auditoria(incluir_ui=False, analizar_con_ia=False) if es_propia else None
+        faltantes = analisis.get("faltantes", [])[:5]
+        mejoras = analisis.get("mejoras", [])[:5]
+        concreto = re.sub(r"(?i)/?(auto_?mejora|mejorate|mejórate|mejora esta app|mejorar app|mejorarse a si misma)", "", mensaje).strip()
+        if concreto:
+            objetivo = concreto
+        else:
+            objetivo = (f"Mejorar la app '{analisis.get('nombre_app', 'app')}'. "
+                        f"Faltantes: {'; '.join(map(str, faltantes)) or 'ninguno'}. "
+                        f"Mejoras: {'; '.join(map(str, mejoras)) or 'ninguna'}.")
+        if datos.modo == "plan":
+            plan_o_ejec = orquestador_swarm.planificar_swarm(objetivo, datos.ruta_app, alcance=analisis.get("alcance"))
+        else:
+            ejecutar_ia = datos.modo == "swarm" or datos.ejecutar_swarm_ia
+            if ejecutar_ia:
+                _asegurar_ia()
+            plan_o_ejec = orquestador_swarm.ejecutar_swarm(objetivo, datos.ruta_app, ejecutar_ia=ejecutar_ia,
+                                                           aplicar_archivos=datos.aplicar_archivos)
+        texto_resumen = (f"Auto-mejora de '{analisis.get('nombre_app', 'app')}': {len(analisis.get('faltantes', []))} faltantes, "
+                         f"{len(analisis.get('mejoras', []))} mejoras. "
+                         f"{'Plan generado.' if datos.modo == 'plan' else 'Swarm procesado.'}")
+        return _asistente_respuesta(True, "auto_mejora", texto_resumen,
+                                    {"es_propia": es_propia, "nombre_app": analisis.get("nombre_app"), "analisis": analisis,
+                                     "auditoria": auditoria, "swarm": plan_o_ejec}, ["/auditar", "/swarm", "/auto"])
+    if accion == "plan":
+        res_plan = orquestador_swarm.planificar_swarm(params.get("objetivo") or mensaje, datos.ruta_app)
+        return _asistente_respuesta(
+            True, "plan", f"Plan Mode listo: {len(res_plan.get('plan', []))} subtareas asignadas por modelo.",
+            res_plan, ["/swarm", "/auditar"])
+    if accion == "auto_analizar":
+        resultado = inspector_app.analizar_app_automatico(ruta, datos.proveedor, False)
+        faltantes = resultado.get("faltantes", [])
+        texto = (f"Analice '{resultado.get('nombre_app', ruta)}' ({', '.join(resultado.get('stack', [])) or 'stack sin detectar'}). "
+                 f"Faltantes: {len(faltantes)}; mejoras propuestas: {len(resultado.get('mejoras', []))}.")
+        return _asistente_respuesta(True, accion, texto, resultado,
+                                    ["/swarm completar los faltantes detectados", "/auditar"])
+    if accion == "auditar":
+        resultado = auditor.ejecutar_auto_auditoria(incluir_ui=True, analizar_con_ia=False)
+        return _asistente_respuesta(True, accion, f"Auditoria completada. Puntaje: {resultado.get('puntaje')}/100.",
+                                    resultado, ["/auto", "Que motores de IA tengo disponibles?"])
+    if accion == "swarm":
+        objetivo = params.get("objetivo") or mensaje
+        ruta_swarm = params.get("ruta_app") or datos.ruta_app or str(rutas.RAIZ)
+        plan = orquestador_swarm.planificar_swarm(objetivo, ruta_swarm, None)
+        ejecutar_ia = True if datos.modo == "swarm" else datos.ejecutar_swarm_ia
+        if ejecutar_ia:
+            _asegurar_ia()
+        resultado = orquestador_swarm.ejecutar_swarm(objetivo, ruta_swarm, plan.get("plan"), ejecutar_ia,
+                                                     datos.aplicar_archivos)
+        texto = (f"Swarm {'ejecutado' if ejecutar_ia else 'simulado'}: "
+                 f"{resultado.get('completados', 0)}/{resultado.get('total_workers', 0)} subtareas.")
+        return _asistente_respuesta(bool(resultado.get("ok", True)), accion, texto,
+                                    {"plan": plan, "resultado": resultado}, ["/auditar", "/auto"])
+    if accion == "generar":
+        nombre, destino = params.get("nombre"), params.get("ruta_destino")
+        if not nombre or not destino:
+            falta = "el nombre" if not nombre else "la ruta absoluta de destino"
+            return _asistente_respuesta(False, accion, f"Para crear la app necesito {falta}. "
+                                        "Ejemplo: Crea una app llamada Demo en C:\\Proyectos",
+                                        None, ["Crea una app llamada Demo en C:\\Proyectos"])
+        if Path(destino).name == nombre:
+            destino = str(Path(destino).parent)
+        resultado = generador.generar_estructura_app(
+            nombre=nombre, ruta_destino=destino, arquetipo="fullstack-modular",
+            descripcion=params.get("descripcion", ""), proveedor=datos.proveedor, funcion_ia=_consultar_ia)
+        return _asistente_respuesta(True, accion, f"App '{nombre}' generada en {destino}.", resultado,
+                                    [f"/auto {Path(destino) / nombre}", "/auditar"])
+    if accion == "proveedores":
+        resultado = {"proveedores": proveedores_ia.detectar_proveedores(),
+                     "snippets_mcp": proveedores_ia.obtener_snippets_mcp()}
+        activos = [n for n, p in resultado["proveedores"].items() if isinstance(p, dict) and p.get("disponible")]
+        return _asistente_respuesta(True, accion, f"Motores disponibles: {', '.join(activos) or 'ninguno'}.",
+                                    resultado, ["/auto", "/auditar"])
+    respuesta = _consultar_ia(datos.proveedor, mensaje, None, _SISTEMA_ASISTENTE)
+    if respuesta.get("ok"):
+        return _asistente_respuesta(True, "consulta", respuesta.get("respuesta", ""), respuesta,
+                                    ["/auto", "/auditar"])
+    return _asistente_respuesta(False, "consulta", f"No se pudo consultar a {datos.proveedor}: {respuesta.get('error', 'error desconocido')}",
+                                None, ["Prueba con otro proveedor (gemini, claude)", "/auditar"])
+
+
+@app.post("/api/auditoria/ejecutar")
+def ejecutar_auditoria(datos: AuditoriaEntrada | None = None) -> dict[str, Any]:
+    """Ejecuta la auto-auditoria del estudio."""
+    datos = datos or AuditoriaEntrada()
+    return auditor.ejecutar_auto_auditoria(
+        incluir_ui=datos.incluir_ui,
+        analizar_con_ia=datos.analizar_con_ia,
+        proveedor=datos.proveedor,
+        funcion_ia=_consultar_ia,
+    )
+
+
 def _registrar_herramientas_mcp_estudio() -> None:
     """Conecta los ejecutores reales del estudio al registro MCP."""
     servidor_mcp.registrar_ejecutores_mcp(
@@ -573,6 +821,17 @@ def _registrar_herramientas_mcp_estudio() -> None:
             "estado_multimedia": lambda _args: {
                 "ok": True,
                 **procesador.estado_multimedia(),
+            },
+            "generar_app_estructurada": lambda args: generar_app_codigo(
+                GenerarAppEntrada(**args)
+            ),
+            "consultar_ia_codigo": lambda args: consultar_ia_codigo(ConsultarIaEntrada(**args)),
+            "analizar_app_automatico": lambda args: auto_analizar_codigo(AutoAnalizarEntrada(**args)),
+            "ejecutar_swarm_codigo": lambda args: ejecutar_swarm_codigo(SwarmEjecutarEntrada(**args)),
+            "auditar_estudio": lambda args: ejecutar_auditoria(AuditoriaEntrada(**args)),
+            "obtener_config_mcp_clientes": lambda _args: {
+                "ok": True,
+                **proveedores_ia.obtener_snippets_mcp(),
             },
         }
     )

@@ -1,4 +1,4 @@
-"""Pruebas de endpoints base de Api/servidor.py usando FastAPI TestClient."""
+﻿"""Pruebas de endpoints base de Api/servidor.py usando FastAPI TestClient."""
 
 import json
 from pathlib import Path
@@ -227,7 +227,7 @@ def test_redaccion_ollama_y_validacion_marca(tmp_path: Path, monkeypatch) -> Non
         resp_val_err = cliente.post(
             "/api/redaccion/validar-marca",
             json={
-                "titular": "A" * 95 + " 🚀",
+                "titular": "A" * 95 + " \U0001f680",
                 "subtitulo": "",
                 "cta": "Ver mas",
                 "hashtags": ["#1", "#2", "#3", "#4", "#5", "#6"],
@@ -330,7 +330,7 @@ def test_flujos_eliminar_repurposing_e_iterar_pieza(tmp_path: Path, monkeypatch)
         prompts_recibidos.append(carga["prompt"])
         if len(prompts_recibidos) == 1:
             respuesta_copy = {
-                "titular": "Lanzamiento con emoji 🚀",
+                "titular": "Lanzamiento con emoji \U0001f680",
                 "subtitulo": "Primer intento invalido",
                 "cta": "Probar",
                 "etiqueta": "FASE 3",
@@ -521,7 +521,7 @@ def test_fase5_mcp_exportar_web_y_auto_iterar(tmp_path: Path, monkeypatch) -> No
         assert rpc_init["result"]["serverInfo"]["name"] == "map_studio_mcp"
 
         rpc_list = servidor_mcp.manejar_mensaje_mcp({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-        assert len(rpc_list["result"]["tools"]) == 6
+        assert len(rpc_list["result"]["tools"]) == 12
 
         rpc_call = servidor_mcp.manejar_mensaje_mcp(
             {
@@ -1153,3 +1153,241 @@ def test_ia_se_arranca_solo_en_funciones_que_la_necesitan(monkeypatch) -> None:
     monkeypatch.setattr(motores, "iniciar_motor", sin_ollama)
     servidor._asegurar_ia()
     assert pedidos == ["ollama"]
+
+
+def test_codigo_proveedores_arquetipos_y_mcp(monkeypatch) -> None:
+    """Valida /api/codigo/proveedores y /api/codigo/arquetipos sin red real."""
+    from Modulos.Codigo import proveedores_ia
+
+    monkeypatch.setattr(proveedores_ia, "_detectar_ollama", lambda: {"disponible": False, "modo": "no_configurado", "detalle": "x"})
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(proveedores_ia.shutil, "which", lambda _c: None)
+    with TestClient(app) as cliente:
+        datos = cliente.get("/api/codigo/proveedores").json()
+        assert datos["proveedores"]["gemini"]["modo"] == "api"
+        assert datos["proveedores"]["claude"]["modo"] == "no_configurado"
+        assert "map_studio" in datos["snippets_mcp"]["gemini_cli"]["mcpServers"]
+        assert datos["snippets_mcp"]["claude_desktop"]["mcpServers"]["map_studio"]["args"] == ["-m", "Api.mcp_stdio"]
+        codigos = {a["codigo"] for a in cliente.get("/api/codigo/arquetipos").json()["arquetipos"]}
+        assert codigos == {"fullstack-modular", "api-fastapi-modular", "landing-react-ts"}
+
+
+def test_codigo_generar_y_consultar(monkeypatch, tmp_path) -> None:
+    """Genera una app en tmp_path con fallback determinista y consulta IA con errores limpios."""
+    from Modulos.Codigo import proveedores_ia
+
+    def _ia_caida(proveedor, prompt, modelo=None, sistema=None):
+        return {"ok": False, "proveedor": proveedor, "modelo": "", "respuesta": "", "error": "offline"}
+
+    monkeypatch.setattr(proveedores_ia, "consultar_proveedor_ia", _ia_caida)
+    with TestClient(app) as cliente:
+        resp = cliente.post(
+            "/api/codigo/generar",
+            json={"nombre": "MiApp", "ruta_destino": str(tmp_path), "arquetipo": "fullstack-modular", "descripcion": "demo"},
+        )
+        assert resp.status_code == 200
+        datos = resp.json()
+        assert datos["ok"] and datos["proveedor_usado"] == "plantilla"
+        assert "Api/servidor.py" in datos["archivos_creados"] and "Ui/package.json" in datos["archivos_creados"]
+        assert (tmp_path / "MiApp" / "README.md").is_file()
+
+        repetido = cliente.post(
+            "/api/codigo/generar",
+            json={"nombre": "MiApp", "ruta_destino": str(tmp_path), "arquetipo": "fullstack-modular"},
+        )
+        assert repetido.status_code == 400
+        invalido = cliente.post(
+            "/api/codigo/generar",
+            json={"nombre": "../mal", "ruta_destino": str(tmp_path), "arquetipo": "fullstack-modular"},
+        )
+        assert invalido.status_code == 400
+
+        landing = cliente.post(
+            "/api/codigo/generar",
+            json={"nombre": "Land", "ruta_destino": str(tmp_path), "arquetipo": "landing-react-ts"},
+        ).json()
+        assert "Api/servidor.py" not in landing["archivos_creados"] and "Ui/src/App.tsx" in landing["archivos_creados"]
+
+        consulta = cliente.post("/api/codigo/consultar", json={"proveedor": "ollama", "prompt": "hola"}).json()
+        assert consulta["ok"] is False and consulta["error"] == "offline"
+        desconocido = cliente.post("/api/codigo/consultar", json={"proveedor": "zzz", "prompt": "hola"})
+        assert desconocido.status_code == 200 and "error" in desconocido.json()
+
+
+def test_auditoria_ejecutar_y_mcp(monkeypatch) -> None:
+    """Valida /api/auditoria/ejecutar con subprocess mockeado y las herramientas MCP nuevas."""
+    from Modulos.Auditoria import auditor
+
+    monkeypatch.delenv("MAP_STUDIO_AUDITORIA_ANIDADA", raising=False)
+    llamadas: list[object] = []
+
+    def _falso_correr(comando, cwd, timeout, shell=False):
+        llamadas.append(comando)
+        return True, "10 passed in 1s"
+
+    monkeypatch.setattr(auditor, "_correr", _falso_correr)
+    with TestClient(app) as cliente:
+        datos = cliente.post(
+            "/api/auditoria/ejecutar", json={"incluir_ui": True, "analizar_con_ia": False}
+        ).json()
+        nombres = [c["nombre"] for c in datos["checks"]]
+        assert nombres == ["pytest", "fronteras_arquitectura", "salud_datos", "ui_build"]
+        assert len(llamadas) == 2 and 0 <= datos["puntaje"] <= 100 and datos["timestamp"]
+        assert all({"nombre", "ok", "detalle", "duracion_ms"} <= set(c) for c in datos["checks"])
+        assert datos["checks"][1]["ok"], datos["checks"][1]["detalle"]
+
+        sin_ui = cliente.post("/api/auditoria/ejecutar", json={"incluir_ui": False}).json()
+        assert "ui_build" not in [c["nombre"] for c in sin_ui["checks"]]
+
+        mcp = servidor_mcp.ejecutar_herramienta_mcp("obtener_config_mcp_clientes", {})
+        assert mcp["ok"] and "gemini_cli" in mcp
+        mcp_aud = servidor_mcp.ejecutar_herramienta_mcp("auditar_estudio", {"incluir_ui": False})
+        assert "puntaje" in mcp_aud
+
+
+def test_codigo_modo_automatico_y_swarm(tmp_path: Path, monkeypatch) -> None:
+    """Valida auto-analizar, swarm/plan y swarm/ejecutar con IA mockeada."""
+    from Modulos.Codigo import proveedores_ia
+
+    db_temporal = tmp_path / "test_studio.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    app_demo = tmp_path / "demo"
+    (app_demo / "utils").mkdir(parents=True)
+    (app_demo / "main.py").write_text("from fastapi import FastAPI\n", encoding="utf-8")
+    llamadas: list[str] = []
+
+    def _falso(proveedor, prompt, modelo=None, sistema=None):
+        llamadas.append(proveedor)
+        return {"ok": True, "proveedor": proveedor, "modelo": "x", "respuesta": "plan listo"}
+
+    monkeypatch.setattr(proveedores_ia, "consultar_proveedor_ia", _falso)
+    monkeypatch.setattr(proveedores_ia, "detectar_proveedores", lambda: {
+        "ollama": {"disponible": True}, "gemini": {"disponible": False}, "claude": {"disponible": True}})
+
+    with TestClient(app) as cliente:
+        r = cliente.post("/api/codigo/auto-analizar", json={"ruta_app": str(app_demo), "usar_ia": False})
+        assert r.status_code == 200
+        d = r.json()
+        assert d["ok"] and "FastAPI" in d["stack"] and d["nombre_app"] == "demo"
+        assert any("Tests" in f for f in d["faltantes"]) and any("utils" in f for f in d["faltantes"])
+        assert d["mejoras"] and d["alcance"] and d["resumen_ia"] == ""
+
+        r = cliente.post("/api/codigo/auto-analizar", json={"ruta_app": str(app_demo), "proveedor": "claude"})
+        assert r.json()["resumen_ia"] == "plan listo"
+
+        assert cliente.post("/api/codigo/auto-analizar", json={"ruta_app": str(tmp_path / "nada")}).status_code == 404
+
+        r = cliente.post("/api/codigo/swarm/plan", json={"objetivo": "Agregar login", "alcance": d["alcance"]})
+        assert r.status_code == 200
+        plan = r.json()["plan"]
+        assert 2 <= len(plan) <= 4
+        por_rol = {t["rol"]: t["proveedor"] for t in plan}
+        assert por_rol["backend"] == "claude" and por_rol["frontend"] == "ollama" if "frontend" in por_rol else True
+
+        r = cliente.post("/api/codigo/swarm/ejecutar", json={"objetivo": "Agregar login", "plan": plan})
+        res = r.json()
+        assert r.status_code == 200 and res["ok"] and res["completados"] == res["total_workers"] == len(plan)
+        assert all(x["estado"] == "ok" for x in res["resultados"]) and len(llamadas) >= len(plan)
+
+        r = cliente.post("/api/codigo/swarm/ejecutar", json={"objetivo": "X", "ejecutar_ia": False})
+        assert all(x["estado"] == "simulado" for x in r.json()["resultados"])
+
+        assert cliente.post("/api/codigo/swarm/plan", json={"objetivo": ""}).status_code == 422
+
+
+def test_asistente_auditar_y_analizar(tmp_path: Path, monkeypatch) -> None:
+    """POST /api/codigo/asistente enruta /auditar y 'analiza esta app' y valida el contrato."""
+    from Modulos.Auditoria import auditor
+
+    monkeypatch.delenv("MAP_STUDIO_AUDITORIA_ANIDADA", raising=False)
+    monkeypatch.setattr(auditor, "_correr", lambda comando, cwd, timeout, shell=False: (True, "10 passed in 1s"))
+    app_demo = tmp_path / "demo"
+    app_demo.mkdir()
+    (app_demo / "main.py").write_text("from fastapi import FastAPI\n", encoding="utf-8")
+
+    with TestClient(app) as cliente:
+        r = cliente.post("/api/codigo/asistente", json={"mensaje": "/auditar"})
+        assert r.status_code == 200
+        d = r.json()
+        assert d["ok"] and d["accion"] == "auditar" and d["respuesta"] and "checks" in d["datos"]
+        assert isinstance(d["sugerencias"], list)
+
+        r = cliente.post("/api/codigo/asistente", json={"mensaje": f"analiza esta app {app_demo}"})
+        d = r.json()
+        assert d["ok"] and d["accion"] == "auto_analizar" and d["datos"]["nombre_app"] == "demo"
+
+        r = cliente.post("/api/codigo/asistente", json={"mensaje": "/auto", "ruta_app": str(app_demo)})
+        assert r.json()["datos"]["nombre_app"] == "demo"
+
+
+def test_asistente_auto_mejora(monkeypatch) -> None:
+    """POST /api/codigo/asistente con /auto_mejora analiza la app propia y devuelve plan swarm."""
+    from Modulos.Auditoria import auditor
+
+    monkeypatch.delenv("MAP_STUDIO_AUDITORIA_ANIDADA", raising=False)
+    monkeypatch.setattr(auditor, "_correr", lambda comando, cwd, timeout, shell=False: (True, "10 passed in 1s"))
+    with TestClient(app) as cliente:
+        r = cliente.post("/api/codigo/asistente", json={"mensaje": "/auto_mejora", "modo": "plan"})
+        assert r.status_code == 200
+        d = r.json()
+        assert d["ok"] and d["accion"] == "auto_mejora"
+        assert d["datos"]["es_propia"] is True
+        assert d["datos"]["analisis"]
+        assert "plan" in d["datos"]["swarm"]
+
+
+def test_asistente_consulta_generar_vacio(tmp_path: Path, monkeypatch) -> None:
+    """Consulta libre, fallo de IA limpio, generar sin datos y mensaje vacio."""
+    from Modulos.Codigo import proveedores_ia
+
+    estado = {"ok": True}
+
+    def _falso(proveedor, prompt, modelo=None, sistema=None):
+        if estado["ok"]:
+            return {"ok": True, "proveedor": proveedor, "modelo": "x", "respuesta": "hola"}
+        return {"ok": False, "proveedor": proveedor, "modelo": "x", "respuesta": "", "error": "sin red"}
+
+    monkeypatch.setattr(proveedores_ia, "consultar_proveedor_ia", _falso)
+    with TestClient(app) as cliente:
+        d = cliente.post("/api/codigo/asistente", json={"mensaje": "como uso pytest?", "proveedor": "claude"}).json()
+        assert d["ok"] and d["accion"] == "consulta" and d["respuesta"] == "hola"
+
+        estado["ok"] = False
+        d = cliente.post("/api/codigo/asistente", json={"mensaje": "como uso pytest?", "proveedor": "claude"}).json()
+        assert d["ok"] is False and d["respuesta"].startswith("No se pudo") and d["datos"] is None
+
+        d = cliente.post("/api/codigo/asistente", json={"mensaje": "crea una app nueva"}).json()
+        assert d["accion"] == "generar" and d["ok"] is False and d["sugerencias"]
+
+        assert cliente.post("/api/codigo/asistente", json={"mensaje": "  "}).status_code == 400
+
+
+def test_motores_ia_detener(monkeypatch) -> None:
+    from Modulos.Ia import motores
+
+    llamadas: list[list[str]] = []
+    estados = iter([True, True, False])  # activo al comprobar, activo tras estado_motor?, apagado al sondear
+    monkeypatch.setattr(motores, "_activo", lambda url: next(estados, False))
+    monkeypatch.setattr(motores.subprocess, "run", lambda cmd, **kw: llamadas.append(cmd))
+    assert motores.detener_motor("ollama", espera_s=2)["resultado"] == "detenido"
+    assert len(llamadas) == 1 and "ollama" in llamadas[0][-1]
+
+    monkeypatch.setattr(motores, "_activo", lambda url: False)
+    assert motores.detener_motor("ollama")["resultado"] == "ya_apagado"
+    assert len(llamadas) == 1
+
+    with TestClient(app) as cliente:
+        assert cliente.post("/api/ia/motores/inexistente/detener").status_code == 404
+        assert cliente.post("/api/ia/motores/ollama/detener").json()["resultado"] == "ya_apagado"
+
+
+def test_asistente_modo_plan(tmp_path: Path, monkeypatch) -> None:
+    """modo='plan' devuelve el plan de subtareas por modelo sin ejecutar IA."""
+    with TestClient(app) as cliente:
+        for payload in ({"mensaje": "migrar auth", "modo": "plan"}, {"mensaje": "/plan migrar auth"}):
+            d = cliente.post("/api/codigo/asistente", json=payload).json()
+            assert d["ok"] is True and d["accion"] == "plan"
+            assert d["respuesta"].startswith("Plan Mode listo:")
+            assert d["sugerencias"] == ["/swarm", "/auditar"]
+            assert all("modelo_sugerido" in t for t in d["datos"]["plan"])

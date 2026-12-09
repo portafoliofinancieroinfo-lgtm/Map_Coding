@@ -7,7 +7,7 @@
   padding: 18px 20px;
   border-radius: var(--radio-panel);
   border: var(--borde-oscuro);
-  background: rgba(18, 8, 74, 0.55);
+  background: color-mix(in srgb, var(--color-fondo-elevado) 68%, transparent);
 }
 
 .paso-cabecera {
@@ -58,7 +58,7 @@
 .avanzado {
   border: var(--borde-oscuro);
   border-radius: var(--radio-control);
-  background: rgba(13, 4, 58, 0.4);
+  background: color-mix(in srgb, var(--color-fondo-profundo) 55%, transparent);
 }
 
 .avanzado > summary {
@@ -134,7 +134,7 @@
   cursor: pointer;
   border-radius: var(--radio-panel);
   border: var(--borde-oscuro);
-  background: rgba(18, 8, 74, 0.55);
+  background: color-mix(in srgb, var(--color-fondo-elevado) 68%, transparent);
   transition: transform 0.12s ease, border-color 0.15s ease;
 }
 

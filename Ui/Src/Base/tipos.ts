@@ -4,7 +4,14 @@ export type VistaEstudio =
   | "plantillas"
   | "referentes"
   | "flujos"
-  | "medialab";
+  | "medialab"
+  | "codigo"
+  | "auditoria"
+  | "asistente";
+
+export type SuiteEstudio = "diseno" | "marketing" | "codigo" | "asistente";
+
+export type ProveedorCodigo = "ollama" | "gemini" | "claude";
 
 export type FormatoPieza = "4:5" | "9:16" | "16:9" | "landing";
 
@@ -253,4 +260,171 @@ export interface RespuestaEnviarPublicacion {
   canal: string;
   payload_previsto?: Record<string, unknown>;
   detalle?: string;
+}
+
+export interface EstadoProveedorIA {
+  disponible: boolean;
+  modo: string;
+  detalle: string;
+}
+
+export interface RespuestaProveedoresCodigo {
+  proveedores: {
+    ollama: EstadoProveedorIA;
+    gemini: EstadoProveedorIA;
+    claude: EstadoProveedorIA;
+  };
+  snippets_mcp: {
+    gemini_cli: Record<string, unknown>;
+    claude_desktop: Record<string, unknown>;
+  };
+}
+
+export interface ArquetipoApp {
+  codigo: string;
+  nombre: string;
+  descripcion: string;
+  carpetas: string[];
+}
+
+export interface SolicitudGenerarApp {
+  nombre: string;
+  ruta_destino: string;
+  arquetipo: string;
+  descripcion: string;
+  proveedor?: string;
+  modelo?: string;
+}
+
+export interface RespuestaGenerarApp {
+  ok: boolean;
+  ruta_proyecto: string;
+  arquetipo: string;
+  proveedor_usado: string;
+  archivos_creados: string[];
+  resumen_ia: string;
+}
+
+export interface SolicitudConsultarCodigo {
+  proveedor: string;
+  prompt: string;
+  modelo?: string;
+  sistema?: string;
+}
+
+export interface RespuestaConsultarCodigo {
+  ok: boolean;
+  proveedor: string;
+  modelo: string;
+  respuesta: string;
+  error?: string;
+}
+
+export interface CheckAuditoria {
+  nombre: string;
+  ok: boolean;
+  detalle: string;
+  duracion_ms: number;
+}
+
+export interface SolicitudAuditoria {
+  incluir_ui?: boolean;
+  analizar_con_ia?: boolean;
+  proveedor?: string;
+}
+
+export interface RespuestaAuditoria {
+  ok: boolean;
+  puntaje: number;
+  checks: CheckAuditoria[];
+  resumen_ia: string;
+  timestamp: string;
+}
+
+export interface MejoraApp {
+  titulo: string;
+  impacto: string;
+  detalle: string;
+}
+
+export interface FaseAlcanceApp {
+  fase: string;
+  objetivo: string;
+  entregables: string[];
+  rol_sugerido: string;
+}
+
+export interface SolicitudAutoAnalisis {
+  ruta_app?: string;
+  proveedor?: string;
+  usar_ia?: boolean;
+}
+
+export interface RespuestaAutoAnalisis {
+  ok: boolean;
+  ruta_app: string;
+  nombre_app: string;
+  stack: string[];
+  archivos_clave: string[];
+  faltantes: string[];
+  mejoras: MejoraApp[];
+  alcance: FaseAlcanceApp[];
+  resumen_ia: string;
+}
+
+export interface TareaSwarmPlan {
+  id: string;
+  titulo: string;
+  rol: string;
+  proveedor: string;
+  modelo_sugerido: string;
+  motivo: string;
+  archivos_objetivo: string[];
+  depende_de: string[];
+}
+
+export interface RespuestaPlanSwarm {
+  ok: boolean;
+  objetivo: string;
+  ruta_app: string;
+  plan: TareaSwarmPlan[];
+}
+
+export interface ResultadoWorkerSwarm {
+  id: string;
+  titulo: string;
+  rol: string;
+  proveedor: string;
+  estado: string;
+  duracion_ms: number;
+  resultado: string;
+  error?: string;
+}
+
+export interface RespuestaEjecutarSwarm {
+  ok: boolean;
+  objetivo: string;
+  total_workers: number;
+  completados: number;
+  resultados: ResultadoWorkerSwarm[];
+  resumen_integrado: string;
+}
+
+export type ModoAsistente = "auto" | "plan" | "swarm";
+
+export interface SolicitudAsistente {
+  mensaje: string;
+  ruta_app?: string;
+  proveedor?: string;
+  ejecutar_swarm_ia?: boolean;
+  modo?: ModoAsistente;
+  aplicar_archivos?: boolean;
+}
+
+export interface RespuestaAsistente {
+  ok: boolean;
+  accion: string;
+  respuesta: string;
+  datos: Record<string, unknown> | null;
+  sugerencias: string[];
 }

@@ -123,3 +123,22 @@ def iniciar_motor(motor_id: str, espera_s: float = 25.0) -> dict[str, Any]:
             return {**estado_motor(motor), "resultado": "iniciado"}
         time.sleep(0.5)
     return {**estado_motor(motor), "resultado": "iniciando"}
+
+
+def detener_motor(motor_id: str, espera_s: float = 5.0) -> dict[str, Any]:
+    """Apaga el proceso del motor local y espera a que deje de responder."""
+    motor = _buscar(motor_id)
+    if not _activo(motor["url_salud"]):
+        return {**estado_motor(motor), "resultado": "ya_apagado"}
+    ruta = Path(motor["comando"][0])
+    if os.name == "nt":
+        nombre = ruta.name if ruta.suffix.lower() == ".exe" else f"{ruta.name}.exe"
+        subprocess.run(["taskkill", "/F", "/IM", nombre], capture_output=True, text=True, check=False)
+    else:
+        subprocess.run(["pkill", "-x", ruta.stem], capture_output=True, text=True, check=False)
+    limite = time.monotonic() + espera_s
+    while time.monotonic() < limite:
+        if not _activo(motor["url_salud"]):
+            return {**estado_motor(motor), "resultado": "detenido"}
+        time.sleep(0.2)
+    return {**estado_motor(motor), "resultado": "sin_respuesta"}

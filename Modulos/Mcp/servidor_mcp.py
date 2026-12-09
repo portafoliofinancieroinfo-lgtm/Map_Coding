@@ -92,6 +92,112 @@ _CATALOGO_HERRAMIENTAS_MCP: list[dict[str, Any]] = [
         "parametros": {},
         "inputSchema": {"type": "object", "properties": {}, "required": []},
     },
+    {
+        "nombre": "generar_app_estructurada",
+        "descripcion": "Genera una app con arquitectura modular (Api -> Modulos -> Backend) enriquecida por IA.",
+        "parametros": {
+            "nombre": "string",
+            "ruta_destino": "string (ruta absoluta)",
+            "arquetipo": "fullstack-modular|api-fastapi-modular|landing-react-ts",
+            "descripcion": "string",
+            "proveedor": "ollama|gemini|claude (opcional)",
+            "modelo": "string (opcional)",
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "nombre": {"type": "string"},
+                "ruta_destino": {"type": "string"},
+                "arquetipo": {"type": "string", "default": "fullstack-modular"},
+                "descripcion": {"type": "string"},
+                "proveedor": {"type": "string", "default": "ollama"},
+                "modelo": {"type": "string"},
+            },
+            "required": ["nombre", "ruta_destino"],
+        },
+    },
+    {
+        "nombre": "consultar_ia_codigo",
+        "descripcion": "Consulta un proveedor de IA (ollama, gemini o claude) con un prompt de codigo.",
+        "parametros": {
+            "proveedor": "ollama|gemini|claude",
+            "prompt": "string",
+            "modelo": "string (opcional)",
+            "sistema": "string (opcional)",
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "proveedor": {"type": "string", "default": "ollama"},
+                "prompt": {"type": "string"},
+                "modelo": {"type": "string"},
+                "sistema": {"type": "string"},
+            },
+            "required": ["prompt"],
+        },
+    },
+    {
+        "nombre": "auditar_estudio",
+        "descripcion": "Ejecuta la auto-auditoria: tests, fronteras, salud de datos y build de la Ui.",
+        "parametros": {
+            "incluir_ui": "boolean (opcional)",
+            "analizar_con_ia": "boolean (opcional)",
+            "proveedor": "string (opcional)",
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "incluir_ui": {"type": "boolean", "default": True},
+                "analizar_con_ia": {"type": "boolean", "default": False},
+                "proveedor": {"type": "string", "default": "ollama"},
+            },
+            "required": [],
+        },
+    },
+    {
+        "nombre": "analizar_app_automatico",
+        "descripcion": "Modo Automatico: escanea una app (o Map_Studio), detecta stack, faltantes, mejoras y alcance.",
+        "parametros": {
+            "ruta_app": "string (opcional)",
+            "proveedor": "ollama|gemini|claude (opcional)",
+            "usar_ia": "boolean (opcional)",
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ruta_app": {"type": "string"},
+                "proveedor": {"type": "string", "default": "ollama"},
+                "usar_ia": {"type": "boolean", "default": True},
+            },
+            "required": [],
+        },
+    },
+    {
+        "nombre": "ejecutar_swarm_codigo",
+        "descripcion": "Modo Swarm: planifica y ejecuta subtareas en paralelo asignando el proveedor de IA mas adecuado.",
+        "parametros": {
+            "objetivo": "string",
+            "ruta_app": "string (opcional)",
+            "plan": "list[object] (opcional)",
+            "ejecutar_ia": "boolean (opcional)",
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "objetivo": {"type": "string"},
+                "ruta_app": {"type": "string"},
+                "plan": {"type": "array", "items": {"type": "object"}},
+                "ejecutar_ia": {"type": "boolean", "default": True},
+            },
+            "required": ["objetivo"],
+        },
+    },
+    {
+        "nombre": "obtener_config_mcp_clientes",
+        "descripcion": "Devuelve los JSON de configuracion MCP para Gemini CLI y Claude Desktop/Code.",
+        "parametros": {},
+        "inputSchema": {"type": "object", "properties": {}, "required": []},
+    },
 ]
 
 
