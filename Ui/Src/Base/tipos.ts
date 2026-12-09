@@ -437,7 +437,25 @@ export interface RespuestaEjecutarSwarm {
   resumen_integrado: string;
 }
 
-export type ModoAsistente = "auto" | "plan" | "swarm";
+export type ModoAsistente = "auto" | "agente" | "plan" | "swarm";
+
+export interface SolicitudChatStream {
+  mensaje: string;
+  conversacion_id?: number;
+  proveedor?: string;
+  modelo?: string;
+  modulo?: string;
+  sistema_prompt?: string;
+  auto_aprobar?: boolean;
+}
+
+export type EventoChatStream =
+  | { tipo: "inicio"; conversacion_id: number }
+  | { tipo: "texto"; dato: string }
+  | { tipo: "herramienta"; nombre: string; argumentos: Record<string, unknown>; resultado: Record<string, unknown> }
+  | { tipo: "pedir_confirmacion"; id: string; nombre: string; argumentos: Record<string, unknown> }
+  | { tipo: "error"; error: string }
+  | { tipo: "fin"; conversacion_id: number; ok: boolean };
 
 export interface SolicitudAsistente {
   mensaje: string;

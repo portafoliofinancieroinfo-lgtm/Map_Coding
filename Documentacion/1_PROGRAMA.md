@@ -119,7 +119,7 @@ Origenes soportados:
 Al generar una plantilla, `formatos`, `paleta` (fondo = color mas oscuro, texto = mas claro con contraste minimo 4,5, primario/acento = los mas saturados), `tipografia` y `slots` se calculan en codigo; el modelo (`qwen2.5:7b`) solo redacta `nombre` y `descripcion`.
 
 ## Nuevas tablas y endpoints por modulo
-- **Chats y Agentes:** tablas `conversaciones_chat` y `mensajes_chat` (`Modulos/Codigo/historial_chat.py`); endpoints `GET/POST/PATCH/DELETE /api/chat/conversaciones*` y memoria multi-turno/adjuntos en `POST /api/codigo/asistente`.
+- **Chats y Agentes:** tablas `conversaciones_chat`, `mensajes_chat` (`Modulos/Codigo/historial_chat.py`) y `auditoria_herramientas` (`Modulos/Mcp/servidor_mcp.py`); endpoints `GET/POST/PATCH/DELETE /api/chat/conversaciones*`, `POST /api/chat/stream` (SSE con Tool Calling en `Modulos/Codigo/agente_stream.py`), `POST /api/chat/confirmar/{id}` (aprobacion interactiva de herramientas de escritura), `GET /api/mcp/auditoria` y memoria multi-turno/adjuntos en `POST /api/codigo/asistente`.
 - **Frontend y UI:** `GET/PUT /api/frontend/tokens`, `POST /api/frontend/tokens/contraste` (WCAG 2.1), `POST /api/frontend/tokens/exportar` (`css`/`tailwind`) en `Modulos/Diseno/tokens.py`.
 - **Diseno y Marketing:** `GET/POST/DELETE /api/diseno/marcas`, `GET/POST/DELETE /api/diseno/piezas`, `GET /api/diseno/activos` (`Modulos/Diseno/marcas_piezas.py`), y `fecha_programada` en `tareas_flujo`.
 - **Backend y Codigo:** `POST /api/codigo/explorar`, `POST /api/codigo/leer-archivo` (con bloqueo de path traversal y archivos sensibles), `GET /api/backend/bd`, `GET /api/backend/entorno` (`Modulos/Codigo/explorador.py`), y `ruta_app` en `POST /api/auditoria/ejecutar`.

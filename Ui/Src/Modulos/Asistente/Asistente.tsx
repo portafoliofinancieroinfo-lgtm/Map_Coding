@@ -25,12 +25,15 @@ import {
   Wand2,
   X,
   XCircle,
+  Zap,
 } from "lucide-react";
 import {
   consultarAsistenteEstudio,
+  consumirChatStream,
   eliminarConversacionChat,
   listarConversacionesChat,
   obtenerConversacionChat,
+  responderConfirmacionChat,
 } from "../../Base/api";
 import {
   guardarProveedorIA,
@@ -45,6 +48,12 @@ import type {
 } from "../../Base/tipos";
 import { MarkdownChat } from "./-markdown";
 
+interface ConfirmacionPendienteUI {
+  id: string;
+  nombre: string;
+  argumentos: Record<string, unknown>;
+}
+
 interface MensajeChat {
   id: string;
   autor: "usuario" | "asistente";
@@ -55,6 +64,7 @@ interface MensajeChat {
   datos?: Record<string, unknown> | null;
   sugerencias?: string[];
   error?: boolean;
+  herramientas?: Array<{ nombre: string; argumentos: Record<string, unknown>; resultado: Record<string, unknown> }>;
 }
 
 const ACCIONES_RAPIDAS: Array<{
@@ -95,6 +105,7 @@ const ETIQUETA_ACCION: Record<string, string> = {
   auto_mejora: "Auto_Mejora",
   auto_analizar: "Auto-análisis",
   auditar: "Auto-Auditoría",
+  agente: "Agente SSE",
   plan: "Plan Mode",
   swarm: "Modo /swarm",
   generar: "Generador de apps",
@@ -114,6 +125,12 @@ const MODOS_CHAT: Array<{
     etiqueta: "Auto",
     descripcion: "Detecta automáticamente qué acción o herramienta ejecutar",
     icono: Sparkles,
+  },
+  {
+    id: "agente",
+    etiqueta: "Agente SSE",
+    descripcion: "Bucle de agente con Tool Calling en streaming y confirmación de escrituras",
+    icono: Zap,
   },
   {
     id: "plan",
@@ -978,6 +995,7 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
   const [sistemaPrompt, setSistemaPrompt] = useState("");
   const [mostrarSistema, setMostrarSistema] = useState(false);
   const [adjunto, setAdjunto] = useState<{ nombre: string; contenido: string } | null>(null);
+  const [confirmacionPendiente, setConfirmacionPendiente] = useState<ConfirmacionPendienteUI | null>(null);
 
   const finHiloRef = useRef<HTMLDivElement | null>(null);
   const inputArchivoRef = useRef<HTMLInputElement | null>(null);
@@ -1097,6 +1115,79 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
     setEnviando(true);
 
     try {
+      if (modoEfectivo === "agente") {
+        const idAsistente = crearIdMensaje();
+        setMensajes((previos) => [
+          ...previos,
+          {
+            id: idAsistente,
+            autor: "asistente",
+            texto: "",
+            hora: horaActual(),
+            ok: true,
+            accion: "agente",
+            herramientas: [],
+          },
+        ]);
+
+        const resStream = await consumirChatStream(
+          {
+            mensaje: adjunto
+              ? `${mensajeLimpio}\n\n[Archivo adjunto ${adjunto.nombre}]:\n${adjunto.contenido}`
+              : mensajeLimpio,
+            ...(conversacionId !== null ? { conversacion_id: conversacionId } : {}),
+            proveedor,
+            ...(sistemaPrompt.trim() ? { sistema_prompt: sistemaPrompt.trim() } : {}),
+          },
+          (ev) => {
+            if (ev.tipo === "inicio") {
+              setConversacionId(ev.conversacion_id);
+            } else if (ev.tipo === "texto") {
+              setMensajes((prev) =>
+                prev.map((m) => (m.id === idAsistente ? { ...m, texto: m.texto + ev.dato } : m))
+              );
+            } else if (ev.tipo === "herramienta") {
+              setMensajes((prev) =>
+                prev.map((m) =>
+                  m.id === idAsistente
+                    ? {
+                        ...m,
+                        herramientas: [
+                          ...(m.herramientas ?? []),
+                          { nombre: ev.nombre, argumentos: ev.argumentos, resultado: ev.resultado },
+                        ],
+                      }
+                    : m
+                )
+              );
+            } else if (ev.tipo === "pedir_confirmacion") {
+              setConfirmacionPendiente({ id: ev.id, nombre: ev.nombre, argumentos: ev.argumentos });
+            } else if (ev.tipo === "error") {
+              setMensajes((prev) =>
+                prev.map((m) =>
+                  m.id === idAsistente
+                    ? { ...m, texto: m.texto || ev.error, ok: false, error: true }
+                    : m
+                )
+              );
+            } else if (ev.tipo === "fin") {
+              setConversacionId(ev.conversacion_id);
+              setConfirmacionPendiente(null);
+              void refrescarConversaciones();
+            }
+          }
+        );
+        if (adjunto) setAdjunto(null);
+        if (!resStream.ok) {
+          setMensajes((prev) =>
+            prev.map((m) =>
+              m.id === idAsistente ? { ...m, texto: resStream.error, ok: false, error: true } : m
+            )
+          );
+        }
+        return;
+      }
+
       const resultado = await consultarAsistenteEstudio({
         mensaje: mensajeLimpio,
         ...(rutaApp.trim() ? { ruta_app: rutaApp.trim() } : {}),
@@ -1368,6 +1459,28 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
                   <MarkdownChat texto={msg.texto} />
                 )}
 
+                {!esUsuario && msg.herramientas && msg.herramientas.length > 0 && (
+                  <div className="chat-subseccion" style={{ marginTop: 8 }}>
+                    {msg.herramientas.map((h, i) => (
+                      <details key={`${h.nombre}-${i}`} className={`check-item ${h.resultado.ok !== false ? "check-ok" : "check-error"}`}>
+                        <summary className="check-cabecera">
+                          <span className="check-estado-nombre">
+                            <code>{h.nombre}</code>
+                            <span className="etiqueta-item">
+                              {h.resultado.ok !== false ? "Ejecutada" : "Error"}
+                            </span>
+                          </span>
+                        </summary>
+                        <div className="check-detalle">
+                          <pre className="bloque-codigo bloque-texto">
+                            {JSON.stringify({ argumentos: h.argumentos, resultado: h.resultado }, null, 2)}
+                          </pre>
+                        </div>
+                      </details>
+                    ))}
+                  </div>
+                )}
+
                 {!esUsuario && msg.accion && msg.datos && (
                   <BloqueDatosAsistente
                     accion={msg.accion}
@@ -1397,6 +1510,48 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
             </article>
           );
         })}
+
+        {confirmacionPendiente && (
+          <div className="chat-mensaje es-asistente">
+            <div className="chat-avatar" aria-hidden="true">
+              <ShieldCheck size={15} />
+            </div>
+            <div className="chat-burbuja burbuja-asistente" role="alertdialog" aria-label="Confirmar acción del agente">
+              <p className="chat-texto" style={{ margin: "0 0 8px" }}>
+                El agente solicita permiso para ejecutar <code>{confirmacionPendiente.nombre}</code>:
+              </p>
+              <pre className="bloque-codigo" style={{ marginBottom: 10 }}>
+                {JSON.stringify(confirmacionPendiente.argumentos, null, 2)}
+              </pre>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  type="button"
+                  className="boton-primario"
+                  onClick={async () => {
+                    const id = confirmacionPendiente.id;
+                    setConfirmacionPendiente(null);
+                    await responderConfirmacionChat(id, true);
+                  }}
+                >
+                  <CheckCircle2 size={14} />
+                  <span>Aprobar</span>
+                </button>
+                <button
+                  type="button"
+                  className="boton-secundario"
+                  onClick={async () => {
+                    const id = confirmacionPendiente.id;
+                    setConfirmacionPendiente(null);
+                    await responderConfirmacionChat(id, false);
+                  }}
+                >
+                  <XCircle size={14} />
+                  <span>Rechazar</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {enviando && (
           <div className="chat-mensaje es-asistente">

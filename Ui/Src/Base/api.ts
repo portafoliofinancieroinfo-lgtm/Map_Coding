@@ -6,6 +6,7 @@ import type {
   ConversacionChat,
   ConversacionConMensajes,
   EstadoMultimedia,
+  EventoChatStream,
   FaseAlcanceApp,
   FormatoPieza,
   HerramientaMcp,
@@ -40,6 +41,7 @@ import type {
   SolicitudAsistente,
   SolicitudAuditoria,
   SolicitudAutoAnalisis,
+  SolicitudChatStream,
   SolicitudConsultarCodigo,
   SolicitudCrearTareaFlujo,
   SolicitudEnviarPublicacion,
@@ -930,4 +932,59 @@ export async function eliminarPiezaDiseno(piezaId: number): Promise<ResultadoApi
 export async function listarActivosDiseno(): Promise<ResultadoApi<ActivoExportado[]>> {
   const res = await llamarApi<{ activos: ActivoExportado[] }>("/api/diseno/activos");
   return transformar(res, (crudo) => (Array.isArray(crudo.activos) ? crudo.activos : []));
+}
+
+export async function consumirChatStream(
+  datos: SolicitudChatStream,
+  onEvento: (ev: EventoChatStream) => void
+): Promise<ResultadoApi<void>> {
+  let respuesta: Response;
+  try {
+    respuesta = await fetch("/api/chat/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(datos),
+    });
+  } catch {
+    return { ok: false, error: ERROR_RED };
+  }
+  if (!respuesta.ok || !respuesta.body) {
+    return { ok: false, error: await extraerMensajeError(respuesta) };
+  }
+
+  const lector = respuesta.body.getReader();
+  const decodificador = new TextDecoder("utf-8");
+  let buffer = "";
+
+  try {
+    while (true) {
+      const { value, done } = await lector.read();
+      if (done) break;
+      buffer += decodificador.decode(value, { stream: true });
+      const lineas = buffer.split("\n");
+      buffer = lineas.pop() ?? "";
+      for (const linea of lineas) {
+        const limpia = linea.trim();
+        if (!limpia.startsWith("data: ")) continue;
+        try {
+          onEvento(JSON.parse(limpia.slice(6)) as EventoChatStream);
+        } catch {
+          // Ignorar linea JSON incompleta
+        }
+      }
+    }
+    return { ok: true, datos: undefined };
+  } catch {
+    return { ok: false, error: "Se interrumpio la conexion SSE del chat." };
+  }
+}
+
+export async function responderConfirmacionChat(
+  confirmacionId: string,
+  aprobar: boolean
+): Promise<ResultadoApi<{ ok: boolean; id: string; aprobada: boolean }>> {
+  return enviarJson<{ ok: boolean; id: string; aprobada: boolean }>(
+    `/api/chat/confirmar/${confirmacionId}`,
+    { aprobar }
+  );
 }
