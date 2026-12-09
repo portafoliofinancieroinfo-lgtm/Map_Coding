@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field, field_validator
 from Backend import base_datos, cola_gpu, colores, rutas
 from Modulos.Diseno import gestor_plantillas, tokens
 from Modulos.Flujos import kanban
+from Modulos.Ia import motores
 from Modulos.Mcp import servidor_mcp
 from Modulos.Multimedia import procesador
 from Modulos.Publicacion import canales
@@ -266,6 +267,23 @@ def generar_plantilla_desde_referente(referente_id: int) -> dict[str, Any]:
         "plantilla": plantilla_guardada,
         "resumen_referente": resumen,
     }
+
+
+@app.get("/api/ia/motores")
+def listar_motores_ia() -> dict[str, Any]:
+    """Lista los motores de IA local configurados y si estan instalados y activos."""
+    return {"motores": motores.listar_motores()}
+
+
+@app.post("/api/ia/motores/{motor_id}/iniciar")
+def iniciar_motor_ia(motor_id: str) -> dict[str, Any]:
+    """Inicia un motor de IA local de la lista configurada (Ollama por defecto)."""
+    try:
+        return motores.iniciar_motor(motor_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (FileNotFoundError, OSError) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.get("/api/redaccion/estado")

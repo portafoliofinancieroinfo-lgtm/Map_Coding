@@ -303,6 +303,7 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
           }}
           errorExportacion={errorExportacion}
           estadoOllama={estadoOllama}
+          onRefrescarEstadoIA={() => void cargarEstadoOllama()}
           temaIA={temaIA}
           onCambiarTemaIA={setTemaIA}
           generandoCopy={generandoCopy}

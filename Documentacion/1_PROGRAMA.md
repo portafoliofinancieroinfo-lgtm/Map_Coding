@@ -10,7 +10,7 @@ Flujo unidireccional estricto:
 
 Reglas obligatorias:
 1. `Backend/` contiene rutas unicas, esquema SQL, conexion SQLite y gestion de VRAM. Nunca importa `Modulos/` ni `Api/`.
-2. Los paquetes dentro de `Modulos/` (`Diseno`, `Referentes`, `Redaccion`, `Render`, `Multimedia`, `Flujos`, `Mcp`) nunca se importan entre si. Todo estado o utilidad compartida vive en `Backend/`.
+2. Los paquetes dentro de `Modulos/` (`Diseno`, `Referentes`, `Redaccion`, `Render`, `Multimedia`, `Flujos`, `Mcp`, `Ia`) nunca se importan entre si. Todo estado o utilidad compartida vive en `Backend/`.
 3. Identificadores, archivos, funciones, tablas SQL y rutas en espanol sin tildes.
 4. Carpetas principales en `PascalCase`; archivos Python/SQL en `minusculas`.
 
@@ -26,6 +26,22 @@ Reglas obligatorias:
 - **Playwright:** renderizado headless a PNG/WebP segun formato de salida (`4:5`, `9:16`, `16:9`, `landing`).
 - **FFmpeg + Faster-Whisper:** transcodificacion, extraccion de audio y transcripcion local.
 - **Servidor MCP:** exposicion de herramientas del estudio (`Modulos/Mcp/servidor_mcp.py`).
+
+## Iniciar motores de IA local desde la app
+En el inspector del Lienzo (seccion "Asistente IA") hay un panel con cada motor, su estado (`Activo`, `Detenido`, `No instalado`) y un boton **Iniciar**. Lo atiende `Modulos/Ia/motores.py` (`GET /api/ia/motores`, `POST /api/ia/motores/{id}/iniciar`). El motor se arranca en segundo plano y sigue vivo aunque se cierre el estudio; Ollama tarda unos 15-20 s en responder la primera vez.
+
+Por defecto solo existe Ollama (`ollama serve`). Para anadir otro motor (LM Studio, llama.cpp, etc.) crea `Datos/motores_ia.json`:
+```json
+[
+  {
+    "id": "lmstudio",
+    "nombre": "LM Studio",
+    "comando": ["lms", "server", "start"],
+    "url_salud": "http://127.0.0.1:1234/v1/models"
+  }
+]
+```
+Los comandos salen solo de esta lista, nunca de la peticion HTTP, y `url_salud` debe ser local (`127.0.0.1` o `localhost`). Un `id` repetido reemplaza al de defecto. El panel solo inicia motores; no los detiene.
 
 ## Modelos de IA local (Ollama)
 | Modelo | Uso | Tamano | Notas |

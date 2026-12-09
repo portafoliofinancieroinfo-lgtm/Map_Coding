@@ -18,6 +18,7 @@ import type {
   TipoImagenExportacion,
 } from "../../Base/api";
 import { CLAVES_COLOR, coloresPorDefecto } from "../../Base/colores";
+import { PanelMotoresIA } from "./PanelMotoresIA";
 import type { ArquetipoEstetico, PiezaActiva } from "../../Base/tipos";
 
 interface PropsInspector {
@@ -42,6 +43,7 @@ interface PropsInspector {
   onValidarMarca: () => void;
   validacionMarca: RespuestaValidarMarca | null;
   errorIA: string | null;
+  onRefrescarEstadoIA: () => void;
 }
 
 const ARQUETIPOS: Array<{ id: ArquetipoEstetico; nombre: string }> = [
@@ -73,6 +75,7 @@ export function InspectorLienzo({
   onValidarMarca,
   validacionMarca,
   errorIA,
+  onRefrescarEstadoIA,
 }: PropsInspector) {
   const ollamaConectado = Boolean(estadoOllama?.disponible);
   const modelosDetectados = estadoOllama?.modelos_instalados ?? [];
@@ -255,6 +258,8 @@ export function InspectorLienzo({
                 : "Offline"}
             </span>
           </div>
+
+          <PanelMotoresIA onMotorIniciado={onRefrescarEstadoIA} />
 
           {ollamaConectado && modelosDetectados.length > 0 && (
             <div

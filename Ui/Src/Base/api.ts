@@ -836,6 +836,37 @@ export async function listarExportaciones(): Promise<RespuestaListarExportacione
   }
 }
 
+export interface MotorIA {
+  id: string;
+  nombre: string;
+  instalado: boolean;
+  activo: boolean;
+}
+
+export async function obtenerMotoresIA(): Promise<MotorIA[]> {
+  try {
+    const datos = await pedirJson<{ motores?: MotorIA[] }>("/api/ia/motores");
+    return Array.isArray(datos.motores) ? datos.motores : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function iniciarMotorIA(
+  id: string
+): Promise<{ ok: boolean; resultado?: string; error?: string }> {
+  try {
+    const respuesta = await fetch(`/api/ia/motores/${encodeURIComponent(id)}/iniciar`, {
+      method: "POST",
+    });
+    if (!respuesta.ok) return { ok: false, error: await extraerMensajeError(respuesta) };
+    const datos = (await respuesta.json()) as { resultado?: string };
+    return { ok: true, resultado: datos.resultado };
+  } catch {
+    return { ok: false, error: "No se pudo contactar con el backend." };
+  }
+}
+
 export interface EstadoOllama {
   disponible: boolean;
   modelos_instalados: string[];

@@ -805,3 +805,44 @@ def test_render_colores_personalizados(tmp_path: Path, monkeypatch) -> None:
             "/api/render/exportar", json={"titular": "x", "colores": {"borde": "#FFFFFF"}}
         )
         assert desconocido.status_code == 422
+
+
+def test_motores_ia_listar_iniciar_y_validar(tmp_path: Path, monkeypatch) -> None:
+    from Modulos.Ia import motores
+
+    monkeypatch.setattr(rutas, "DATOS", tmp_path)
+    (tmp_path / motores.ARCHIVO_MOTORES).write_text(
+        json.dumps(
+            [
+                {"id": "lmstudio", "nombre": "LM Studio", "comando": ["lms", "server", "start"],
+                 "url_salud": "http://127.0.0.1:1234/v1/models"},
+                # Rechazado: la URL de salud no es local.
+                {"id": "malo", "nombre": "Malo", "comando": ["x"], "url_salud": "http://ejemplo.com/"},
+            ]
+        ),
+        encoding="utf-8",
+    )
+    assert [m["id"] for m in motores.cargar_motores()] == ["ollama", "lmstudio"]
+
+    lanzados: list[list[str]] = []
+    monkeypatch.setattr(motores.subprocess, "Popen", lambda cmd, **kw: lanzados.append(cmd))
+    respuestas = iter([False, False, True])  # no activo al comprobar, no activo al arrancar, activo al sondear
+    monkeypatch.setattr(motores, "_activo", lambda url: next(respuestas, True))
+    monkeypatch.setattr(motores, "_resolver_ejecutable", lambda e: "C:/ia/" + e + ".exe")
+    resultado = motores.iniciar_motor("lmstudio", espera_s=5)
+    assert resultado["resultado"] == "iniciado"
+    assert lanzados == [["C:/ia/lms.exe", "server", "start"]]
+
+    monkeypatch.setattr(motores, "_activo", lambda url: True)
+    assert motores.iniciar_motor("ollama")["resultado"] == "ya_activo"
+    assert len(lanzados) == 1  # no se vuelve a lanzar
+
+    monkeypatch.setattr(rutas, "DB_PATH", tmp_path / "m.db")
+    with TestClient(app) as cliente:
+        assert cliente.get("/api/ia/motores").status_code == 200
+        assert cliente.post("/api/ia/motores/inexistente/iniciar").status_code == 404
+        monkeypatch.setattr(motores, "_activo", lambda url: False)
+        monkeypatch.setattr(motores, "_resolver_ejecutable", lambda e: None)
+        sin_instalar = cliente.post("/api/ia/motores/ollama/iniciar")
+        assert sin_instalar.status_code == 409
+        assert "no esta instalado" in sin_instalar.json()["detail"]
