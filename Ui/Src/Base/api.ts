@@ -2,6 +2,8 @@ import type {
   ArquetipoApp,
   ArquetipoEstetico,
   EstadoKanban,
+  ConversacionChat,
+  ConversacionConMensajes,
   EstadoMultimedia,
   FaseAlcanceApp,
   FormatoPieza,
@@ -94,7 +96,7 @@ async function llamarApi<T>(
 function enviarJson<T>(
   ruta: string,
   cuerpo: unknown,
-  metodo: "POST" | "PATCH" = "POST"
+  metodo: "POST" | "PATCH" | "PUT" = "POST"
 ): Promise<ResultadoApi<T>> {
   return llamarApi<T>(ruta, { method: metodo, body: JSON.stringify(cuerpo) });
 }
@@ -784,6 +786,14 @@ export async function consultarAsistenteEstudio(
     ...(typeof datos.aplicar_archivos === "boolean"
       ? { aplicar_archivos: datos.aplicar_archivos }
       : {}),
+    ...(typeof datos.conversacion_id === "number"
+      ? { conversacion_id: datos.conversacion_id }
+      : {}),
+    ...(datos.sistema_prompt !== undefined
+      ? { sistema_prompt: datos.sistema_prompt }
+      : {}),
+    ...(datos.adjunto_nombre ? { adjunto_nombre: datos.adjunto_nombre } : {}),
+    ...(datos.adjunto_contenido ? { adjunto_contenido: datos.adjunto_contenido } : {}),
   });
   return transformar(resultado, (crudo) => ({
     ok: Boolean(crudo.ok),
@@ -794,5 +804,33 @@ export async function consultarAsistenteEstudio(
         ? crudo.datos
         : null,
     sugerencias: textos(crudo.sugerencias),
+    conversacion_id:
+      typeof crudo.conversacion_id === "number" ? crudo.conversacion_id : undefined,
   }));
+}
+
+export async function listarConversacionesChat(): Promise<ResultadoApi<ConversacionChat[]>> {
+  const resultado = await llamarApi<{ conversaciones: ConversacionChat[] }>("/api/chat/conversaciones");
+  return transformar(resultado, (crudo) =>
+    Array.isArray(crudo.conversaciones) ? crudo.conversaciones : []
+  );
+}
+
+export async function crearConversacionChat(entrada?: {
+  titulo?: string;
+  proveedor?: string;
+  ruta_app?: string;
+  sistema_prompt?: string;
+}): Promise<ResultadoApi<ConversacionChat>> {
+  const resultado = await enviarJson<{ conversacion: ConversacionChat }>("/api/chat/conversaciones", entrada ?? {});
+  return transformar(resultado, (crudo) => crudo.conversacion);
+}
+
+export async function obtenerConversacionChat(convId: number): Promise<ResultadoApi<ConversacionConMensajes>> {
+  const resultado = await llamarApi<{ conversacion: ConversacionConMensajes }>(`/api/chat/conversaciones/${convId}`);
+  return transformar(resultado, (crudo) => crudo.conversacion);
+}
+
+export async function eliminarConversacionChat(convId: number): Promise<ResultadoApi<{ eliminada: boolean; id: number }>> {
+  return llamarApi<{ eliminada: boolean; id: number }>(`/api/chat/conversaciones/${convId}`, { method: "DELETE" });
 }

@@ -1391,3 +1391,69 @@ def test_asistente_modo_plan(tmp_path: Path, monkeypatch) -> None:
             assert d["respuesta"].startswith("Plan Mode listo:")
             assert d["sugerencias"] == ["/swarm", "/auditar"]
             assert all("modelo_sugerido" in t for t in d["datos"]["plan"])
+
+
+def test_chat_conversaciones_multiturno_y_adjuntos(tmp_path: Path, monkeypatch) -> None:
+    """Valida CRUD /api/chat/conversaciones y persistencia multi-turno/adjuntos en /api/codigo/asistente."""
+    from Api import servidor as servidor_modulo
+
+    db_temporal = tmp_path / "test_chat.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    prompts_recibidos: list[str] = []
+
+    def _mock_consultar(proveedor, prompt, modelo=None, sistema=None):
+        prompts_recibidos.append(prompt)
+        return {"ok": True, "proveedor": proveedor, "modelo": "mock", "respuesta": "Respuesta OK"}
+
+    monkeypatch.setattr(servidor_modulo, "_consultar_ia", _mock_consultar)
+
+    with TestClient(app) as cliente:
+        res_crea = cliente.post(
+            "/api/chat/conversaciones",
+            json={"titulo": "Chat Arquitectura", "proveedor": "ollama", "sistema_prompt": "Modo estricto"},
+        )
+        assert res_crea.status_code == 201
+        conv_id = res_crea.json()["conversacion"]["id"]
+
+        res_turno1 = cliente.post(
+            "/api/codigo/asistente",
+            json={
+                "mensaje": "Hola, revisa este modulo",
+                "conversacion_id": conv_id,
+                "adjunto_nombre": "ejemplo.py",
+                "adjunto_contenido": "def suma(a, b): return a + b",
+            },
+        )
+        assert res_turno1.status_code == 200
+        assert res_turno1.json()["conversacion_id"] == conv_id
+        assert "ejemplo.py" in prompts_recibidos[0]
+        assert "def suma" in prompts_recibidos[0]
+
+        res_turno2 = cliente.post(
+            "/api/codigo/asistente",
+            json={"mensaje": "Y como lo pruebo?", "conversacion_id": conv_id},
+        )
+        assert res_turno2.status_code == 200
+        assert "Hola, revisa este modulo" in prompts_recibidos[1]
+        assert "Respuesta OK" in prompts_recibidos[1]
+
+        res_get = cliente.get(f"/api/chat/conversaciones/{conv_id}")
+        assert res_get.status_code == 200
+        assert len(res_get.json()["conversacion"]["mensajes"]) == 4
+
+        res_patch = cliente.patch(
+            f"/api/chat/conversaciones/{conv_id}",
+            json={"titulo": "Chat Renombrado"},
+        )
+        assert res_patch.status_code == 200
+        assert res_patch.json()["conversacion"]["titulo"] == "Chat Renombrado"
+
+        res_lista = cliente.get("/api/chat/conversaciones")
+        assert res_lista.status_code == 200
+        assert any(c["id"] == conv_id for c in res_lista.json()["conversaciones"])
+
+        res_del = cliente.delete(f"/api/chat/conversaciones/{conv_id}")
+        assert res_del.status_code == 200 and res_del.json()["eliminada"] is True
+        assert cliente.get(f"/api/chat/conversaciones/{conv_id}").status_code == 404

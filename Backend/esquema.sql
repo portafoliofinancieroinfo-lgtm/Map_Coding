@@ -64,3 +64,25 @@ CREATE TABLE IF NOT EXISTS tareas_flujo (
     actualizado_en TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (pieza_id) REFERENCES piezas(id) ON DELETE SET NULL
 );
+
+CREATE TABLE IF NOT EXISTS conversaciones_chat (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    titulo TEXT NOT NULL,
+    proveedor TEXT NOT NULL DEFAULT 'ollama',
+    ruta_app TEXT DEFAULT '',
+    sistema_prompt TEXT DEFAULT '',
+    creado_en TEXT NOT NULL DEFAULT (datetime('now')),
+    actualizado_en TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS mensajes_chat (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversacion_id INTEGER NOT NULL,
+    autor TEXT NOT NULL CHECK (autor IN ('usuario', 'asistente')),
+    texto TEXT NOT NULL,
+    accion TEXT DEFAULT '',
+    datos_json TEXT DEFAULT '{}',
+    adjunto_nombre TEXT DEFAULT '',
+    creado_en TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (conversacion_id) REFERENCES conversaciones_chat(id) ON DELETE CASCADE
+);

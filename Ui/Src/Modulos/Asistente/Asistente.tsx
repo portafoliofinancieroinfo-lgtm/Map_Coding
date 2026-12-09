@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import {
   AlertTriangle,
   Bot,
@@ -9,25 +9,41 @@ import {
   FileCheck2,
   FilePenLine,
   FolderGit2,
+  History,
   Loader2,
+  MessageSquarePlus,
   Network,
+  Paperclip,
   Play,
   ScanSearch,
   Send,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   User,
   Wand2,
+  X,
   XCircle,
 } from "lucide-react";
-import { consultarAsistenteEstudio } from "../../Base/api";
+import {
+  consultarAsistenteEstudio,
+  eliminarConversacionChat,
+  listarConversacionesChat,
+  obtenerConversacionChat,
+} from "../../Base/api";
 import {
   guardarProveedorIA,
   leerProveedorIA,
   suscribirProveedorIA,
 } from "../../Base/preferencias";
-import type { BorradorChat, ModoAsistente, ProveedorCodigo } from "../../Base/tipos";
+import type {
+  BorradorChat,
+  ConversacionChat,
+  ModoAsistente,
+  ProveedorCodigo,
+} from "../../Base/tipos";
+import { MarkdownChat } from "./-markdown";
 
 interface MensajeChat {
   id: string;
@@ -957,9 +973,72 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
   const [mensajes, setMensajes] = useState<MensajeChat[]>(() => [
     crearMensajeBienvenida(),
   ]);
+  const [conversaciones, setConversaciones] = useState<ConversacionChat[]>([]);
+  const [conversacionId, setConversacionId] = useState<number | null>(null);
+  const [sistemaPrompt, setSistemaPrompt] = useState("");
+  const [mostrarSistema, setMostrarSistema] = useState(false);
+  const [adjunto, setAdjunto] = useState<{ nombre: string; contenido: string } | null>(null);
 
   const finHiloRef = useRef<HTMLDivElement | null>(null);
+  const inputArchivoRef = useRef<HTMLInputElement | null>(null);
   const tieneRutaObjetivo = rutaApp.trim().length > 0;
+
+  async function refrescarConversaciones() {
+    const res = await listarConversacionesChat();
+    if (res.ok) {
+      setConversaciones(res.datos);
+    }
+  }
+
+  useEffect(() => {
+    void refrescarConversaciones();
+  }, []);
+
+  async function cargarConversacion(id: number) {
+    if (enviando) return;
+    const res = await obtenerConversacionChat(id);
+    if (!res.ok) return;
+    const conv = res.datos;
+    setConversacionId(conv.id);
+    setRutaApp(conv.ruta_app || "");
+    setSistemaPrompt(conv.sistema_prompt || "");
+    if (conv.mensajes.length === 0) {
+      setMensajes([crearMensajeBienvenida()]);
+    } else {
+      setMensajes(
+        conv.mensajes.map((m) => ({
+          id: `db-${m.id}`,
+          autor: m.autor,
+          texto: m.texto,
+          hora: m.creado_en.slice(11, 16) || horaActual(),
+          ok: true,
+          accion: m.accion || undefined,
+          datos: m.datos && Object.keys(m.datos).length > 0 ? m.datos : null,
+        }))
+      );
+    }
+  }
+
+  async function borrarConversacionActual(id: number) {
+    const res = await eliminarConversacionChat(id);
+    if (!res.ok) return;
+    setConversaciones((prev) => prev.filter((c) => c.id !== id));
+    if (conversacionId === id) {
+      limpiarChat();
+    }
+  }
+
+  function manejarAdjunto(evento: ChangeEvent<HTMLInputElement>) {
+    const archivo = evento.target.files?.[0];
+    if (!archivo) return;
+    const lector = new FileReader();
+    lector.onload = () => {
+      const contenido = typeof lector.result === "string" ? lector.result.slice(0, 65536) : "";
+      setAdjunto({ nombre: archivo.name, contenido });
+    };
+    lector.readAsText(archivo);
+    evento.target.value = "";
+  }
 
   useEffect(() => {
     if (!borradorInicial) return;
@@ -1025,7 +1104,11 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
         modo: modoEfectivo,
         ejecutar_swarm_ia: ejecutarSwarmIaEfectivo,
         ...(aplicarArchivosEfectivo ? { aplicar_archivos: true } : {}),
+        ...(conversacionId !== null ? { conversacion_id: conversacionId } : {}),
+        ...(sistemaPrompt.trim() ? { sistema_prompt: sistemaPrompt.trim() } : {}),
+        ...(adjunto ? { adjunto_nombre: adjunto.nombre, adjunto_contenido: adjunto.contenido } : {}),
       });
+      if (adjunto) setAdjunto(null);
 
       if (!resultado.ok) {
         setMensajes((previos) => [
@@ -1046,6 +1129,10 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       }
 
       const resp = resultado.datos;
+      if (resp.conversacion_id !== undefined) {
+        setConversacionId(resp.conversacion_id);
+        void refrescarConversaciones();
+      }
       setMensajes((previos) => [
         ...previos,
         {
@@ -1087,8 +1174,10 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
 
   function limpiarChat() {
     if (enviando) return;
+    setConversacionId(null);
     setMensajes([crearMensajeBienvenida()]);
     setEntrada("");
+    setAdjunto(null);
   }
 
   return (
@@ -1166,16 +1255,79 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
           </div>
         </div>
 
-        <button
-          type="button"
-          className="boton-secundario"
-          disabled={enviando}
-          onClick={limpiarChat}
-        >
-          <Trash2 size={14} />
-          <span>Limpiar chat</span>
-        </button>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="boton-secundario"
+            disabled={enviando}
+            onClick={() => setMostrarSistema((v) => !v)}
+          >
+            <SlidersHorizontal size={14} />
+            <span>Skill / Sistema</span>
+          </button>
+          <button
+            type="button"
+            className="boton-secundario"
+            disabled={enviando}
+            onClick={limpiarChat}
+          >
+            <MessageSquarePlus size={14} />
+            <span>Nuevo chat</span>
+          </button>
+        </div>
       </div>
+
+      {conversaciones.length > 0 && (
+        <div
+          className="chat-chips-rapidos"
+          aria-label="Historial de conversaciones"
+          style={{ padding: "8px 14px", borderBottom: "var(--borde-oscuro)" }}
+        >
+          <span className="etiqueta-item" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+            <History size={12} /> Historial:
+          </span>
+          {conversaciones.slice(0, 8).map((conv) => (
+            <span
+              key={conv.id}
+              style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+            >
+              <button
+                type="button"
+                className={`chip-accion-rapida ${conversacionId === conv.id ? "destacada" : ""}`}
+                onClick={() => void cargarConversacion(conv.id)}
+              >
+                <span>{conv.titulo.slice(0, 32)}</span>
+              </button>
+              <button
+                type="button"
+                className="boton-secundario"
+                style={{ padding: "3px 6px" }}
+                title="Eliminar conversación"
+                aria-label={`Eliminar ${conv.titulo}`}
+                onClick={() => void borrarConversacionActual(conv.id)}
+              >
+                <Trash2 size={12} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {mostrarSistema && (
+        <div style={{ padding: "8px 14px", borderBottom: "var(--borde-oscuro)" }}>
+          <label className="campo-etiqueta" htmlFor="chat-sistema-prompt">
+            Instrucción de sistema / Skill para esta conversación
+          </label>
+          <input
+            id="chat-sistema-prompt"
+            type="text"
+            className="campo-entrada"
+            value={sistemaPrompt}
+            placeholder="Ej. Responde como arquitecto Python/React estricto, sin dependencias extra."
+            onChange={(e) => setSistemaPrompt(e.target.value)}
+          />
+        </div>
+      )}
 
       <div className="chat-hilo" role="log" aria-live="polite" aria-label="Conversación del chat automático">
         {mensajes.map((msg) => {
@@ -1210,7 +1362,11 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
                   </div>
                 </div>
 
-                <p className="chat-texto bloque-texto">{msg.texto}</p>
+                {esUsuario ? (
+                  <p className="chat-texto bloque-texto">{msg.texto}</p>
+                ) : (
+                  <MarkdownChat texto={msg.texto} />
+                )}
 
                 {!esUsuario && msg.accion && msg.datos && (
                   <BloqueDatosAsistente
@@ -1290,6 +1446,35 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
             void enviarMensaje();
           }}
         >
+          <input
+            ref={inputArchivoRef}
+            type="file"
+            accept=".py,.ts,.tsx,.js,.jsx,.json,.md,.css,.html,.txt,.sql"
+            style={{ display: "none" }}
+            onChange={manejarAdjunto}
+          />
+          <button
+            type="button"
+            className="boton-secundario"
+            title="Adjuntar archivo de código o texto (máx 64 KB)"
+            disabled={enviando}
+            onClick={() => inputArchivoRef.current?.click()}
+          >
+            <Paperclip size={15} />
+          </button>
+          {adjunto && (
+            <span className="etiqueta-item" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <span>{adjunto.nombre}</span>
+              <button
+                type="button"
+                aria-label="Quitar adjunto"
+                onClick={() => setAdjunto(null)}
+                style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", padding: 0 }}
+              >
+                <X size={12} />
+              </button>
+            </span>
+          )}
           <textarea
             className="campo-area chat-textarea"
             rows={2}

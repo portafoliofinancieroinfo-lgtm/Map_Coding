@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, field_validator
 from Backend.formatos import FORMATOS_REDES
 from Backend import base_datos, cola_gpu, colores, configuracion, rutas
 from Modulos.Auditoria import auditor
-from Modulos.Codigo import asistente_router, generador, inspector_app, orquestador_swarm, proveedores_ia
+from Modulos.Codigo import asistente_router, generador, historial_chat, inspector_app, orquestador_swarm, proveedores_ia
 from Modulos.Diseno import gestor_plantillas, tokens
 from Modulos.Flujos import kanban
 from Modulos.Ia import motores
@@ -579,6 +579,24 @@ class AsistenteEntrada(BaseModel):
     ejecutar_swarm_ia: bool = Field(default=False)
     modo: str = Field(default="auto", pattern="^(auto|plan|swarm)$")
     aplicar_archivos: bool = Field(default=False)
+    conversacion_id: int | None = Field(default=None)
+    sistema_prompt: str | None = Field(default=None)
+    adjunto_nombre: str | None = Field(default=None)
+    adjunto_contenido: str | None = Field(default=None)
+
+
+class ConversacionEntrada(BaseModel):
+    titulo: str = Field(default="Nueva conversacion")
+    proveedor: str = Field(default="ollama")
+    ruta_app: str = Field(default="")
+    sistema_prompt: str = Field(default="")
+
+
+class ConversacionActualizarEntrada(BaseModel):
+    titulo: str | None = Field(default=None)
+    proveedor: str | None = Field(default=None)
+    ruta_app: str | None = Field(default=None)
+    sistema_prompt: str | None = Field(default=None)
 
 
 class AuditoriaEntrada(BaseModel):
@@ -679,17 +697,106 @@ _SISTEMA_ASISTENTE = (
 )
 
 
-def _asistente_respuesta(ok: bool, accion: str, respuesta: str, datos: Any = None, sugerencias: list[str] | None = None) -> dict[str, Any]:
-    return {"ok": ok, "accion": accion, "respuesta": respuesta, "datos": datos,
-            "sugerencias": sugerencias if sugerencias is not None else []}
+def _asistente_respuesta(
+    ok: bool,
+    accion: str,
+    respuesta: str,
+    datos: Any = None,
+    sugerencias: list[str] | None = None,
+    conversacion_id: int | None = None,
+) -> dict[str, Any]:
+    salida: dict[str, Any] = {
+        "ok": ok,
+        "accion": accion,
+        "respuesta": respuesta,
+        "datos": datos,
+        "sugerencias": sugerencias if sugerencias is not None else [],
+    }
+    if conversacion_id is not None:
+        salida["conversacion_id"] = conversacion_id
+    return salida
+
+
+@app.get("/api/chat/conversaciones")
+def listar_conversaciones_chat() -> dict[str, Any]:
+    """Lista las conversaciones guardadas del chat."""
+    return {"conversaciones": historial_chat.listar_conversaciones()}
+
+
+@app.post("/api/chat/conversaciones", status_code=201)
+def crear_conversacion_chat(datos: ConversacionEntrada | None = None) -> dict[str, Any]:
+    """Crea una conversacion nueva del chat."""
+    datos = datos or ConversacionEntrada()
+    return {
+        "conversacion": historial_chat.crear_conversacion(
+            titulo=datos.titulo,
+            proveedor=datos.proveedor,
+            ruta_app=datos.ruta_app,
+            sistema_prompt=datos.sistema_prompt,
+        )
+    }
+
+
+@app.get("/api/chat/conversaciones/{conv_id}")
+def obtener_conversacion_chat(conv_id: int) -> dict[str, Any]:
+    """Devuelve una conversacion con su historial completo."""
+    return {"conversacion": historial_chat.obtener_conversacion(conv_id)}
+
+
+@app.patch("/api/chat/conversaciones/{conv_id}")
+def actualizar_conversacion_chat(conv_id: int, datos: ConversacionActualizarEntrada) -> dict[str, Any]:
+    """Actualiza metadatos de una conversacion."""
+    return {
+        "conversacion": historial_chat.actualizar_conversacion(
+            conv_id,
+            titulo=datos.titulo,
+            proveedor=datos.proveedor,
+            ruta_app=datos.ruta_app,
+            sistema_prompt=datos.sistema_prompt,
+        )
+    }
+
+
+@app.delete("/api/chat/conversaciones/{conv_id}")
+def eliminar_conversacion_chat(conv_id: int) -> dict[str, Any]:
+    """Elimina una conversacion y sus mensajes."""
+    return historial_chat.eliminar_conversacion(conv_id)
 
 
 @app.post("/api/codigo/asistente")
 def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
-    """Chat Automatico todo-en-uno: interpreta el mensaje y ejecuta la accion real."""
+    """Chat Automatico todo-en-uno: interpreta el mensaje, guarda historial y ejecuta la accion real."""
     mensaje = datos.mensaje.strip()
     if not mensaje:
         raise HTTPException(status_code=400, detail="El mensaje no puede estar vacio.")
+
+    conv_id = datos.conversacion_id
+    sistema_conv = ""
+    if conv_id is not None:
+        conv_actual = historial_chat.obtener_conversacion(conv_id)
+        sistema_conv = str(conv_actual.get("sistema_prompt") or "")
+        if datos.sistema_prompt is not None:
+            historial_chat.actualizar_conversacion(conv_id, sistema_prompt=datos.sistema_prompt, proveedor=datos.proveedor)
+            sistema_conv = datos.sistema_prompt.strip()
+    else:
+        titulo_auto = mensaje[:60].replace("\n", " ").strip() or "Nueva conversacion"
+        creada = historial_chat.crear_conversacion(
+            titulo=titulo_auto,
+            proveedor=datos.proveedor,
+            ruta_app=datos.ruta_app or "",
+            sistema_prompt=datos.sistema_prompt or "",
+        )
+        conv_id = int(creada["id"])
+        sistema_conv = str(creada.get("sistema_prompt") or "")
+
+    adjunto_nombre = (datos.adjunto_nombre or "").strip()
+    adjunto_contenido = (datos.adjunto_contenido or "")[:65536]
+    historial_chat.agregar_mensaje(conv_id, "usuario", mensaje, adjunto_nombre=adjunto_nombre)
+
+    def _responder(ok: bool, accion_r: str, texto_r: str, datos_r: Any, sugs_r: list[str]) -> dict[str, Any]:
+        historial_chat.agregar_mensaje(conv_id, "asistente", texto_r, accion=accion_r, datos=datos_r if isinstance(datos_r, dict) else {})
+        return _asistente_respuesta(ok, accion_r, texto_r, datos_r, sugs_r, conversacion_id=conv_id)
+
     intencion = asistente_router.interpretar_intencion(mensaje)
     accion, params = intencion["accion"], intencion["parametros"]
     ruta = params.get("ruta_app") or datos.ruta_app or str(rutas.RAIZ)
@@ -721,12 +828,12 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
         texto_resumen = (f"Auto-mejora de '{analisis.get('nombre_app', 'app')}': {len(analisis.get('faltantes', []))} faltantes, "
                          f"{len(analisis.get('mejoras', []))} mejoras. "
                          f"{'Plan generado.' if datos.modo == 'plan' else 'Swarm procesado.'}")
-        return _asistente_respuesta(True, "auto_mejora", texto_resumen,
-                                    {"es_propia": es_propia, "nombre_app": analisis.get("nombre_app"), "analisis": analisis,
-                                     "auditoria": auditoria, "swarm": plan_o_ejec}, ["/auditar", "/swarm", "/auto"])
+        return _responder(True, "auto_mejora", texto_resumen,
+                          {"es_propia": es_propia, "nombre_app": analisis.get("nombre_app"), "analisis": analisis,
+                           "auditoria": auditoria, "swarm": plan_o_ejec}, ["/auditar", "/swarm", "/auto"])
     if accion == "plan":
         res_plan = orquestador_swarm.planificar_swarm(params.get("objetivo") or mensaje, datos.ruta_app)
-        return _asistente_respuesta(
+        return _responder(
             True, "plan", f"Plan Mode listo: {len(res_plan.get('plan', []))} subtareas asignadas por modelo.",
             res_plan, ["/swarm", "/auditar"])
     if accion == "auto_analizar":
@@ -734,12 +841,12 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
         faltantes = resultado.get("faltantes", [])
         texto = (f"Analice '{resultado.get('nombre_app', ruta)}' ({', '.join(resultado.get('stack', [])) or 'stack sin detectar'}). "
                  f"Faltantes: {len(faltantes)}; mejoras propuestas: {len(resultado.get('mejoras', []))}.")
-        return _asistente_respuesta(True, accion, texto, resultado,
-                                    ["/swarm completar los faltantes detectados", "/auditar"])
+        return _responder(True, accion, texto, resultado,
+                          ["/swarm completar los faltantes detectados", "/auditar"])
     if accion == "auditar":
         resultado = auditor.ejecutar_auto_auditoria(incluir_ui=True, analizar_con_ia=False)
-        return _asistente_respuesta(True, accion, f"Auditoria completada. Puntaje: {resultado.get('puntaje')}/100.",
-                                    resultado, ["/auto", "Que motores de IA tengo disponibles?"])
+        return _responder(True, accion, f"Auditoria completada. Puntaje: {resultado.get('puntaje')}/100.",
+                          resultado, ["/auto", "Que motores de IA tengo disponibles?"])
     if accion == "swarm":
         objetivo = params.get("objetivo") or mensaje
         ruta_swarm = params.get("ruta_app") or datos.ruta_app or str(rutas.RAIZ)
@@ -751,34 +858,51 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
                                                      datos.aplicar_archivos)
         texto = (f"Swarm {'ejecutado' if ejecutar_ia else 'simulado'}: "
                  f"{resultado.get('completados', 0)}/{resultado.get('total_workers', 0)} subtareas.")
-        return _asistente_respuesta(bool(resultado.get("ok", True)), accion, texto,
-                                    {"plan": plan, "resultado": resultado}, ["/auditar", "/auto"])
+        return _responder(bool(resultado.get("ok", True)), accion, texto,
+                          {"plan": plan, "resultado": resultado}, ["/auditar", "/auto"])
     if accion == "generar":
         nombre, destino = params.get("nombre"), params.get("ruta_destino")
         if not nombre or not destino:
             falta = "el nombre" if not nombre else "la ruta absoluta de destino"
-            return _asistente_respuesta(False, accion, f"Para crear la app necesito {falta}. "
-                                        "Ejemplo: Crea una app llamada Demo en C:\\Proyectos",
-                                        None, ["Crea una app llamada Demo en C:\\Proyectos"])
+            return _responder(False, accion, f"Para crear la app necesito {falta}. "
+                              "Ejemplo: Crea una app llamada Demo en C:\\Proyectos",
+                              None, ["Crea una app llamada Demo en C:\\Proyectos"])
         if Path(destino).name == nombre:
             destino = str(Path(destino).parent)
         resultado = generador.generar_estructura_app(
             nombre=nombre, ruta_destino=destino, arquetipo="fullstack-modular",
             descripcion=params.get("descripcion", ""), proveedor=datos.proveedor, funcion_ia=_consultar_ia)
-        return _asistente_respuesta(True, accion, f"App '{nombre}' generada en {destino}.", resultado,
-                                    [f"/auto {Path(destino) / nombre}", "/auditar"])
+        return _responder(True, accion, f"App '{nombre}' generada en {destino}.", resultado,
+                          [f"/auto {Path(destino) / nombre}", "/auditar"])
     if accion == "proveedores":
         resultado = {"proveedores": proveedores_ia.detectar_proveedores(),
-                     "snippets_mcp": proveedores_ia.obtener_snippets_mcp()}
+                     "snippets_mcp": proveedores_ia.obtener_snippets_mcp(),
+                     "herramientas_mcp": servidor_mcp.listar_herramientas()}
         activos = [n for n, p in resultado["proveedores"].items() if isinstance(p, dict) and p.get("disponible")]
-        return _asistente_respuesta(True, accion, f"Motores disponibles: {', '.join(activos) or 'ninguno'}.",
-                                    resultado, ["/auto", "/auditar"])
-    respuesta = _consultar_ia(datos.proveedor, mensaje, None, _SISTEMA_ASISTENTE)
+        return _responder(True, accion,
+                          f"Motores disponibles: {', '.join(activos) or 'ninguno'}. Herramientas MCP: {len(resultado['herramientas_mcp'])}.",
+                          resultado, ["/auto", "/auditar"])
+
+    historial_previo = historial_chat.obtener_contexto_reciente(conv_id, limite=8)[:-1]
+    bloques_prompt: list[str] = []
+    if historial_previo:
+        lineas_hist = [
+            f"{'Usuario' if h['autor'] == 'usuario' else 'Asistente'}: {h['texto'][:1200]}"
+            for h in historial_previo
+        ]
+        bloques_prompt.append("Historial reciente de la conversacion:\n" + "\n".join(lineas_hist))
+    if adjunto_contenido:
+        bloques_prompt.append(f"Archivo adjunto ({adjunto_nombre or 'archivo'}):\n```\n{adjunto_contenido}\n```")
+    bloques_prompt.append(f"Solicitud actual del usuario:\n{mensaje}")
+    prompt_final = "\n\n".join(bloques_prompt)
+    sistema_efectivo = (datos.sistema_prompt or "").strip() or sistema_conv or _SISTEMA_ASISTENTE
+
+    respuesta = _consultar_ia(datos.proveedor, prompt_final, None, sistema_efectivo)
     if respuesta.get("ok"):
-        return _asistente_respuesta(True, "consulta", respuesta.get("respuesta", ""), respuesta,
-                                    ["/auto", "/auditar"])
-    return _asistente_respuesta(False, "consulta", f"No se pudo consultar a {datos.proveedor}: {respuesta.get('error', 'error desconocido')}",
-                                None, ["Prueba con otro proveedor (gemini, claude)", "/auditar"])
+        return _responder(True, "consulta", respuesta.get("respuesta", ""), respuesta,
+                          ["/auto", "/auditar"])
+    return _responder(False, "consulta", f"No se pudo consultar a {datos.proveedor}: {respuesta.get('error', 'error desconocido')}",
+                      None, ["Prueba con otro proveedor (gemini, claude)", "/auditar"])
 
 
 @app.post("/api/auditoria/ejecutar")

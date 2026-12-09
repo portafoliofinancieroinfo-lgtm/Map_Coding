@@ -57,6 +57,6 @@ def interpretar_intencion(mensaje: str) -> dict[str, Any]:
         if not nombre and ruta:
             nombre = re.split(r"[\\/]", ruta.rstrip("\\/"))[-1] or None
         return {"accion": "generar", "parametros": {"nombre": nombre, "ruta_destino": ruta, "descripcion": texto}}
-    if _contiene(bajo, ("ollama", "gemini", "claude", "mcp", "motor", "motores", "proveedor", "proveedores")):
-        return {"accion": "proveedores", "parametros": {}}
+    if primera in ("/mcp", "/proveedores") or _contiene(bajo, ("ollama", "gemini", "claude", "mcp", "motor", "motores", "proveedor", "proveedores")):
+        return {"accion": "proveedores", "parametros": {"incluir_mcp": "/mcp" in bajo or "mcp" in bajo or "herramienta" in bajo}}
     return {"accion": "consulta", "parametros": {"mensaje": texto}}

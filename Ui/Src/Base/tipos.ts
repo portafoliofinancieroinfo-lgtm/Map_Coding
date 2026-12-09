@@ -435,6 +435,10 @@ export interface SolicitudAsistente {
   ejecutar_swarm_ia?: boolean;
   modo?: ModoAsistente;
   aplicar_archivos?: boolean;
+  conversacion_id?: number;
+  sistema_prompt?: string;
+  adjunto_nombre?: string;
+  adjunto_contenido?: string;
 }
 
 export interface RespuestaAsistente {
@@ -443,4 +447,31 @@ export interface RespuestaAsistente {
   respuesta: string;
   datos: Record<string, unknown> | null;
   sugerencias: string[];
+  conversacion_id?: number;
+}
+
+export interface ConversacionChat {
+  id: number;
+  titulo: string;
+  proveedor: string;
+  ruta_app: string;
+  sistema_prompt: string;
+  creado_en: string;
+  actualizado_en: string;
+  total_mensajes?: number;
+}
+
+export interface MensajeChatPersistido {
+  id: number;
+  conversacion_id: number;
+  autor: "usuario" | "asistente";
+  texto: string;
+  accion: string;
+  datos: Record<string, unknown>;
+  adjunto_nombre: string;
+  creado_en: string;
+}
+
+export interface ConversacionConMensajes extends ConversacionChat {
+  mensajes: MensajeChatPersistido[];
 }

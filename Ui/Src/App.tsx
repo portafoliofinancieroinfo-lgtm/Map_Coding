@@ -3,6 +3,7 @@ import {
   Clapperboard,
   Code2,
   Compass,
+  Cpu,
   Home,
   Kanban,
   LayoutTemplate,
@@ -59,6 +60,7 @@ import type {
   VistaEstudio,
 } from "./Base/tipos";
 import { Asistente } from "./Modulos/Asistente/Asistente";
+import { MotoresMcp } from "./Modulos/Asistente/MotoresMcp";
 import { Auditoria } from "./Modulos/Auditoria/Auditoria";
 import { Codigo } from "./Modulos/Codigo/Codigo";
 import { Flujos } from "./Modulos/Flujos/Flujos";
@@ -81,7 +83,7 @@ const SUITES_ESTUDIO: Array<{
     id: "chats",
     etiqueta: "1. Chats y Agentes",
     descripcion: "Chat multi-modelo, /swarm, /auto_mejora y motores IA",
-    vistas: ["asistente"],
+    vistas: ["asistente", "motores_mcp"],
     vistaDefecto: "asistente",
     icono: MessageSquareText,
   },
@@ -131,6 +133,13 @@ const ELEMENTOS_NAV: Array<{
     etiqueta: "Chat y Agentes",
     subtitulo: "Ejecuta auto-análisis, auto-auditoría, modo /swarm, proveedores IA y consultas desde un solo chat.",
     icono: MessageSquareText,
+  },
+  {
+    id: "motores_mcp",
+    suite: "chats",
+    etiqueta: "Motores y MCP",
+    subtitulo: "Proveedores Ollama, Gemini y Claude, configuración MCP y herramientas registradas.",
+    icono: Cpu,
   },
   {
     id: "referentes",
@@ -727,6 +736,10 @@ export function App() {
               borradorInicial={borradorChat}
               onBorradorConsumido={() => setBorradorChat(null)}
             />
+          </div>
+
+          <div hidden={vista !== "motores_mcp"}>
+            <MotoresMcp />
           </div>
         </section>
       </main>

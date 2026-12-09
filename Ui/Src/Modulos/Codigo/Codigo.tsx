@@ -2,29 +2,21 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   ArrowRight,
-  Bot,
-  Check,
-  Code2,
-  Copy,
   Cpu,
   FolderGit2,
   FolderTree,
   Layers,
   Network,
-  RefreshCw,
   ScanSearch,
   Sparkles,
-  Terminal,
 } from "lucide-react";
 import {
   autoAnalizarApp,
   generarAppEstructurada,
   obtenerArquetiposApp,
-  obtenerProveedoresCodigo,
 } from "../../Base/api";
 import { Avanzado, Aviso, Ayuda, Paso } from "../../Base/componentes";
 import {
-  guardarProveedorIA,
   leerProveedorIA,
   suscribirProveedorIA,
 } from "../../Base/preferencias";
@@ -34,20 +26,8 @@ import type {
   ProveedorCodigo,
   RespuestaAutoAnalisis,
   RespuestaGenerarApp,
-  RespuestaProveedoresCodigo,
 } from "../../Base/tipos";
 
-const PROVEEDORES_META: Array<{
-  id: ProveedorCodigo;
-  nombre: string;
-  subtitulo: string;
-}> = [
-  { id: "ollama", nombre: "Ollama Local", subtitulo: "Modelo local sin coste en tu equipo" },
-  { id: "gemini", nombre: "Gemini", subtitulo: "Google Gemini CLI o API REST" },
-  { id: "claude", nombre: "Claude", subtitulo: "Anthropic Claude CLI o API REST" },
-];
-
-type ClienteMcp = "gemini_cli" | "claude_desktop";
 type SubPestanaCodigo = "motores" | "automatico";
 
 function claseImpacto(impacto: string): string {
@@ -65,21 +45,10 @@ interface PropsCodigo {
 export function Codigo({ onEnviarAlChat }: PropsCodigo) {
   const [subPestana, setSubPestana] = useState<SubPestanaCodigo>("motores");
 
-  const [infoProveedores, setInfoProveedores] = useState<RespuestaProveedoresCodigo | null>(null);
   const [arquetipos, setArquetipos] = useState<ArquetipoApp[]>([]);
-  const [cargandoEstado, setCargandoEstado] = useState(true);
-  const [errorEstado, setErrorEstado] = useState<string | null>(null);
-
   const [proveedorActivo, setProveedorActivo] = useState<ProveedorCodigo>(() =>
     leerProveedorIA()
   );
-  const [clienteMcp, setClienteMcp] = useState<ClienteMcp>("gemini_cli");
-
-  function cambiarProveedorActivo(nuevo: ProveedorCodigo) {
-    setProveedorActivo(nuevo);
-    guardarProveedorIA(nuevo);
-  }
-  const [copiadoMcp, setCopiadoMcp] = useState(false);
 
   // Generador de apps
   const [nombreApp, setNombreApp] = useState("MiApp");
@@ -99,28 +68,12 @@ export function Codigo({ onEnviarAlChat }: PropsCodigo) {
   const [resultadoAuto, setResultadoAuto] = useState<RespuestaAutoAnalisis | null>(null);
 
   async function cargarDatosCodigo() {
-    setCargandoEstado(true);
-    setErrorEstado(null);
-    try {
-      const [resProv, resArq] = await Promise.all([
-        obtenerProveedoresCodigo(),
-        obtenerArquetiposApp(),
-      ]);
-      if (resProv.ok) {
-        setInfoProveedores(resProv.datos);
-      } else {
-        setErrorEstado(resProv.error);
+    const resArq = await obtenerArquetiposApp();
+    if (resArq.ok) {
+      setArquetipos(resArq.datos);
+      if (resArq.datos.length > 0 && !resArq.datos.some((a) => a.codigo === arquetipo)) {
+        setArquetipo(resArq.datos[0].codigo);
       }
-      if (resArq.ok) {
-        setArquetipos(resArq.datos);
-        if (resArq.datos.length > 0 && !resArq.datos.some((a) => a.codigo === arquetipo)) {
-          setArquetipo(resArq.datos[0].codigo);
-        }
-      } else if (!resProv.ok) {
-        setErrorEstado(resProv.error);
-      }
-    } finally {
-      setCargandoEstado(false);
     }
   }
 
@@ -133,20 +86,6 @@ export function Codigo({ onEnviarAlChat }: PropsCodigo) {
   }, []);
 
   const arquetipoSeleccionado = arquetipos.find((a) => a.codigo === arquetipo) ?? null;
-
-  const jsonMcpActual = infoProveedores
-    ? JSON.stringify(infoProveedores.snippets_mcp[clienteMcp] ?? {}, null, 2)
-    : "";
-
-  async function copiarTexto(texto: string, onMarcado: (v: boolean) => void) {
-    try {
-      await navigator.clipboard.writeText(texto);
-      onMarcado(true);
-      window.setTimeout(() => onMarcado(false), 2000);
-    } catch {
-      // Sin acceso al portapapeles en contextos restringidos
-    }
-  }
 
   async function manejarGenerarApp(evento: FormEvent) {
     evento.preventDefault();
@@ -250,119 +189,6 @@ export function Codigo({ onEnviarAlChat }: PropsCodigo) {
         <>
           <Paso
             numero={1}
-            titulo="Motores IA y Conexión MCP"
-            ayuda="Selecciona el motor activo para generar proyectos y consultar código. También puedes copiar la configuración MCP para Gemini CLI o Claude Desktop."
-          >
-            <div className="barra-acciones-linea">
-              <div className="grupo-chips" role="group" aria-label="Proveedor IA activo">
-                {PROVEEDORES_META.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`chip-formato ${proveedorActivo === item.id ? "activo" : ""}`}
-                    onClick={() => cambiarProveedorActivo(item.id)}
-                  >
-                    <Cpu size={14} />
-                    <span>{item.nombre}</span>
-                  </button>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                className="boton-secundario"
-                disabled={cargandoEstado}
-                onClick={() => void cargarDatosCodigo()}
-              >
-                <RefreshCw size={14} />
-                <span>{cargandoEstado ? "Comprobando..." : "Comprobar motores"}</span>
-              </button>
-            </div>
-
-            {errorEstado && <Aviso tipo="alerta">{errorEstado}</Aviso>}
-
-            <div className="grid-proveedores">
-              {PROVEEDORES_META.map((meta) => {
-                const estado = infoProveedores?.proveedores[meta.id];
-                const activo = proveedorActivo === meta.id;
-                return (
-                  <button
-                    key={meta.id}
-                    type="button"
-                    className={`tarjeta-proveedor ${activo ? "activo" : ""}`}
-                    onClick={() => cambiarProveedorActivo(meta.id)}
-                  >
-                    <div className="tarjeta-proveedor-cabecera">
-                      <span className="tarjeta-proveedor-titulo">
-                        <Bot size={15} />
-                        <span>{meta.nombre}</span>
-                      </span>
-                      <span
-                        className={`pildora-estado ${
-                          !estado ? "" : estado.disponible ? "disponible" : "offline"
-                        }`}
-                      >
-                        {!estado ? "Sin datos" : estado.disponible ? "Disponible" : "No disponible"}
-                      </span>
-                    </div>
-                    <p className="ayuda-campo">{meta.subtitulo}</p>
-                    {estado && (
-                      <div className="tarjeta-proveedor-meta">
-                        <span className="etiqueta-item">Modo: {estado.modo}</span>
-                        {estado.detalle && <span className="ayuda-campo">{estado.detalle}</span>}
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <Avanzado resumen="Configuración MCP lista para Gemini CLI y Claude Desktop">
-              <div className="barra-acciones-linea">
-                <div className="grupo-chips" role="tablist" aria-label="Cliente MCP">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={clienteMcp === "gemini_cli"}
-                    className={`chip-formato ${clienteMcp === "gemini_cli" ? "activo" : ""}`}
-                    onClick={() => setClienteMcp("gemini_cli")}
-                  >
-                    <Terminal size={13} />
-                    <span>Gemini CLI</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={clienteMcp === "claude_desktop"}
-                    className={`chip-formato ${clienteMcp === "claude_desktop" ? "activo" : ""}`}
-                    onClick={() => setClienteMcp("claude_desktop")}
-                  >
-                    <Code2 size={13} />
-                    <span>Claude Desktop</span>
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  className="boton-secundario"
-                  disabled={!jsonMcpActual}
-                  onClick={() => void copiarTexto(jsonMcpActual, setCopiadoMcp)}
-                >
-                  {copiadoMcp ? <Check size={14} /> : <Copy size={14} />}
-                  <span>{copiadoMcp ? "JSON copiado" : "Copiar JSON"}</span>
-                </button>
-              </div>
-
-              <pre className="bloque-codigo">
-                <code>
-                  {jsonMcpActual || "Conecta el backend para obtener los snippets MCP."}
-                </code>
-              </pre>
-            </Avanzado>
-          </Paso>
-
-          <Paso
-            numero={2}
             titulo="Generador de Apps Estructuradas"
             ayuda="Crea una estructura modular limpia en disco y enriquécela con arquitectura generada por el motor IA seleccionado."
           >
