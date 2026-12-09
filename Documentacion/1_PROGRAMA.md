@@ -39,7 +39,11 @@ Lo correcto debe ser lo mas facil: la UI se disena para quien no sabe de diseno 
 - Entrada en `Inicio` ("Que quieres hacer hoy?"): tarjetas de tareas en lenguaje llano y un estado en frases (IA, videos, redes conectadas).
 - Cada tarea es una secuencia de pasos numerados (`Paso`), con un unico boton principal. Lo tecnico o poco usado va plegado en `Avanzado`; los mensajes usan `Aviso` (con `role="alert"` en errores).
 - Componentes compartidos: `Ui/Src/Base/componentes.tsx` y `intuitivo.css`. Cada vista tiene su CSS (`lienzo.css`, `medialab.css`, ...).
-- Nombres de navegacion: Inicio, Crear publicacion, Aprender de una web, Clips verticales, Planificar, Mis disenos (los ids internos de vista no cambian).
+- Nombres de navegacion: organizados en 4 modulos principales + portada global `Inicio`:
+  1. **Chats y Agentes** (`asistente`, `motores_mcp`): chat multi-turno persistente con Markdown, adjuntos de codigo, skill/sistema, `/auto`, `/auto_mejora`, `/plan`, `/swarm`, proveedores IA (Ollama/Gemini/Claude) y configuracion/herramientas MCP.
+  2. **Frontend y UI** (`referentes`, `tokens_ui`, `componentes_ui`, `landings`): referentes web, editor de Design Tokens con verificador WCAG y exportacion CSS/Tailwind/kit web, playground de componentes UI y constructor de landings responsive.
+  3. **Diseno y Marketing** (`lienzo`, `plantillas`, `medialab`, `flujos`, `publicacion`): lienzo grafico con Brand Kits, piezas guardadas y carrusel, mis disenos, clips verticales, Kanban + calendario editorial y publicacion a canales con galeria de activos.
+  4. **Backend y Codigo** (`codigo`, `auditoria`, `entorno`): generador de apps estructuradas, inspector automatico, explorador de codigo en solo lectura, auto-auditoria (propia o de proyectos externos), inspector SQLite, probador GET y diagnostico de entorno.
 - Seguridad de uso: publicar de verdad exige casillas de confirmacion y por defecto se prueba sin publicar; borrar pide confirmacion.
 - Sin jerga en lo principal (tokens, payload, webhook, MCP, VRAM...); si hace falta, en `Avanzado`.
 - No verificado: apariencia en pantallas pequenas ni lectores de pantalla.
@@ -113,6 +117,12 @@ Origenes soportados:
 - **URL http(s) publica:** abre la pagina con Playwright y lee los estilos ya renderizados (colores por frecuencia de uso, fuentes, secciones, grid/flex). Se rechazan `localhost` e IPs privadas. Si el sitio muestra una pagina anti-bot (p. ej. Cloudflare), el referente queda como `pendiente_red` con el motivo.
 
 Al generar una plantilla, `formatos`, `paleta` (fondo = color mas oscuro, texto = mas claro con contraste minimo 4,5, primario/acento = los mas saturados), `tipografia` y `slots` se calculan en codigo; el modelo (`qwen2.5:7b`) solo redacta `nombre` y `descripcion`.
+
+## Nuevas tablas y endpoints por modulo
+- **Chats y Agentes:** tablas `conversaciones_chat` y `mensajes_chat` (`Modulos/Codigo/historial_chat.py`); endpoints `GET/POST/PATCH/DELETE /api/chat/conversaciones*` y memoria multi-turno/adjuntos en `POST /api/codigo/asistente`.
+- **Frontend y UI:** `GET/PUT /api/frontend/tokens`, `POST /api/frontend/tokens/contraste` (WCAG 2.1), `POST /api/frontend/tokens/exportar` (`css`/`tailwind`) en `Modulos/Diseno/tokens.py`.
+- **Diseno y Marketing:** `GET/POST/DELETE /api/diseno/marcas`, `GET/POST/DELETE /api/diseno/piezas`, `GET /api/diseno/activos` (`Modulos/Diseno/marcas_piezas.py`), y `fecha_programada` en `tareas_flujo`.
+- **Backend y Codigo:** `POST /api/codigo/explorar`, `POST /api/codigo/leer-archivo` (con bloqueo de path traversal y archivos sensibles), `GET /api/backend/bd`, `GET /api/backend/entorno` (`Modulos/Codigo/explorador.py`), y `ruta_app` en `POST /api/auditoria/ejecutar`.
 
 ## Gestion de VRAM (RTX 3050 6GB)
 La GPU local dispone de 6 GB de VRAM compartida entre generacion de texto (`qwen2.5:7b`), vision (`gemma3:4b`, aun sin uso) y transcripcion de audio (Faster-Whisper). `Backend/cola_gpu.py` implementa un bloqueo exclusivo (`threading.Lock`) y coordinacion de descarga de modelos (por ejemplo, enviando `keep_alive=0` a Ollama antes de cargar Faster-Whisper) para evitar errores de memoria insuficiente (`OOM`).
