@@ -9,7 +9,6 @@ import type {
 } from "../../Base/api";
 import { Avanzado, Aviso, Ayuda, Paso } from "../../Base/componentes";
 import { CLAVES_COLOR, coloresPorDefecto } from "../../Base/colores";
-import { PanelMotoresIA } from "./PanelMotoresIA";
 import { BarraFormatos, nombreDestino } from "./-barra-formatos";
 import type { ArquetipoEstetico, FormatoPieza, PiezaActiva, VariantePieza } from "../../Base/tipos";
 
@@ -239,7 +238,6 @@ export function InspectorLienzo(p: PropsInspector) {
 
         <p className="lienzo-subtitulo">Modelo de IA</p>
         <Ayuda>{modelos.length > 0 ? `En uso: ${elegirModeloRedaccion(modelos)}` : "Todavía no hay un modelo de IA disponible."}</Ayuda>
-        <PanelMotoresIA onMotorIniciado={p.onRefrescarEstadoIA} />
       </Avanzado>
     </aside>
   );

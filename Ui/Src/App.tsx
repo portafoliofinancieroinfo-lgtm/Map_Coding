@@ -7,12 +7,12 @@ import {
   Kanban,
   LayoutTemplate,
   Loader2,
-  Megaphone,
   MessageSquareText,
   Palette,
   PenTool,
   Power,
   RefreshCw,
+  Send,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -45,6 +45,7 @@ import {
   type TemaEstudio,
 } from "./Base/preferencias";
 import type {
+  BorradorChat,
   EstadoKanban,
   PiezaActiva,
   PlantillaEstudio,
@@ -65,6 +66,7 @@ import { Inicio } from "./Modulos/Inicio/Inicio";
 import { Lienzo } from "./Modulos/Lienzo/Lienzo";
 import { MediaLab } from "./Modulos/MediaLab/MediaLab";
 import { Plantillas } from "./Modulos/Plantillas/Plantillas";
+import { Publicacion } from "./Modulos/Publicacion/Publicacion";
 import { Referentes } from "./Modulos/Referentes/Referentes";
 
 const SUITES_ESTUDIO: Array<{
@@ -76,108 +78,115 @@ const SUITES_ESTUDIO: Array<{
   icono: typeof Palette;
 }> = [
   {
-    id: "diseno",
-    etiqueta: "Diseño y UI",
-    descripcion: "Lienzo, referentes, diseños y clips verticales",
-    vistas: ["inicio", "lienzo", "referentes", "plantillas", "medialab"],
-    vistaDefecto: "inicio",
-    icono: Palette,
-  },
-  {
-    id: "marketing",
-    etiqueta: "Marketing",
-    descripcion: "Planificación Kanban, repurposing y publicación",
-    vistas: ["flujos"],
-    vistaDefecto: "flujos",
-    icono: Megaphone,
-  },
-  {
-    id: "codigo",
-    etiqueta: "Código y Auditoría",
-    descripcion: "Motores IA, MCP, generador de apps y auto-auditoría",
-    vistas: ["codigo", "auditoria"],
-    vistaDefecto: "codigo",
-    icono: Code2,
-  },
-  {
-    id: "asistente",
-    etiqueta: "Chat Automático",
-    descripcion: "Todo-en-uno: analiza, audita, lanza /swarm y consulta por chat",
+    id: "chats",
+    etiqueta: "1. Chats y Agentes",
+    descripcion: "Chat multi-modelo, /swarm, /auto_mejora y motores IA",
     vistas: ["asistente"],
     vistaDefecto: "asistente",
     icono: MessageSquareText,
+  },
+  {
+    id: "frontend",
+    etiqueta: "2. Frontend y UI",
+    descripcion: "Referentes web, design tokens, componentes y landings",
+    vistas: ["referentes"],
+    vistaDefecto: "referentes",
+    icono: Compass,
+  },
+  {
+    id: "diseno_marketing",
+    etiqueta: "3. Diseño y Marketing",
+    descripcion: "Lienzo, diseños, clips verticales, Kanban y publicación",
+    vistas: ["lienzo", "plantillas", "medialab", "flujos", "publicacion"],
+    vistaDefecto: "lienzo",
+    icono: Palette,
+  },
+  {
+    id: "backend_codigo",
+    etiqueta: "4. Backend y Código",
+    descripcion: "Generador de apps, inspector de proyectos y auto-auditoría",
+    vistas: ["codigo", "auditoria"],
+    vistaDefecto: "codigo",
+    icono: Code2,
   },
 ];
 
 const ELEMENTOS_NAV: Array<{
   id: VistaEstudio;
-  suite: SuiteEstudio;
+  suite: SuiteEstudio | "global";
   etiqueta: string;
   subtitulo: string;
   icono: typeof PenTool;
 }> = [
   {
     id: "inicio",
-    suite: "diseno",
+    suite: "global",
     etiqueta: "Inicio",
     subtitulo: "¿Qué quieres hacer hoy?",
     icono: Home,
   },
   {
+    id: "asistente",
+    suite: "chats",
+    etiqueta: "Chat y Agentes",
+    subtitulo: "Ejecuta auto-análisis, auto-auditoría, modo /swarm, proveedores IA y consultas desde un solo chat.",
+    icono: MessageSquareText,
+  },
+  {
+    id: "referentes",
+    suite: "frontend",
+    etiqueta: "Referentes web",
+    subtitulo: "Pega el enlace de una web que te guste y saca sus colores y tipografías.",
+    icono: Compass,
+  },
+  {
     id: "lienzo",
-    suite: "diseno",
+    suite: "diseno_marketing",
     etiqueta: "Crear publicación",
     subtitulo: "Diseña una imagen para tus redes en cuatro pasos.",
     icono: PenTool,
   },
   {
-    id: "referentes",
-    suite: "diseno",
-    etiqueta: "Aprender de una web",
-    subtitulo: "Pega el enlace de una web que te guste y saca sus colores y tipografías.",
-    icono: Compass,
-  },
-  {
-    id: "medialab",
-    suite: "diseno",
-    etiqueta: "Clips verticales",
-    subtitulo: "Convierte un vídeo en un clip para TikTok, Reels o Shorts.",
-    icono: Clapperboard,
-  },
-  {
     id: "plantillas",
-    suite: "diseno",
+    suite: "diseno_marketing",
     etiqueta: "Mis diseños",
     subtitulo: "Modelos listos para usar como punto de partida.",
     icono: LayoutTemplate,
   },
   {
+    id: "medialab",
+    suite: "diseno_marketing",
+    etiqueta: "Clips verticales",
+    subtitulo: "Convierte un vídeo en un clip para TikTok, Reels o Shorts.",
+    icono: Clapperboard,
+  },
+  {
     id: "flujos",
-    suite: "marketing",
+    suite: "diseno_marketing",
     etiqueta: "Planificar",
     subtitulo: "Tu tablero de trabajo: por hacer, en proceso y publicado.",
     icono: Kanban,
   },
   {
+    id: "publicacion",
+    suite: "diseno_marketing",
+    etiqueta: "Publicar en redes",
+    subtitulo: "Prueba o envía tus publicaciones y clips a tus canales conectados.",
+    icono: Send,
+  },
+  {
     id: "codigo",
-    suite: "codigo",
-    etiqueta: "Código & MCP",
-    subtitulo: "Motores IA, snippets MCP, generador de apps estructuradas y agente de código.",
+    suite: "backend_codigo",
+    etiqueta: "Proyectos y Código",
+    subtitulo: "Generador de apps estructuradas e inspector automático de repositorios.",
     icono: Code2,
   },
   {
     id: "auditoria",
-    suite: "codigo",
+    suite: "backend_codigo",
     etiqueta: "Auto-Auditoría",
     subtitulo: "Verifica tests, arquitectura, SQLite y build UI con diagnóstico opcional de IA.",
     icono: ShieldCheck,
-  },
-  {
-    id: "asistente",
-    suite: "asistente",
-    etiqueta: "Chat Automático",
-    subtitulo: "Ejecuta auto-análisis, auto-auditoría, modo /swarm, proveedores IA y consultas desde un solo chat.",
-    icono: MessageSquareText,
   },
 ];
 
@@ -207,9 +216,15 @@ const PIEZA_INICIAL: PiezaActiva = {
 export function App() {
   const [vista, setVista] = useState<VistaEstudio>("asistente");
   const [pieza, setPieza] = useState<PiezaActiva>(PIEZA_INICIAL);
+  const [borradorChat, setBorradorChat] = useState<BorradorChat | null>(null);
 
   function navegarAVista(destino: VistaEstudio) {
     setVista(destino);
+  }
+
+  function enviarAlChat(borrador: BorradorChat) {
+    setBorradorChat(borrador);
+    setVista("asistente");
   }
 
   const [salud, setSalud] = useState<SaludServidor>({
@@ -471,9 +486,7 @@ export function App() {
   const vistaActual =
     ELEMENTOS_NAV.find((item) => item.id === vista) ?? ELEMENTOS_NAV[0];
 
-  const suitesOrdenadas = [...SUITES_ESTUDIO].sort((a, b) =>
-    a.id === "asistente" ? -1 : b.id === "asistente" ? 1 : 0
-  );
+  const suitesOrdenadas = SUITES_ESTUDIO;
 
   const motorOllama = motoresIA.find((m) => m.id === "ollama");
   const ollamaActivo = Boolean(motorOllama?.activo || proveedoresIA?.ollama?.disponible);
@@ -509,6 +522,14 @@ export function App() {
           </div>
 
           <nav className="nav-lista" aria-label="Navegacion principal">
+            <button
+              type="button"
+              className={`nav-boton ${vista === "inicio" ? "activo" : ""}`}
+              onClick={() => navegarAVista("inicio")}
+            >
+              <Home size={16} />
+              <span>Inicio</span>
+            </button>
             {suitesOrdenadas.map((suite) => {
               const items = ELEMENTOS_NAV.filter((item) => item.suite === suite.id);
               return (
@@ -690,7 +711,11 @@ export function App() {
           </div>
 
           <div hidden={vista !== "codigo"}>
-            <Codigo />
+            <Codigo onEnviarAlChat={enviarAlChat} />
+          </div>
+
+          <div hidden={vista !== "publicacion"}>
+            <Publicacion />
           </div>
 
           <div hidden={vista !== "auditoria"}>
@@ -698,7 +723,10 @@ export function App() {
           </div>
 
           <div hidden={vista !== "asistente"}>
-            <Asistente />
+            <Asistente
+              borradorInicial={borradorChat}
+              onBorradorConsumido={() => setBorradorChat(null)}
+            />
           </div>
         </section>
       </main>

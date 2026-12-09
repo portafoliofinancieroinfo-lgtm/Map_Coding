@@ -1,5 +1,15 @@
 import { useEffect, useState } from "react";
-import { Clapperboard, Code2, Compass, Kanban, LayoutTemplate, PenTool, ShieldCheck } from "lucide-react";
+import {
+  Clapperboard,
+  Code2,
+  Compass,
+  Kanban,
+  LayoutTemplate,
+  MessageSquareText,
+  PenTool,
+  Send,
+  ShieldCheck,
+} from "lucide-react";
 import {
   obtenerEstadoMultimedia,
   obtenerEstadoPublicacion,
@@ -20,6 +30,12 @@ const TAREAS: Array<{
   texto: string;
   icono: typeof PenTool;
 }> = [
+  {
+    vista: "asistente",
+    titulo: "Chat y Agentes",
+    texto: "Habla con Ollama, Gemini o Claude, lanza /swarm, /auto_mejora o audita proyectos.",
+    icono: MessageSquareText,
+  },
   {
     vista: "lienzo",
     titulo: "Crear una publicación",
@@ -45,6 +61,12 @@ const TAREAS: Array<{
     icono: Kanban,
   },
   {
+    vista: "publicacion",
+    titulo: "Publicar en redes",
+    texto: "Prueba o envía tus piezas y clips a Facebook, Instagram, WhatsApp, YouTube, TikTok o n8n.",
+    icono: Send,
+  },
+  {
     vista: "plantillas",
     titulo: "Ver mis diseños guardados",
     texto: "Modelos listos para usar como punto de partida.",
@@ -52,8 +74,8 @@ const TAREAS: Array<{
   },
   {
     vista: "codigo",
-    titulo: "Código, IA y conexión MCP",
-    texto: "Genera apps estructuradas, consulta código y copia snippets MCP para Gemini CLI o Claude.",
+    titulo: "Proyectos y Código",
+    texto: "Genera apps estructuradas e inspecciona repositorios para detectar mejoras.",
     icono: Code2,
   },
   {

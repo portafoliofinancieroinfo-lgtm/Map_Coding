@@ -1,15 +1,31 @@
 export type VistaEstudio =
   | "inicio"
+  | "asistente"
+  | "motores_mcp"
+  | "referentes"
+  | "tokens_ui"
+  | "componentes_ui"
+  | "landings"
   | "lienzo"
   | "plantillas"
-  | "referentes"
-  | "flujos"
   | "medialab"
+  | "flujos"
+  | "publicacion"
   | "codigo"
   | "auditoria"
-  | "asistente";
+  | "entorno";
 
-export type SuiteEstudio = "diseno" | "marketing" | "codigo" | "asistente";
+export type SuiteEstudio =
+  | "chats"
+  | "frontend"
+  | "diseno_marketing"
+  | "backend_codigo";
+
+export interface BorradorChat {
+  objetivo: string;
+  ruta_app?: string;
+  modo?: ModoAsistente;
+}
 
 export type ProveedorCodigo = "ollama" | "gemini" | "claude";
 

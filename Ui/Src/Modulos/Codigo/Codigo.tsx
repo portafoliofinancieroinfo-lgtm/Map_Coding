@@ -4,8 +4,6 @@ import {
   ArrowRight,
   Bot,
   Check,
-  CheckCircle2,
-  Clock,
   Code2,
   Copy,
   Cpu,
@@ -13,22 +11,16 @@ import {
   FolderTree,
   Layers,
   Network,
-  Play,
   RefreshCw,
-  Rocket,
   ScanSearch,
   Sparkles,
   Terminal,
-  XCircle,
 } from "lucide-react";
 import {
   autoAnalizarApp,
-  consultarIaCodigo,
-  ejecutarSwarmCodigo,
   generarAppEstructurada,
   obtenerArquetiposApp,
   obtenerProveedoresCodigo,
-  planificarSwarmCodigo,
 } from "../../Base/api";
 import { Avanzado, Aviso, Ayuda, Paso } from "../../Base/componentes";
 import {
@@ -38,14 +30,11 @@ import {
 } from "../../Base/preferencias";
 import type {
   ArquetipoApp,
-  FaseAlcanceApp,
+  BorradorChat,
   ProveedorCodigo,
   RespuestaAutoAnalisis,
-  RespuestaConsultarCodigo,
-  RespuestaEjecutarSwarm,
   RespuestaGenerarApp,
   RespuestaProveedoresCodigo,
-  TareaSwarmPlan,
 } from "../../Base/tipos";
 
 const PROVEEDORES_META: Array<{
@@ -59,7 +48,7 @@ const PROVEEDORES_META: Array<{
 ];
 
 type ClienteMcp = "gemini_cli" | "claude_desktop";
-type SubPestanaCodigo = "motores" | "automatico" | "swarm";
+type SubPestanaCodigo = "motores" | "automatico";
 
 function claseImpacto(impacto: string): string {
   const normalizado = impacto.trim().toLowerCase();
@@ -69,18 +58,11 @@ function claseImpacto(impacto: string): string {
   return "";
 }
 
-function esEstadoWorkerExitoso(estado: string): boolean {
-  const normalizado = estado.trim().toLowerCase();
-  return (
-    normalizado === "ok" ||
-    normalizado === "completado" ||
-    normalizado === "done" ||
-    normalizado === "planificado" ||
-    normalizado === "simulado"
-  );
+interface PropsCodigo {
+  onEnviarAlChat?: (borrador: BorradorChat) => void;
 }
 
-export function Codigo() {
+export function Codigo({ onEnviarAlChat }: PropsCodigo) {
   const [subPestana, setSubPestana] = useState<SubPestanaCodigo>("motores");
 
   const [infoProveedores, setInfoProveedores] = useState<RespuestaProveedoresCodigo | null>(null);
@@ -109,33 +91,12 @@ export function Codigo() {
   const [errorGenerador, setErrorGenerador] = useState<string | null>(null);
   const [resultadoGenerador, setResultadoGenerador] = useState<RespuestaGenerarApp | null>(null);
 
-  // Agente de codigo
-  const [promptCodigo, setPromptCodigo] = useState("");
-  const [sistemaCodigo, setSistemaCodigo] = useState("");
-  const [modeloCodigo, setModeloCodigo] = useState("");
-  const [consultando, setConsultando] = useState(false);
-  const [errorConsulta, setErrorConsulta] = useState<string | null>(null);
-  const [resultadoConsulta, setResultadoConsulta] = useState<RespuestaConsultarCodigo | null>(null);
-  const [copiadoRespuesta, setCopiadoRespuesta] = useState(false);
-
   // Modo Automatico
   const [rutaAuto, setRutaAuto] = useState("");
   const [usarIaAuto, setUsarIaAuto] = useState(false);
   const [analizandoAuto, setAnalizandoAuto] = useState(false);
   const [errorAuto, setErrorAuto] = useState<string | null>(null);
   const [resultadoAuto, setResultadoAuto] = useState<RespuestaAutoAnalisis | null>(null);
-
-  // Modo /swarm (/agent-model)
-  const [objetivoSwarm, setObjetivoSwarm] = useState("");
-  const [rutaSwarm, setRutaSwarm] = useState("");
-  const [alcanceSwarm, setAlcanceSwarm] = useState<FaseAlcanceApp[]>([]);
-  const [ejecutarIaSwarm, setEjecutarIaSwarm] = useState(false);
-  const [planificandoSwarm, setPlanificandoSwarm] = useState(false);
-  const [ejecutandoSwarm, setEjecutandoSwarm] = useState(false);
-  const [errorSwarm, setErrorSwarm] = useState<string | null>(null);
-  const [planSwarm, setPlanSwarm] = useState<TareaSwarmPlan[]>([]);
-  const [resultadoSwarm, setResultadoSwarm] = useState<RespuestaEjecutarSwarm | null>(null);
-  const [copiadoResumenSwarm, setCopiadoResumenSwarm] = useState(false);
 
   async function cargarDatosCodigo() {
     setCargandoEstado(true);
@@ -215,35 +176,6 @@ export function Codigo() {
     }
   }
 
-  async function manejarConsultarCodigo(evento: FormEvent) {
-    evento.preventDefault();
-    if (!promptCodigo.trim()) {
-      setErrorConsulta("Escribe una consulta o instrucción para el agente de código.");
-      return;
-    }
-    setConsultando(true);
-    setErrorConsulta(null);
-    setResultadoConsulta(null);
-    try {
-      const res = await consultarIaCodigo({
-        proveedor: proveedorActivo,
-        prompt: promptCodigo,
-        modelo: modeloCodigo || undefined,
-        sistema: sistemaCodigo || undefined,
-      });
-      if (!res.ok) {
-        setErrorConsulta(res.error);
-      } else if (!res.datos.ok && res.datos.error) {
-        setErrorConsulta(res.datos.error);
-        setResultadoConsulta(res.datos);
-      } else {
-        setResultadoConsulta(res.datos);
-      }
-    } finally {
-      setConsultando(false);
-    }
-  }
-
   async function manejarAutoAnalizar(evento: FormEvent) {
     evento.preventDefault();
     setAnalizandoAuto(true);
@@ -265,34 +197,6 @@ export function Codigo() {
     }
   }
 
-  async function ejecutarPlanificacionSwarm(
-    objetivo: string,
-    ruta?: string,
-    alcance?: FaseAlcanceApp[]
-  ) {
-    if (!objetivo.trim()) {
-      setErrorSwarm("Describe el objetivo técnico antes de planificar el Swarm.");
-      return;
-    }
-    setPlanificandoSwarm(true);
-    setErrorSwarm(null);
-    setResultadoSwarm(null);
-    try {
-      const res = await planificarSwarmCodigo({
-        objetivo,
-        ruta_app: ruta || undefined,
-        alcance: alcance && alcance.length > 0 ? alcance : undefined,
-      });
-      if (!res.ok) {
-        setErrorSwarm(res.error);
-      } else {
-        setPlanSwarm(res.datos.plan);
-      }
-    } finally {
-      setPlanificandoSwarm(false);
-    }
-  }
-
   function pasarAlcanceASwarm() {
     if (!resultadoAuto) return;
     const fasesTexto = resultadoAuto.alcance
@@ -303,44 +207,16 @@ export function Codigo() {
       : `Mejorar y completar faltantes de ${resultadoAuto.nombre_app}`;
 
     const rutaDestinoSwarm = resultadoAuto.ruta_app || rutaAuto;
-    setObjetivoSwarm(objetivoCompuesto);
-    setRutaSwarm(rutaDestinoSwarm);
-    setAlcanceSwarm(resultadoAuto.alcance);
-    setPlanSwarm([]);
-    setResultadoSwarm(null);
-    setErrorSwarm(null);
-    setSubPestana("swarm");
-    void ejecutarPlanificacionSwarm(objetivoCompuesto, rutaDestinoSwarm, resultadoAuto.alcance);
-  }
-
-  async function manejarLanzarSwarm() {
-    if (!objetivoSwarm.trim()) {
-      setErrorSwarm("Escribe un objetivo para lanzar el Swarm en paralelo.");
-      return;
-    }
-    setEjecutandoSwarm(true);
-    setErrorSwarm(null);
-    setResultadoSwarm(null);
-    try {
-      const res = await ejecutarSwarmCodigo({
-        objetivo: objetivoSwarm,
-        ruta_app: rutaSwarm || undefined,
-        plan: planSwarm.length > 0 ? planSwarm : undefined,
-        ejecutar_ia: ejecutarIaSwarm,
-      });
-      if (!res.ok) {
-        setErrorSwarm(res.error);
-      } else {
-        setResultadoSwarm(res.datos);
-      }
-    } finally {
-      setEjecutandoSwarm(false);
-    }
+    onEnviarAlChat?.({
+      objetivo: `/swarm ${objetivoCompuesto}`,
+      ruta_app: rutaDestinoSwarm || undefined,
+      modo: "swarm",
+    });
   }
 
   return (
     <div className="modulo-columna">
-      <div className="subtabs-codigo" role="tablist" aria-label="Modos de Código y Swarm">
+      <div className="subtabs-codigo" role="tablist" aria-label="Modos de Backend y Código">
         <button
           type="button"
           role="tab"
@@ -350,8 +226,8 @@ export function Codigo() {
         >
           <Cpu size={18} />
           <span className="subtab-texto">
-            <strong>1. Motores, MCP y Generador</strong>
-            <small>Ollama, Gemini, Claude, scaffolds y agente</small>
+            <strong>1. Generador de Apps</strong>
+            <small>Scaffolds estructurados, motores IA y MCP</small>
           </span>
         </button>
 
@@ -364,22 +240,8 @@ export function Codigo() {
         >
           <ScanSearch size={18} />
           <span className="subtab-texto">
-            <strong>2. Modo Automático</strong>
+            <strong>2. Inspector Automático</strong>
             <small>Diagnóstico de app, faltantes, mejoras y alcance</small>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={subPestana === "swarm"}
-          className={`subtab-boton ${subPestana === "swarm" ? "activo" : ""}`}
-          onClick={() => setSubPestana("swarm")}
-        >
-          <Network size={18} />
-          <span className="subtab-texto">
-            <strong>3. Modo /swarm (/agent-model)</strong>
-            <small>Planificación multi-modelo y ejecución en paralelo</small>
           </span>
         </button>
       </div>
@@ -647,93 +509,6 @@ export function Codigo() {
               </div>
             )}
           </Paso>
-
-          <Paso
-            numero={3}
-            titulo="Agente de Código"
-            ayuda="Consulta dudas de arquitectura, refactors o fragmentos de código al motor seleccionado."
-          >
-            <form className="paso-cuerpo" onSubmit={(e) => void manejarConsultarCodigo(e)}>
-              <div className="campo-grupo">
-                <label className="campo-etiqueta" htmlFor="agente-prompt">
-                  Consulta para {proveedorActivo}
-                </label>
-                <textarea
-                  id="agente-prompt"
-                  className="campo-area"
-                  rows={4}
-                  value={promptCodigo}
-                  onChange={(e) => setPromptCodigo(e.target.value)}
-                  placeholder="Ej. Diseña los endpoints REST y el esquema SQLite para un módulo de facturación modular..."
-                />
-              </div>
-
-              <Avanzado resumen="Contexto de sistema y modelo">
-                <div className="formulario-grid">
-                  <div className="campo-grupo">
-                    <label className="campo-etiqueta" htmlFor="agente-modelo">
-                      Modelo (opcional)
-                    </label>
-                    <input
-                      id="agente-modelo"
-                      className="campo-entrada"
-                      value={modeloCodigo}
-                      onChange={(e) => setModeloCodigo(e.target.value)}
-                      placeholder="Por defecto del proveedor"
-                    />
-                  </div>
-                  <div className="campo-grupo">
-                    <label className="campo-etiqueta" htmlFor="agente-sistema">
-                      Instrucción de sistema (opcional)
-                    </label>
-                    <input
-                      id="agente-sistema"
-                      className="campo-entrada"
-                      value={sistemaCodigo}
-                      onChange={(e) => setSistemaCodigo(e.target.value)}
-                      placeholder="Ej. Responde con código TypeScript estricto y conciso"
-                    />
-                  </div>
-                </div>
-              </Avanzado>
-
-              <div className="barra-acciones-linea">
-                <span className="ayuda-campo">
-                  Se enviará a <strong>{proveedorActivo}</strong>.
-                </span>
-                <button type="submit" className="boton-primario" disabled={consultando}>
-                  <Play size={14} />
-                  <span>{consultando ? "Consultando..." : "Consultar agente"}</span>
-                </button>
-              </div>
-            </form>
-
-            {errorConsulta && <Aviso tipo="alerta">{errorConsulta}</Aviso>}
-
-            {resultadoConsulta && resultadoConsulta.respuesta && (
-              <div className="panel-resultado">
-                <div className="barra-acciones-linea">
-                  <div className="etiqueta-lista">
-                    <span className="etiqueta-item">Proveedor: {resultadoConsulta.proveedor}</span>
-                    {resultadoConsulta.modelo && (
-                      <span className="etiqueta-item">Modelo: {resultadoConsulta.modelo}</span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    className="boton-secundario"
-                    onClick={() =>
-                      void copiarTexto(resultadoConsulta.respuesta, setCopiadoRespuesta)
-                    }
-                  >
-                    {copiadoRespuesta ? <Check size={14} /> : <Copy size={14} />}
-                    <span>{copiadoRespuesta ? "Copiado" : "Copiar respuesta"}</span>
-                  </button>
-                </div>
-                <pre className="bloque-codigo bloque-texto">{resultadoConsulta.respuesta}</pre>
-              </div>
-            )}
-          </Paso>
         </>
       )}
 
@@ -914,230 +689,6 @@ export function Codigo() {
             </div>
           )}
         </Paso>
-      )}
-
-      {subPestana === "swarm" && (
-        <>
-          <Paso
-            numero={1}
-            titulo="Modo /swarm (/agent-model): Orquestación Multi-Modelo"
-            ayuda="Define un objetivo técnico (o tráelo desde Modo Automático), planifica qué modelo/proveedor atiende cada subtarea y ejecuta los workers en paralelo."
-          >
-            <div className="paso-cuerpo">
-              <div className="campo-grupo">
-                <label className="campo-etiqueta" htmlFor="swarm-objetivo">
-                  Objetivo del Swarm
-                </label>
-                <textarea
-                  id="swarm-objetivo"
-                  className="campo-area"
-                  rows={3}
-                  value={objetivoSwarm}
-                  onChange={(e) => setObjetivoSwarm(e.target.value)}
-                  placeholder="Ej. Implementar autenticación JWT en backend, vistas de login en React y suite de tests de integración..."
-                />
-              </div>
-
-              <div className="campo-grupo">
-                <label className="campo-etiqueta" htmlFor="swarm-ruta">
-                  Ruta del proyecto (opcional, vacío = Map_Studio)
-                </label>
-                <input
-                  id="swarm-ruta"
-                  className="campo-entrada"
-                  value={rutaSwarm}
-                  onChange={(e) => setRutaSwarm(e.target.value)}
-                  placeholder="Ej. C:\Proyectos\MiApp"
-                />
-              </div>
-
-              {alcanceSwarm.length > 0 && (
-                <Aviso tipo="info">
-                  Alcance importado desde Modo Automático: <strong>{alcanceSwarm.length}</strong>{" "}
-                  fases listas para asignar a workers.
-                </Aviso>
-              )}
-
-              <div className="barra-acciones-linea">
-                <label className="opcion-checkbox">
-                  <input
-                    type="checkbox"
-                    checked={ejecutarIaSwarm}
-                    onChange={(e) => setEjecutarIaSwarm(e.target.checked)}
-                  />
-                  <span>
-                    Ejecución IA real (desactivado = solo plan / simulación rápida sin coste)
-                  </span>
-                </label>
-
-                <div className="grupo-chips">
-                  <button
-                    type="button"
-                    className="boton-secundario"
-                    disabled={planificandoSwarm || ejecutandoSwarm}
-                    onClick={() =>
-                      void ejecutarPlanificacionSwarm(objetivoSwarm, rutaSwarm, alcanceSwarm)
-                    }
-                  >
-                    <Network size={14} />
-                    <span>
-                      {planificandoSwarm ? "Planificando..." : "Planificar (/agent-model)"}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="boton-primario"
-                    disabled={ejecutandoSwarm || planificandoSwarm}
-                    onClick={() => void manejarLanzarSwarm()}
-                  >
-                    <Rocket size={14} />
-                    <span>
-                      {ejecutandoSwarm ? "Ejecutando Swarm..." : "Lanzar Swarm en Paralelo"}
-                    </span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {errorSwarm && <Aviso tipo="alerta">{errorSwarm}</Aviso>}
-
-            {planSwarm.length > 0 && (
-              <div className="panel-resultado">
-                <div className="barra-acciones-linea">
-                  <span className="campo-etiqueta">
-                    Tabla de asignación /agent-model ({planSwarm.length} subtareas)
-                  </span>
-                  {ejecutandoSwarm && (
-                    <span className="pildora-estado en-linea">Ejecutando workers en paralelo...</span>
-                  )}
-                </div>
-
-                <div className="contenedor-tabla-swarm">
-                  <table className="tabla-swarm">
-                    <thead>
-                      <tr>
-                        <th>Subtarea</th>
-                        <th>Rol</th>
-                        <th>Proveedor / Modelo</th>
-                        <th>Motivo</th>
-                        <th>Archivos</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {planSwarm.map((tarea) => (
-                        <tr key={tarea.id}>
-                          <td>
-                            <strong>{tarea.titulo}</strong>
-                            {tarea.depende_de.length > 0 && (
-                              <div className="celda-mono">
-                                Depende de: {tarea.depende_de.join(", ")}
-                              </div>
-                            )}
-                          </td>
-                          <td>
-                            <span className="etiqueta-item">{tarea.rol}</span>
-                          </td>
-                          <td>
-                            <div>
-                              <strong>{tarea.proveedor}</strong>
-                            </div>
-                            <div className="celda-mono">{tarea.modelo_sugerido}</div>
-                          </td>
-                          <td>{tarea.motivo}</td>
-                          <td className="celda-mono">
-                            {tarea.archivos_objetivo.length > 0
-                              ? tarea.archivos_objetivo.join(", ")
-                              : "—"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </Paso>
-
-          {resultadoSwarm && (
-            <Paso
-              numero={2}
-              titulo="Resultados por Worker y Resumen Integrado"
-              ayuda="Cada worker reporta el proveedor que lo ejecutó, su duración y la salida detallada."
-            >
-              <Aviso tipo={resultadoSwarm.ok ? "exito" : "alerta"}>
-                Swarm finalizado: <strong>{resultadoSwarm.completados}</strong> de{" "}
-                <strong>{resultadoSwarm.total_workers}</strong> workers completados para "
-                {resultadoSwarm.objetivo}".
-              </Aviso>
-
-              <div className="lista-checks">
-                {resultadoSwarm.resultados.map((worker) => {
-                  const ok = !worker.error && esEstadoWorkerExitoso(worker.estado);
-                  return (
-                    <details
-                      key={worker.id}
-                      className={`check-item ${ok ? "check-ok" : "check-error"}`}
-                    >
-                      <summary className="check-cabecera">
-                        <span className="check-estado-nombre">
-                          {ok ? (
-                            <CheckCircle2 size={16} className="icono-check-ok" />
-                          ) : (
-                            <XCircle size={16} className="icono-check-error" />
-                          )}
-                          <span>{worker.titulo}</span>
-                          <span className="etiqueta-item">{worker.rol}</span>
-                          <span className="etiqueta-item">{worker.proveedor}</span>
-                        </span>
-                        <span className="check-duracion">
-                          <span
-                            className={`pildora-estado ${ok ? "disponible" : "offline"}`}
-                          >
-                            {worker.estado}
-                          </span>
-                          <Clock size={12} />
-                          <span>{worker.duracion_ms} ms</span>
-                        </span>
-                      </summary>
-
-                      <div className="check-detalle">
-                        {worker.error && <Aviso tipo="alerta">{worker.error}</Aviso>}
-                        <pre className="bloque-codigo bloque-texto">
-                          {worker.resultado || "Sin salida reportada por el worker."}
-                        </pre>
-                      </div>
-                    </details>
-                  );
-                })}
-              </div>
-
-              {resultadoSwarm.resumen_integrado && (
-                <div className="panel-resultado">
-                  <div className="barra-acciones-linea">
-                    <span className="campo-etiqueta">Resumen integrado del Swarm</span>
-                    <button
-                      type="button"
-                      className="boton-secundario"
-                      onClick={() =>
-                        void copiarTexto(
-                          resultadoSwarm.resumen_integrado,
-                          setCopiadoResumenSwarm
-                        )
-                      }
-                    >
-                      {copiadoResumenSwarm ? <Check size={14} /> : <Copy size={14} />}
-                      <span>{copiadoResumenSwarm ? "Resumen copiado" : "Copiar resumen"}</span>
-                    </button>
-                  </div>
-                  <pre className="bloque-codigo bloque-texto">
-                    {resultadoSwarm.resumen_integrado}
-                  </pre>
-                </div>
-              )}
-            </Paso>
-          )}
-        </>
       )}
     </div>
   );

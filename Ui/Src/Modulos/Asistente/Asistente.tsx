@@ -27,7 +27,7 @@ import {
   leerProveedorIA,
   suscribirProveedorIA,
 } from "../../Base/preferencias";
-import type { ModoAsistente, ProveedorCodigo } from "../../Base/tipos";
+import type { BorradorChat, ModoAsistente, ProveedorCodigo } from "../../Base/tipos";
 
 interface MensajeChat {
   id: string;
@@ -942,7 +942,12 @@ function BloqueDatosAsistente({
   return null;
 }
 
-export function Asistente() {
+interface PropsAsistente {
+  borradorInicial?: BorradorChat | null;
+  onBorradorConsumido?: () => void;
+}
+
+export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsistente) {
   const [proveedor, setProveedor] = useState<ProveedorCodigo>(() => leerProveedorIA());
   const [rutaApp, setRutaApp] = useState("");
   const [modo, setModo] = useState<ModoAsistente>("auto");
@@ -955,6 +960,18 @@ export function Asistente() {
 
   const finHiloRef = useRef<HTMLDivElement | null>(null);
   const tieneRutaObjetivo = rutaApp.trim().length > 0;
+
+  useEffect(() => {
+    if (!borradorInicial) return;
+    setEntrada(borradorInicial.objetivo);
+    if (borradorInicial.ruta_app !== undefined) {
+      setRutaApp(borradorInicial.ruta_app);
+    }
+    if (borradorInicial.modo) {
+      setModo(borradorInicial.modo);
+    }
+    onBorradorConsumido?.();
+  }, [borradorInicial, onBorradorConsumido]);
 
   useEffect(() => {
     return suscribirProveedorIA(setProveedor);

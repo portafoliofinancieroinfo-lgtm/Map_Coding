@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowRight, FolderOutput, Loader2, Sparkles } from "lucide-react";
 import {
   autoIterarEstudio,
   exportarKitWeb,
-  listarHerramientasMcp,
 } from "../../Base/api";
 import type {
-  HerramientaMcp,
   PlantillaEstudio,
   PropuestaAutoIteracion,
   RespuestaAutoIterarEstudio,
@@ -46,26 +44,10 @@ export function Plantillas({
   const [resultadoWeb, setResultadoWeb] =
     useState<RespuestaExportarKitWeb | null>(null);
 
-  const [herramientasMcp, setHerramientasMcp] = useState<HerramientaMcp[]>([]);
-  const [cargandoMcp, setCargandoMcp] = useState(true);
-  const [errorMcp, setErrorMcp] = useState<string | null>(null);
-
   const [autoIterando, setAutoIterando] = useState(false);
   const [errorAutoIterar, setErrorAutoIterar] = useState<string | null>(null);
   const [resultadoAutoIterar, setResultadoAutoIterar] =
     useState<RespuestaAutoIterarEstudio | null>(null);
-
-  const cargarMcp = useCallback(async () => {
-    setCargandoMcp(true);
-    const res = await listarHerramientasMcp();
-    if (res.ok) setHerramientasMcp(res.datos);
-    setErrorMcp(res.ok ? null : res.error);
-    setCargandoMcp(false);
-  }, []);
-
-  useEffect(() => {
-    void cargarMcp();
-  }, [cargarMcp]);
 
   async function manejarExportarWeb(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -299,41 +281,6 @@ export function Plantillas({
             </Aviso>
           )}
         </form>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <strong style={{ fontSize: "13px" }}>
-            Puente Web y MCP ({herramientasMcp.length} herramientas)
-          </strong>
-          <Ayuda>
-            Lista de acciones que otros programas de IA pueden pedirle a Map_Studio.
-          </Ayuda>
-          {cargandoMcp ? (
-            <Aviso tipo="info">Consultando las herramientas disponibles…</Aviso>
-          ) : errorMcp ? (
-            <Aviso tipo="alerta">
-              No se pudo consultar la lista: {errorMcp} Recarga la página para
-              intentarlo de nuevo.
-            </Aviso>
-          ) : herramientasMcp.length === 0 ? (
-            <Ayuda>No hay herramientas registradas.</Ayuda>
-          ) : (
-            <ul className="disenos-lista">
-              {herramientasMcp.map((h) => (
-                <li key={h.nombre}>
-                  <code>{h.nombre}</code>: {h.descripcion}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-          <strong style={{ fontSize: "13px" }}>Plantilla n8n_flujo_base</strong>
-          <Ayuda>
-            Punto de partida para crear automatizaciones en n8n que reaccionen
-            a los cambios de tus tarjetas de Planificar.
-          </Ayuda>
-        </div>
       </Avanzado>
     </div>
   );
