@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from fastapi.testclient import TestClient
@@ -690,3 +691,64 @@ def test_referente_git_rechaza_opciones_y_transportes() -> None:
         "https://ejemplo.com/a b.git",
     ):
         assert not ingestor._es_url_git(malicioso), malicioso
+
+
+def test_referente_url_web_valida_y_paleta() -> None:
+    from Modulos.Referentes import ingestor
+
+    assert ingestor._es_url_web("https://www.questrade.com")
+    for no_valida in ("http://localhost:8765", "http://127.0.0.1/a", "http://192.168.1.5", "file:///C:/x.html", "ftp://a.com", "https://a.com/a b"):
+        assert not ingestor._es_url_web(no_valida), no_valida
+
+    assert ingestor._rgb_a_hex("rgb(13, 4, 58)") == "#0D043A"
+    assert ingestor._rgb_a_hex("rgba(0, 0, 0, 0)") is None
+
+    # El fondo es el mas oscuro y el texto el mas claro, sin importar el orden de aparicion.
+    paleta = ingestor.asignar_paleta(["#FAFAFA", "#206FE3", "#0D043A", "#F9AFED"])
+    assert paleta["fondo"] == "#0D043A"
+    assert paleta["texto"] == "#FAFAFA"
+    assert paleta["primario"] != paleta["acento"]
+    # Sin contraste suficiente se cae a texto blanco o a la paleta M13.
+    gris = ingestor.asignar_paleta(["#888888", "#8A8A8A"])
+    assert ingestor._contraste(
+        ingestor._parsear_hex(gris["fondo"]), ingestor._parsear_hex(gris["texto"])
+    ) >= 4.5
+    assert ingestor.asignar_paleta([]) == ingestor._PALETA_DEFECTO
+
+    fuentes = ingestor.elegir_fuentes(["var(--f)", "sans-serif", "Space Grotesk", "Inter"])
+    assert fuentes == {"principal": "Space Grotesk", "secundaria": "Inter"}
+
+
+def test_capturar_sitio_web_con_navegador() -> None:
+    import pytest
+
+    pytest.importorskip("playwright")
+    from Modulos.Referentes import ingestor
+
+    pagina = (
+        "<style>body{background:rgb(13,4,58);color:#fff;font-family:Inter,sans-serif}"
+        ".hero{display:grid;background:#F9AFED}</style>"
+        "<header>x</header><section class='hero'>y</section>"
+    )
+    try:
+        resumen = ingestor.capturar_sitio_web("data:text/html," + urllib.parse.quote(pagina))
+    except Exception as exc:  # navegador Chromium no instalado
+        pytest.skip(f"Chromium no disponible: {exc}")
+    assert resumen["colores"][0] == "#0D043A" or "#0D043A" in resumen["colores"]
+    assert "#F9AFED" in resumen["colores"]
+    assert "Inter" in resumen["fuentes"]
+    assert {"grid", "hero"} <= set(resumen["patrones"])
+    assert {"header", "section"} <= set(resumen["secciones"])
+
+
+def test_capturar_sitio_web_detecta_pagina_de_bloqueo() -> None:
+    import pytest
+
+    pytest.importorskip("playwright")
+    from Modulos.Referentes import ingestor
+
+    try:
+        with pytest.raises(RuntimeError, match="bloquea"):
+            ingestor.capturar_sitio_web("data:text/html,<title>Attention Required! | Cloudflare</title>")
+    except Exception as exc:
+        pytest.skip(f"Chromium no disponible: {exc}")

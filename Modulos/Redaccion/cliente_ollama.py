@@ -293,10 +293,9 @@ def sintetizar_plantilla_desde_referente(
 ) -> dict[str, Any]:
     """Solicita a Ollama sintetizar una plantilla JSON a partir de tokens extraidos."""
     prompt = (
-        "Eres un director de arte. Genera UNICAMENTE un objeto JSON valido para una plantilla "
-        "de diseno con las claves: nombre, descripcion, formatos (lista), paleta "
-        "(objeto con fondo, primario, acento, texto), tipografia (objeto con principal, secundaria), "
-        "slots (lista de objetos {id, tipo, valor_defecto}).\n"
+        "Eres un director de arte. Genera UNICAMENTE un objeto JSON valido con las claves: "
+        "nombre (maximo 5 palabras, estilo de la marca) y descripcion (una frase en espanol sobre "
+        "el estilo visual). No incluyas colores, formatos ni tipografias.\n"
         f"Referente: {nombre_referente}\n"
         f"Colores detectados: {resumen.get('colores', [])[:8]}\n"
         f"Fuentes detectadas: {resumen.get('fuentes', [])[:5]}\n"

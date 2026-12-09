@@ -46,5 +46,12 @@ Transcripcion: Faster-Whisper con modelo `small` (paquete Python `faster-whisper
 ## Modulo Referentes (`Modulos/Referentes`)
 Permite registrar multiples repositorios web locales o URLs de referencia, escanear archivos HTML/CSS reales para extraer tokens de color, fuentes tipograficas y estructura de secciones, y preparar insumos para el agente de tendencias con IA local orientado a generar nuevas plantillas en `Plantillas/`.
 
+Origenes soportados:
+- **Carpeta local:** escanea los archivos CSS/HTML/TSX.
+- **Repositorio Git (`https://`):** clona superficialmente en `Datos/ReferentesCache/` y escanea.
+- **URL http(s) publica:** abre la pagina con Playwright y lee los estilos ya renderizados (colores por frecuencia de uso, fuentes, secciones, grid/flex). Se rechazan `localhost` e IPs privadas. Si el sitio muestra una pagina anti-bot (p. ej. Cloudflare), el referente queda como `pendiente_red` con el motivo.
+
+Al generar una plantilla, `formatos`, `paleta` (fondo = color mas oscuro, texto = mas claro con contraste minimo 4,5, primario/acento = los mas saturados), `tipografia` y `slots` se calculan en codigo; el modelo (`qwen2.5:7b`) solo redacta `nombre` y `descripcion`.
+
 ## Gestion de VRAM (RTX 3050 6GB)
 La GPU local dispone de 6 GB de VRAM compartida entre generacion de texto (`qwen2.5:7b`), vision (`gemma3:4b`) y transcripcion de audio (Faster-Whisper). `Backend/cola_gpu.py` implementa un bloqueo exclusivo (`threading.Lock`) y coordinacion de descarga de modelos (por ejemplo, enviando `keep_alive=0` a Ollama antes de cargar Faster-Whisper) para evitar errores de memoria insuficiente (`OOM`).

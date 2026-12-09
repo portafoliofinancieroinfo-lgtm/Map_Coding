@@ -192,23 +192,14 @@ def _construir_plantilla_base_referente(
     resumen: dict[str, Any],
 ) -> dict[str, Any]:
     """Arma una plantilla base determinista con los tokens extraidos de un referente."""
-    colores = resumen.get("colores") or []
     fuentes = resumen.get("fuentes") or []
     patrones = resumen.get("patrones") or []
     return {
         "nombre": f"Referente {nombre_referente}",
         "descripcion": f"Plantilla generada a partir del referente #{referente_id}.",
         "formatos": ["4:5", "9:16", "16:9"],
-        "paleta": {
-            "fondo": colores[0] if len(colores) > 0 else "#0D043A",
-            "primario": colores[1] if len(colores) > 1 else "#206FE3",
-            "acento": colores[2] if len(colores) > 2 else "#F9AFED",
-            "texto": colores[3] if len(colores) > 3 else "#FFFFFF",
-        },
-        "tipografia": {
-            "principal": fuentes[0] if len(fuentes) > 0 else "Inter, sans-serif",
-            "secundaria": fuentes[1] if len(fuentes) > 1 else "Space Grotesk, sans-serif",
-        },
+        "paleta": ingestor.asignar_paleta(resumen.get("colores") or []),
+        "tipografia": ingestor.elegir_fuentes(fuentes),
         "patrones": patrones,
         "slots": [
             {"id": "etiqueta_superior", "tipo": "texto", "valor_defecto": "REFERENTE"},
@@ -242,8 +233,15 @@ def generar_plantilla_desde_referente(referente_id: int) -> dict[str, Any]:
                 resumen=resumen,
                 modelo="qwen2.5:7b",
             )
-            if isinstance(sintesis, dict) and sintesis:
-                plantilla_datos.update(sintesis)
+            # El modelo solo redacta nombre y descripcion: formatos, paleta, tipografia y slots
+            # son deterministas porque un 7B los inventa (formatos "png", colores sin contraste).
+            textos = {
+                k: sintesis[k].strip()
+                for k in ("nombre", "descripcion")
+                if isinstance(sintesis, dict) and isinstance(sintesis.get(k), str) and sintesis[k].strip()
+            }
+            if textos:
+                plantilla_datos.update(textos)
                 origen_ia = True
         except RuntimeError:
             origen_ia = False
