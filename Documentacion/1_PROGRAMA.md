@@ -25,7 +25,7 @@ Reglas obligatorias:
 - **n8n local (`http://localhost:5678`):** webhooks para automatizacion de flujos Kanban (`idea`, `guion_ia`, `diseno`, `aprobado`, `publicado`).
 - **Playwright:** renderizado headless a PNG/WebP segun formato de salida (`4:5`, `9:16`, `16:9`, `landing`).
 - **FFmpeg + Faster-Whisper:** transcodificacion, extraccion de audio y transcripcion local.
-- **Servidor MCP:** exposicion de herramientas del estudio (`Modulos/Mcp/servidor_mcp.py`).
+- **Servidor MCP:** exposicion de herramientas del estudio (`Modulos/Mcp/servidor_mcp.py`; para clientes MCP por stdio: `python -m Api.mcp_stdio` con el venv del proyecto).
 
 ## Convenciones de API y UI
 - Errores: `ValueError` responde 400, `LookupError`/`FileNotFoundError` 404 y `RuntimeError` 503 (p. ej. Playwright ausente u Ollama caido) mediante manejadores globales en `Api/servidor.py`.
@@ -34,8 +34,8 @@ Reglas obligatorias:
 
 ## Seguridad y limitaciones conocidas
 - La API solo atiende peticiones con Host `localhost`/`127.0.0.1` (defensa contra DNS rebinding); los codigos de plantilla solo admiten `[A-Za-z0-9_-]`; los webhooks n8n deben ser `http(s)`.
-- Publicacion real: `ruta_archivo` no se sube, asi que Instagram, YouTube y TikTok no publican de verdad hasta implementar la subida del archivo.
-- El servidor MCP por stdio solo ejecuta 2 de las 6 herramientas que anuncia (los ejecutores se registran en la API).
+- Publicacion real: el archivo (`ruta_archivo`) solo puede estar en la carpeta de exportaciones de Map_Studio (png/jpg/webp o mp4/mov/webm, max 256 MB). El texto de limites por canal esta en la seccion Publicacion.
+- El servidor MCP por stdio (`python -m Api.mcp_stdio`) expone las 6 herramientas del estudio; las notificaciones JSON-RPC no reciben respuesta.
 - Transcripcion: Media Lab recorta siempre centrado; la estrategia de encuadre por rostro no esta implementada.
 
 ## Arranque
@@ -43,7 +43,18 @@ Reglas obligatorias:
 - **`Arrancar.bat`**: modo desarrollo; API con `--reload` en el 8765 y Vite en `Ui/` (CORS permite `localhost:5173`).
 
 ## Publicacion (`Modulos/Publicacion`)
-Canales: `facebook`, `instagram`, `whatsapp`, `youtube`, `tiktok` y `n8n` (`GET /api/publicacion/estado`, `POST /api/publicacion/enviar`). Las credenciales van en `.env` (plantilla en `.env.example`). Con `simular` o sin credenciales no se envia nada y se devuelve el `payload_previsto`. **Limitacion:** `ruta_archivo` viaja solo como texto en el JSON; el archivo no se sube, asi que hoy solo el texto funciona de verdad en Facebook, WhatsApp y n8n.
+Canales: `facebook`, `instagram`, `whatsapp`, `youtube`, `tiktok` y `n8n` (`GET /api/publicacion/estado`, `POST /api/publicacion/enviar`). Las credenciales van en `.env` (plantilla en `.env.example`). Con `simular` o sin credenciales no se envia nada y se devuelve el `payload_previsto` (sin secretos ni rutas completas).
+
+Subida del archivo (`ruta_archivo`, solo desde Exportaciones):
+- **Facebook:** imagen o video local por multipart (`/photos`, `/videos`); tambien admite una URL https publica.
+- **Instagram:** Reel de video local (subida resumable) o por URL https; las imagenes exigen URL https publica (la API no admite subir imagenes locales) y no admite webp. Espera a que el Reel se procese antes de publicar.
+- **WhatsApp:** sube el archivo a `/media` y envia el mensaje con su id; requiere `destino` o `WA_DESTINO_DEFAULT`.
+- **YouTube:** solo video, subida resumable; se publica como `private`.
+- **TikTok:** solo video, subida por trozos; se publica como `SELF_ONLY`.
+- **n8n:** envia el nombre del archivo en el JSON del webhook, sin subirlo.
+Instagram, YouTube y TikTok exigen archivo para publicar de verdad.
+
+Pendiente de validar con credenciales reales: los flujos de subida estan probados con la red simulada, no contra las APIs de cada plataforma (que ademas pueden exigir permisos o auditoria de la app, p. ej. TikTok).
 
 ## Iniciar motores de IA local desde la app
 En el inspector del Lienzo (seccion "Asistente IA") hay un panel con cada motor, su estado (`Activo`, `Detenido`, `No instalado`) y un boton **Iniciar**. Lo atiende `Modulos/Ia/motores.py` (`GET /api/ia/motores`, `POST /api/ia/motores/{id}/iniciar`). El motor se arranca en segundo plano y sigue vivo aunque se cierre el estudio; Ollama tarda unos 15-20 s en responder la primera vez.

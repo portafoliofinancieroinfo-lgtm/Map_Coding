@@ -441,11 +441,13 @@ export interface MotorIA {
   activo: boolean;
 }
 
-export async function obtenerMotoresIA(): Promise<MotorIA[]> {
+export async function obtenerMotoresIA(): Promise<ResultadoApi<MotorIA[]>> {
   const resultado = await llamarApi<{ motores?: MotorIA[] }>("/api/ia/motores");
-  return resultado.ok && Array.isArray(resultado.datos.motores)
-    ? resultado.datos.motores
-    : [];
+  if (!resultado.ok) return resultado;
+  return {
+    ok: true,
+    datos: Array.isArray(resultado.datos.motores) ? resultado.datos.motores : [],
+  };
 }
 
 export async function iniciarMotorIA(

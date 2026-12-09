@@ -313,9 +313,9 @@ export function Referentes({
                           Sin colores analizados
                         </span>
                       ) : (
-                        colores.map((hex) => (
+                        colores.map((hex, indice) => (
                           <span
-                            key={hex}
+                            key={`${indice}-${hex}`}
                             style={{
                               display: "inline-flex",
                               alignItems: "center",
@@ -348,8 +348,8 @@ export function Referentes({
                           Sin fuentes analizadas
                         </span>
                       ) : (
-                        fuentes.map((tip) => (
-                          <span key={tip} className="etiqueta-item">
+                        fuentes.map((tip, indice) => (
+                          <span key={`${indice}-${tip}`} className="etiqueta-item">
                             {tip}
                           </span>
                         ))
@@ -365,8 +365,8 @@ export function Referentes({
                           Sin patrones analizados
                         </span>
                       ) : (
-                        patrones.map((pat) => (
-                          <span key={pat} className="etiqueta-item">
+                        patrones.map((pat, indice) => (
+                          <span key={`${indice}-${pat}`} className="etiqueta-item">
                             {pat}
                           </span>
                         ))

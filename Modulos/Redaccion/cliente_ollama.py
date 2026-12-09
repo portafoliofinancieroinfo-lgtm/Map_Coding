@@ -47,6 +47,10 @@ def verificar_salud_ollama(url_base: str = URL_OLLAMA) -> dict[str, Any]:
         }
 
 
+class OllamaNoDisponible(RuntimeError):
+    """Ollama no acepta conexiones (apagado, puerto cerrado o timeout)."""
+
+
 def _llamar_generate_json(
     prompt: str,
     modelo: str,
@@ -60,6 +64,7 @@ def _llamar_generate_json(
         "prompt": prompt,
         "format": "json",
         "stream": False,
+        "options": {"num_predict": 1024},  # corta generaciones desbocadas antes del timeout
     }
     req = urllib.request.Request(
         f"{url}/api/generate",
@@ -71,8 +76,10 @@ def _llamar_generate_json(
         with cola_gpu.cola_gpu.turno_gpu("ollama"):
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 datos_resp = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:  # Ollama responde pero rechaza (p. ej. 404: modelo no instalado)
+        raise RuntimeError(f"Ollama respondio {exc.code} para el modelo '{modelo}': {exc.reason}") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise RuntimeError(f"Ollama no responde en {url}: {exc}") from exc
+        raise OllamaNoDisponible(f"Ollama no responde en {url}: {exc}") from exc
     except json.JSONDecodeError as exc:
         raise RuntimeError(f"Respuesta invalida de Ollama: {exc}") from exc
 
@@ -299,7 +306,7 @@ def ciclo_auto_mejora_estudio(
             "recomendaciones": [str(r).strip() for r in recomendaciones if str(r).strip()],
             "variantes_ab": variantes,
         }
-    except RuntimeError as exc:
+    except OllamaNoDisponible as exc:  # otros fallos (JSON roto, modelo ausente) suben con su detalle real
         plantilla_ejemplo = resumen_plantillas[0]["codigo"] if resumen_plantillas else "fusion_m13"
         return {
             "ok": False,

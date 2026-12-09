@@ -367,6 +367,7 @@ export function MediaLab({ salud }: PropsMediaLab) {
 
         {errorProceso && (
           <div
+            role="alert"
             style={{
               padding: "10px 12px",
               borderRadius: "var(--radio-control)",

@@ -175,6 +175,7 @@ export function Plantillas({
 
       {errorAutoIterar && (
         <div
+          role="alert"
           className="panel-oscuro"
           style={{
             borderColor: "rgba(248, 113, 113, 0.45)",
@@ -331,9 +332,9 @@ export function Plantillas({
               >
                 <div className="paleta-muestras" title="Paleta del arquetipo">
                   <Palette size={14} style={{ opacity: 0.7 }} />
-                  {plantilla.paleta.map((hex) => (
+                  {plantilla.paleta.map((hex, indice) => (
                     <span
-                      key={hex}
+                      key={`${indice}-${hex}`}
                       className="muestra-color"
                       style={{ backgroundColor: hex }}
                       title={hex}
@@ -420,6 +421,7 @@ export function Plantillas({
 
         {errorExportarWeb && (
           <div
+            role="alert"
             style={{
               padding: "10px 12px",
               borderRadius: "var(--radio-control)",
@@ -491,7 +493,7 @@ export function Plantillas({
               Consultando servidor MCP...
             </span>
           ) : errorMcp ? (
-            <span style={{ fontSize: "12px", color: "#FCA5A5" }}>{errorMcp}</span>
+            <span role="alert" style={{ fontSize: "12px", color: "#FCA5A5" }}>{errorMcp}</span>
           ) : herramientasMcp.length === 0 ? (
             <span style={{ fontSize: "12px", color: "var(--color-texto-frio)" }}>
               No hay herramientas MCP registradas.

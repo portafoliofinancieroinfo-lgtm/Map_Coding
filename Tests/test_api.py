@@ -908,3 +908,152 @@ def test_host_no_local_rechazado_y_webhook_sin_esquema() -> None:
         assert cliente.get("/api/salud", headers={"host": "evil.example"}).status_code == 400
     assert kanban.disparar_hook_n8n("file:///etc/passwd", {}) is False
     assert kanban.disparar_hook_n8n("localhost:5678/x", {}) is False
+
+
+def _publicar_con_red_falsa(monkeypatch, tmp_path: Path, canal: str, nombre: str, contenido: bytes, respuestas, **extra):
+    """Ejecuta publicar_en_canal con credenciales falsas y _solicitar registrando las llamadas."""
+    from Modulos.Publicacion import canales
+
+    exportaciones = tmp_path / "Exportaciones"
+    exportaciones.mkdir(exist_ok=True)
+    archivo = exportaciones / nombre
+    archivo.write_bytes(contenido)
+    monkeypatch.setattr(rutas, "EXPORTACIONES", exportaciones)
+    monkeypatch.setattr(rutas, "RAIZ", tmp_path)
+    for var, valor in {
+        "META_ACCESS_TOKEN": "tok",
+        "META_PAGE_ID": "PAG",
+        "META_IG_USER_ID": "IG",
+        "WA_PHONE_NUMBER_ID": "WA",
+        "YOUTUBE_ACCESS_TOKEN": "yt",
+        "TIKTOK_ACCESS_TOKEN": "tt",
+    }.items():
+        monkeypatch.setenv(var, valor)
+    monkeypatch.setattr(canales, "_ESPERA_INSTAGRAM", (0.0, 3))
+
+    llamadas: list[dict] = []
+
+    def falsa(url, cuerpo=None, cabeceras=None, metodo="POST", timeout=30.0):
+        leido = cuerpo.read() if hasattr(cuerpo, "read") else cuerpo
+        llamadas.append({"url": url, "cuerpo": leido, "cab": cabeceras or {}, "metodo": metodo})
+        for patron, (datos, cab) in respuestas.items():
+            if patron in url:
+                return datos, cab
+        return {}, {}
+
+    monkeypatch.setattr(canales, "_solicitar", falsa)
+    resultado = canales.publicar_en_canal(
+        canal, "Titulo", "Copy", ruta_archivo=str(archivo), destino="+573001112233", **extra
+    )
+    return resultado, llamadas
+
+
+def test_publicacion_sube_archivos_por_canal(tmp_path: Path, monkeypatch) -> None:
+    png = b"\x89PNG-contenido"
+    mp4 = b"video-bytes-0123456789"
+
+    r, ll = _publicar_con_red_falsa(monkeypatch, tmp_path, "facebook", "pieza.png", png, {})
+    assert r["enviado"] is True
+    assert ll[0]["url"].endswith("/PAG/photos") and ll[0]["cab"]["Content-Type"].startswith("multipart/form-data")
+    assert png in ll[0]["cuerpo"] and b"tok" not in ll[0]["cuerpo"]
+
+    r, ll = _publicar_con_red_falsa(monkeypatch, tmp_path, "whatsapp", "pieza.png", png, {"/WA/media": ({"id": "M1"}, {})})
+    assert [c["url"].rsplit("/", 1)[-1] for c in ll] == ["media", "messages"]
+    mensaje = json.loads(ll[1]["cuerpo"])
+    assert mensaje["type"] == "image" and mensaje["image"]["id"] == "M1" and mensaje["to"] == "+573001112233"
+
+    r, ll = _publicar_con_red_falsa(
+        monkeypatch, tmp_path, "youtube", "clip.mp4", mp4, {"uploadType=resumable": ({}, {"location": "https://up.example/sesion"})}
+    )
+    assert ll[0]["cab"]["X-Upload-Content-Length"] == str(len(mp4))
+    assert ll[1]["url"] == "https://up.example/sesion" and ll[1]["metodo"] == "PUT" and ll[1]["cuerpo"] == mp4
+
+    r, ll = _publicar_con_red_falsa(
+        monkeypatch, tmp_path, "tiktok", "clip.mp4", mp4, {"init": ({"data": {"upload_url": "https://tt.example/u", "publish_id": "P1"}}, {})}
+    )
+    assert json.loads(ll[0]["cuerpo"])["source_info"]["total_chunk_count"] == 1
+    assert ll[1]["cab"]["Content-Range"] == f"bytes 0-{len(mp4) - 1}/{len(mp4)}" and ll[1]["cuerpo"] == mp4
+    assert r["respuesta"]["publish_id"] == "P1"
+
+    r, ll = _publicar_con_red_falsa(
+        monkeypatch, tmp_path, "instagram", "reel.mp4", mp4,
+        {"/IG/media_publish": ({"id": "POST1"}, {}), "status_code": ({"status_code": "FINISHED"}, {}), "/IG/media": ({"id": "C1"}, {})},
+    )
+    urls = [c["url"] for c in ll]
+    assert any("rupload.facebook.com/ig-api-upload/v21.0/C1" in u for u in urls)
+    assert urls[-1].endswith("/IG/media_publish") and r["respuesta"]["id"] == "POST1"
+    assert next(c for c in ll if "rupload" in c["url"])["cuerpo"] == mp4
+
+
+def test_publicacion_rechaza_archivos_peligrosos_o_incompatibles(tmp_path: Path, monkeypatch) -> None:
+    from Modulos.Publicacion import canales
+
+    monkeypatch.setattr(rutas, "EXPORTACIONES", tmp_path / "Exportaciones")
+    (tmp_path / "Exportaciones").mkdir()
+    secreto = tmp_path / "secreto.png"
+    secreto.write_bytes(b"x")
+    with TestClient(app) as cliente:
+        for ruta in (str(secreto), str(tmp_path / "Exportaciones" / ".." / "secreto.png")):
+            resp = cliente.post("/api/publicacion/enviar", json={"canal": "facebook", "titulo": "t", "copy": "c", "ruta_archivo": ruta, "simular": True})
+            assert resp.status_code == 400 and "exportaciones" in resp.json()["detail"]
+    (tmp_path / "Exportaciones" / "a.png").write_bytes(b"x")
+    for canal, ruta in (("youtube", "a.png"), ("instagram", "a.png"), ("tiktok", "http://x.example/v.mp4")):
+        destino = ruta if ruta.startswith("http") else str(tmp_path / "Exportaciones" / ruta)
+        try:
+            canales.publicar_en_canal(canal, "t", "c", ruta_archivo=destino, simular=True)
+            raise AssertionError(f"{canal} debio rechazar {ruta}")
+        except ValueError:
+            pass
+
+
+def test_cola_gpu_timeout_y_slug_de_cache_unico() -> None:
+    """El lock de GPU no espera para siempre y dos repos homonimos no comparten cache."""
+    import threading
+
+    from Backend.cola_gpu import ColaGpu
+    from Modulos.Referentes import ingestor
+
+    cola = ColaGpu()
+    dentro, salir = threading.Event(), threading.Event()
+
+    def ocupar() -> None:
+        with cola.turno_gpu("faster_whisper"):
+            dentro.set()
+            salir.wait(5)
+
+    hilo = threading.Thread(target=ocupar)
+    hilo.start()
+    dentro.wait(5)
+    try:
+        with cola.turno_gpu("ollama", espera_maxima=0.1):
+            raise AssertionError("debio agotar la espera")
+    except RuntimeError as exc:
+        assert "faster_whisper" in str(exc)
+    finally:
+        salir.set()
+        hilo.join()
+    assert cola.motor_activo is None
+    assert ingestor._slug_repositorio("https://github.com/a/app") != ingestor._slug_repositorio("https://github.com/b/app")
+
+
+def test_ollama_distingue_modelo_ausente_de_servidor_apagado(monkeypatch) -> None:
+    """HTTP 404 y JSON roto suben con su detalle; solo una conexion fallida cuenta como offline."""
+    import io
+
+    def http_404(*_a, **_k):
+        raise urllib.error.HTTPError("http://x", 404, "model not found", {}, io.BytesIO(b""))
+
+    monkeypatch.setattr(urllib.request, "urlopen", http_404)
+    try:
+        cliente_ollama.ciclo_auto_mejora_estudio(plantillas=[], referentes=[])
+        raise AssertionError("debio propagar el 404")
+    except cliente_ollama.OllamaNoDisponible:
+        raise AssertionError("un 404 no es 'offline'")
+    except RuntimeError as exc:
+        assert "404" in str(exc)
+
+    def apagado(*_a, **_k):
+        raise urllib.error.URLError("conexion rechazada")
+
+    monkeypatch.setattr(urllib.request, "urlopen", apagado)
+    assert cliente_ollama.ciclo_auto_mejora_estudio(plantillas=[], referentes=[])["estado"] == "ollama_offline"

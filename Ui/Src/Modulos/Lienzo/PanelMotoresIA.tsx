@@ -11,9 +11,16 @@ export function PanelMotoresIA({ onMotorIniciado }: PropsPanelMotoresIA) {
   const [motores, setMotores] = useState<MotorIA[]>([]);
   const [iniciando, setIniciando] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
-    setMotores(await obtenerMotoresIA());
+    const resultado = await obtenerMotoresIA();
+    if (resultado.ok) {
+      setMotores(resultado.datos);
+      setErrorCarga(null);
+    } else {
+      setErrorCarga(resultado.error);
+    }
   }, []);
 
   useEffect(() => {
@@ -34,6 +41,13 @@ export function PanelMotoresIA({ onMotorIniciado }: PropsPanelMotoresIA) {
     setIniciando(null);
   }
 
+  if (errorCarga) {
+    return (
+      <span role="alert" style={{ fontSize: "11px", color: "#F9AFED" }}>
+        No se pudo consultar los motores de IA: {errorCarga}
+      </span>
+    );
+  }
   if (motores.length === 0) return null;
 
   return (

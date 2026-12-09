@@ -295,7 +295,7 @@ export function InspectorLienzo({
             <button
               type="button"
               className="boton-primario"
-              disabled={generandoCopy || iterandoIA || !temaIA.trim()}
+              disabled={validandoMarca || generandoCopy || iterandoIA || !temaIA.trim()}
               onClick={onGenerarCopyIA}
               style={{ justifyContent: "center", fontSize: "12px", padding: "8px 10px" }}
             >
@@ -306,7 +306,7 @@ export function InspectorLienzo({
             <button
               type="button"
               className="boton-primario"
-              disabled={generandoCopy || iterandoIA || !temaIA.trim()}
+              disabled={validandoMarca || generandoCopy || iterandoIA || !temaIA.trim()}
               onClick={onIterarPiezaIA}
               style={{ justifyContent: "center", fontSize: "12px", padding: "8px 10px" }}
             >
@@ -400,8 +400,8 @@ export function InspectorLienzo({
                     color: "var(--color-texto-frio)",
                   }}
                 >
-                  {validacionMarca.alertas.map((alerta) => (
-                    <li key={alerta}>{alerta}</li>
+                  {validacionMarca.alertas.map((alerta, indice) => (
+                    <li key={`${indice}-${alerta}`}>{alerta}</li>
                   ))}
                 </ul>
               )}

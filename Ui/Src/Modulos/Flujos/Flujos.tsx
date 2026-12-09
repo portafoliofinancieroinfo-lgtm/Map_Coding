@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Bot,
@@ -104,6 +105,7 @@ export function Flujos({
   const [tituloPublicacion, setTituloPublicacion] = useState("");
   const [copyPublicacion, setCopyPublicacion] = useState("");
   const [destinoPublicacion, setDestinoPublicacion] = useState("");
+  const [archivoPublicacion, setArchivoPublicacion] = useState("");
   const [modoSimulacion, setModoSimulacion] = useState(true);
   const [enviandoPublicacion, setEnviandoPublicacion] = useState(false);
   const [respuestaPublicacion, setRespuestaPublicacion] =
@@ -147,6 +149,7 @@ export function Flujos({
         titulo: tituloPublicacion,
         copy: copyPublicacion,
         destino: destinoPublicacion.trim() || undefined,
+        ruta_archivo: archivoPublicacion.trim() || undefined,
         simular: modoSimulacion,
       });
       if (!res.ok) {
@@ -288,6 +291,7 @@ export function Flujos({
           <input
             className="campo-entrada"
             style={{ maxWidth: "220px" }}
+            aria-label="Nueva pieza o tarea"
             placeholder="Nueva pieza o tarea..."
             value={titulo}
             onChange={(evento) => setTitulo(evento.target.value)}
@@ -296,6 +300,7 @@ export function Flujos({
           <input
             className="campo-entrada"
             style={{ maxWidth: "210px" }}
+            aria-label="Descripcion corta"
             placeholder="Descripcion corta"
             value={descripcion}
             onChange={(evento) => setDescripcion(evento.target.value)}
@@ -303,6 +308,7 @@ export function Flujos({
           <input
             className="campo-entrada"
             style={{ maxWidth: "180px" }}
+            aria-label="Webhook n8n (opcional)"
             placeholder="Webhook n8n (opcional)"
             value={webhookN8n}
             onChange={(evento) => setWebhookN8n(evento.target.value)}
@@ -362,6 +368,7 @@ export function Flujos({
           <input
             className="campo-entrada"
             style={{ flex: "2 1 260px" }}
+            aria-label="Tema central de la pieza"
             placeholder="Tema central de la pieza (ej. Lanzamiento Map_Studio Fase 3)"
             value={temaRepurposing}
             disabled={planificandoRepurposing}
@@ -371,6 +378,7 @@ export function Flujos({
           <input
             className="campo-entrada"
             style={{ flex: "1 1 200px" }}
+            aria-label="Webhook n8n (opcional)"
             placeholder="Webhook n8n (opcional)"
             value={webhookRepurposing}
             disabled={planificandoRepurposing}
@@ -544,6 +552,7 @@ export function Flujos({
             <input
               className="campo-entrada"
               style={{ flex: "2 1 220px" }}
+              aria-label="Titulo de la publicacion"
               placeholder="Titulo de la publicacion"
               value={tituloPublicacion}
               disabled={enviandoPublicacion}
@@ -553,6 +562,7 @@ export function Flujos({
             <input
               className="campo-entrada"
               style={{ flex: "1 1 200px" }}
+              aria-label="Destino opcional"
               placeholder="Destino opcional (ej. telefono WhatsApp)"
               value={destinoPublicacion}
               disabled={enviandoPublicacion}
@@ -571,6 +581,7 @@ export function Flujos({
             <input
               className="campo-entrada"
               style={{ flex: "3 1 320px" }}
+              aria-label="Copy o descripcion para el canal"
               placeholder="Copy o descripcion para el canal..."
               value={copyPublicacion}
               disabled={enviandoPublicacion}
@@ -615,6 +626,18 @@ export function Flujos({
               </span>
             </button>
           </div>
+
+          <input
+            className="campo-entrada"
+            aria-label="Archivo a subir (ruta en Exportaciones)"
+            placeholder="Archivo a subir (ruta en Exportaciones, opcional)"
+            value={archivoPublicacion}
+            disabled={enviandoPublicacion}
+            onChange={(evento) => setArchivoPublicacion(evento.target.value)}
+          />
+          <span style={{ fontSize: "11px", color: "var(--color-texto-frio)" }}>
+            El archivo debe estar en la carpeta de exportaciones de Map_Studio (png/jpg para imagen, mp4/mov para video)
+          </span>
         </form>
 
         {errorPublicacion && (
@@ -646,15 +669,27 @@ export function Flujos({
               gap: "6px",
               padding: "10px",
               borderRadius: "var(--radio-control)",
-              border: "1px solid rgba(112, 232, 168, 0.4)",
-              background: "rgba(32, 111, 227, 0.14)",
+              border: respuestaPublicacion.enviado
+                ? "1px solid rgba(112, 232, 168, 0.4)"
+                : "1px solid rgba(232, 184, 70, 0.5)",
+              background: respuestaPublicacion.enviado
+                ? "rgba(32, 111, 227, 0.14)"
+                : "rgba(232, 184, 70, 0.12)",
               fontSize: "12px",
               color: "var(--color-texto-claro)",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <CheckCircle2 size={14} color="#70E8A8" />
+              {respuestaPublicacion.enviado ? (
+                <CheckCircle2 size={14} color="#70E8A8" />
+              ) : (
+                <AlertTriangle size={14} color="#E8B846" />
+              )}
               <span>
+                {!respuestaPublicacion.enviado &&
+                  (respuestaPublicacion.estado === "simulado"
+                    ? "Fue una simulacion: no se publico nada. "
+                    : "No se publico. ")}
                 Canal: <strong>{respuestaPublicacion.canal}</strong> | Estado:{" "}
                 <strong>{respuestaPublicacion.estado}</strong> | Enviado:{" "}
                 <strong>{respuestaPublicacion.enviado ? "Si" : "No"}</strong>

@@ -176,8 +176,8 @@ def ejecutar_herramienta_mcp(
 def manejar_mensaje_mcp(
     mensaje: dict[str, Any],
     ejecutores: dict[str, EjecutorMcp] | None = None,
-) -> dict[str, Any]:
-    """Despachador JSON-RPC 2.0 ligero para servidor MCP por stdio."""
+) -> dict[str, Any] | None:
+    """Despachador JSON-RPC 2.0 ligero para servidor MCP por stdio; None si es una notificacion."""
     if not isinstance(mensaje, dict):
         return {
             "jsonrpc": "2.0",
@@ -200,8 +200,8 @@ def manejar_mensaje_mcp(
             },
         }
 
-    if metodo == "notifications/initialized":
-        return {"jsonrpc": "2.0", "id": req_id, "result": {"ok": True}}
+    if "id" not in mensaje:
+        return None  # las notificaciones JSON-RPC no llevan respuesta
 
     if metodo == "tools/list":
         herramientas = [
@@ -254,6 +254,8 @@ def ejecutar_stdio_mcp() -> None:
         try:
             mensaje = json.loads(texto)
             respuesta = manejar_mensaje_mcp(mensaje)
+            if respuesta is None:
+                continue
         except json.JSONDecodeError as exc:
             respuesta = {
                 "jsonrpc": "2.0",
@@ -263,6 +265,3 @@ def ejecutar_stdio_mcp() -> None:
         sys.stdout.write(json.dumps(respuesta, ensure_ascii=False) + "\n")
         sys.stdout.flush()
 
-
-if __name__ == "__main__":
-    ejecutar_stdio_mcp()

@@ -1,11 +1,13 @@
 """Registro y escaneo de repositorios web locales o URLs para extraer tokens visuales."""
 
 import colorsys
+import hashlib
 import ipaddress
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 from typing import Any
 from urllib.parse import urlparse
@@ -298,8 +300,8 @@ def _slug_repositorio(origen: str) -> str:
     segmento = origen.rstrip("/").split("/")[-1]
     if segmento.endswith(".git"):
         segmento = segmento[:-4]
-    slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", segmento).strip("_").lower()
-    return slug or "referente_git"
+    slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", segmento).strip("_").lower() or "referente_git"
+    return f"{slug}_{hashlib.sha1(origen.encode('utf-8')).hexdigest()[:8]}"  # repos homonimos no comparten cache
 
 
 def _clonar_si_necesario(origen: str) -> Path:
@@ -308,13 +310,20 @@ def _clonar_si_necesario(origen: str) -> Path:
     destino = rutas.REFERENTES_CACHE / _slug_repositorio(origen)
     if destino.exists() and any(destino.iterdir()):
         return destino
-    subprocess.run(
-        ["git", "clone", "--depth", "1", "--", origen, str(destino)],
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=True,
-    )
+    parcial = destino.with_name(destino.name + ".parcial")
+    shutil.rmtree(parcial, ignore_errors=True)
+    try:
+        subprocess.run(
+            ["git", "clone", "--depth", "1", "--", origen, str(parcial)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=True,
+        )
+    except (subprocess.SubprocessError, OSError):
+        shutil.rmtree(parcial, ignore_errors=True)  # un clon a medias no debe reutilizarse
+        raise
+    parcial.rename(destino)
     return destino
 
 

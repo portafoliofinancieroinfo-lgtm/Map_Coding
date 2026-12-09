@@ -10,6 +10,9 @@ from typing import Iterator
 from Backend.configuracion import URL_OLLAMA
 
 
+ESPERA_MAXIMA_GPU = 900.0  # segundos: una transcripcion larga no debe bloquear a Ollama para siempre
+
+
 class ColaGpu:
     """Coordina el uso exclusivo de la GPU local entre cargas de trabajo pesadas."""
 
@@ -41,9 +44,16 @@ class ColaGpu:
             return False
 
     @contextmanager
-    def turno_gpu(self, motor: str, modelo_ollama_previo: str | None = None) -> Iterator[str]:
-        """Adquiere el lock de VRAM, descarga Ollama si cambia de motor y ejecuta el bloque."""
-        with self._lock:
+    def turno_gpu(
+        self,
+        motor: str,
+        modelo_ollama_previo: str | None = None,
+        espera_maxima: float = ESPERA_MAXIMA_GPU,
+    ) -> Iterator[str]:
+        """Adquiere el lock de VRAM (con limite de espera), descarga Ollama si cambia de motor y ejecuta el bloque."""
+        if not self._lock.acquire(timeout=espera_maxima):
+            raise RuntimeError(f"La GPU sigue ocupada por '{self._motor_activo}'; reintenta en unos minutos.")
+        try:
             if motor != "ollama" and modelo_ollama_previo:
                 self.liberar_ollama(modelo_ollama_previo)
             self._motor_activo = motor
@@ -51,6 +61,8 @@ class ColaGpu:
                 yield motor
             finally:
                 self._motor_activo = None
+        finally:
+            self._lock.release()
 
 
 cola_gpu = ColaGpu()
