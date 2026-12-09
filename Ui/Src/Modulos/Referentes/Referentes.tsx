@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { LayoutTemplate, Loader2, Plus, Sparkles } from "lucide-react";
+import { Bookmark, BookmarkCheck, ExternalLink, LayoutTemplate, Loader2, Plus, Sparkles } from "lucide-react";
 import type {
   RespuestaGenerarPlantillaReferente,
   ResultadoApi,
@@ -16,8 +16,13 @@ interface PropsReferentes {
     nombre: string;
     origen: string;
     tipo: TipoReferente;
+    etiquetas?: string[];
   }) => Promise<string | null>;
   onAnalizarReferente: (referenteId: number) => Promise<string | null>;
+  onActualizarReferente: (
+    referenteId: number,
+    cambios: { guardado?: boolean; etiquetas?: string[] }
+  ) => Promise<string | null>;
   onGenerarPlantilla: (
     referenteId: number
   ) => Promise<ResultadoApi<RespuestaGenerarPlantillaReferente>>;
@@ -51,13 +56,17 @@ export function Referentes({
   error,
   onAgregarReferente,
   onAnalizarReferente,
+  onActualizarReferente,
   onGenerarPlantilla,
 }: PropsReferentes) {
   const [nombre, setNombre] = useState("");
   const [origen, setOrigen] = useState("");
+  const [etiquetasTexto, setEtiquetasTexto] = useState("");
+  const [soloGuardados, setSoloGuardados] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [errorRegistro, setErrorRegistro] = useState<string | null>(null);
   const [analizandoId, setAnalizandoId] = useState<number | null>(null);
+  const [guardandoId, setGuardandoId] = useState<number | null>(null);
   const [errorAnalisisPorId, setErrorAnalisisPorId] = useState<Record<number, string>>({});
   const [creandoPlantillaId, setCreandoPlantillaId] = useState<number | null>(null);
   const [estadoPlantillaPorId, setEstadoPlantillaPorId] = useState<
@@ -68,6 +77,10 @@ export function Referentes({
     evento.preventDefault();
     const origenLimpio = origen.trim();
     if (!origenLimpio) return;
+    const etiquetas = etiquetasTexto
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean);
     setEnviando(true);
     setErrorRegistro(null);
     try {
@@ -75,6 +88,7 @@ export function Referentes({
         nombre: nombre.trim() || nombreDesdeOrigen(origenLimpio),
         origen: origenLimpio,
         tipo: deducirTipo(origenLimpio),
+        ...(etiquetas.length > 0 ? { etiquetas } : {}),
       });
       if (fallo) {
         setErrorRegistro(fallo);
@@ -82,8 +96,18 @@ export function Referentes({
       }
       setNombre("");
       setOrigen("");
+      setEtiquetasTexto("");
     } finally {
       setEnviando(false);
+    }
+  }
+
+  async function manejarGuardar(ref: ReferenteWeb) {
+    setGuardandoId(ref.id);
+    try {
+      await onActualizarReferente(ref.id, { guardado: !ref.guardado });
+    } finally {
+      setGuardandoId(null);
     }
   }
 
@@ -172,6 +196,18 @@ export function Referentes({
               onChange={(evento) => setNombre(evento.target.value)}
             />
           </div>
+          <div className="campo-grupo">
+            <label className="campo-etiqueta" htmlFor="ref-etiquetas">
+              Etiquetas (opcional, separadas por coma)
+            </label>
+            <input
+              id="ref-etiquetas"
+              className="campo-entrada"
+              placeholder="saas, minimalista, oscuro, bento"
+              value={etiquetasTexto}
+              onChange={(evento) => setEtiquetasTexto(evento.target.value)}
+            />
+          </div>
           <div>
             <button type="submit" className="boton-primario" disabled={enviando || !origen.trim()}>
               <Plus size={15} />
@@ -192,9 +228,25 @@ export function Referentes({
 
       <Paso
         numero={2}
-        titulo="Mira lo que encontramos"
-        ayuda="Para cada enlace, pulsa «Analizar» y verás sus colores y tipografías."
+        titulo="Tarjetas de referentes"
+        ayuda="Cada tarjeta muestra captura o paleta, título, URL, etiquetas y acciones rápidas."
       >
+        <div className="grupo-chips" style={{ marginBottom: 8 }}>
+          <button
+            type="button"
+            className={`chip-formato ${!soloGuardados ? "activo" : ""}`}
+            onClick={() => setSoloGuardados(false)}
+          >
+            Todos ({referentes.length})
+          </button>
+          <button
+            type="button"
+            className={`chip-formato ${soloGuardados ? "activo" : ""}`}
+            onClick={() => setSoloGuardados(true)}
+          >
+            Guardados ({referentes.filter((r) => r.guardado).length})
+          </button>
+        </div>
         {error && (
           <div className="aviso aviso-alerta" role="alert">
             No se pudieron cargar tus enlaces: {error}. Recarga la página e inténtalo de nuevo.
@@ -208,115 +260,155 @@ export function Referentes({
             «Añadir este enlace».
           </Aviso>
         ) : (
-          referentes.map((ref) => {
-            const colores = ref.resumen?.colores ?? ref.paleta ?? [];
-            const fuentes = ref.resumen?.fuentes ?? ref.tipografia ?? [];
-            const patrones = ref.resumen?.patrones ?? ref.patrones ?? [];
-            const falloAnalisis = errorAnalisisPorId[ref.id];
-            const estadoTexto = (ref.estado ?? "").toLowerCase();
-            const hayError = Boolean(falloAnalisis) || /error|fall/.test(estadoTexto);
-            const analizado = !hayError && (estadoTexto === "analizado" || colores.length > 0);
-            const analizando = analizandoId === ref.id;
-            const creando = creandoPlantillaId === ref.id;
-            const ocupado = analizando || creando;
-            const resumen = analizado
-              ? `Encontramos ${colores.length} ${colores.length === 1 ? "color" : "colores"} y ${fuentes.length} ${
-                  fuentes.length === 1 ? "tipografía" : "tipografías"
-                }.`
-              : "";
+          <div className="ref-grid">
+            {referentes
+              .filter((ref) => !soloGuardados || ref.guardado)
+              .map((ref) => {
+                const colores = ref.resumen?.colores ?? ref.paleta ?? [];
+                const fuentes = ref.resumen?.fuentes ?? ref.tipografia ?? [];
+                const patrones = ref.resumen?.patrones ?? ref.patrones ?? [];
+                const etiquetas = ref.etiquetas ?? [];
+                const falloAnalisis = errorAnalisisPorId[ref.id];
+                const estadoTexto = (ref.estado ?? "").toLowerCase();
+                const hayError = Boolean(falloAnalisis) || /error|fall/.test(estadoTexto);
+                const analizado = !hayError && (estadoTexto === "analizado" || colores.length > 0);
+                const analizando = analizandoId === ref.id;
+                const creando = creandoPlantillaId === ref.id;
+                const guardando = guardandoId === ref.id;
+                const ocupado = analizando || creando;
+                const esUrl = /^https?:\/\//i.test(ref.origen);
+                const estadoPlantilla = estadoPlantillaPorId[ref.id];
+                const resumen = analizado
+                  ? `Encontramos ${colores.length} ${colores.length === 1 ? "color" : "colores"} y ${fuentes.length} ${
+                      fuentes.length === 1 ? "tipografía" : "tipografías"
+                    }.`
+                  : "";
 
-            return (
-              <article key={ref.id} className="ref-tarjeta">
-                <div>
-                  <h3 style={{ margin: 0, fontSize: "16px" }}>{ref.nombre}</h3>
-                  <p className="ayuda-campo" style={{ wordBreak: "break-all" }}>
-                    {ref.origen}
-                  </p>
-                </div>
+                return (
+                  <article key={ref.id} className="ref-tarjeta">
+                    <div className="ref-captura">
+                      {ref.captura_url ? (
+                        <img src={ref.captura_url} alt={`Captura de ${ref.nombre}`} />
+                      ) : colores.length > 0 ? (
+                        <div className="ref-captura-paleta" aria-label="Paleta del referente">
+                          {colores.slice(0, 5).map((hex, i) => (
+                            <span key={`${hex}-${i}`} style={{ backgroundColor: hex }} title={hex} />
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="ayuda-campo">Sin captura aún</span>
+                      )}
+                    </div>
 
-                {analizando ? (
-                  <Aviso tipo="info">Analizando… puede tardar unos segundos.</Aviso>
-                ) : hayError ? (
-                  <div className="aviso aviso-alerta" role="alert">
-                    No se pudo leer: {falloAnalisis ?? ref.estado}. Comprueba que el enlace funcione o que la
-                    carpeta exista y pulsa «Analizar de nuevo».
-                  </div>
-                ) : analizado ? (
-                  <Aviso tipo="exito">Analizado. {resumen}</Aviso>
-                ) : (
-                  <Aviso tipo="info">Pendiente de analizar. Pulsa «Analizar» para ver sus colores.</Aviso>
-                )}
-
-                {analizado && (
-                  <>
                     <div>
-                      <span className="campo-etiqueta">Colores</span>
-                      <div className="ref-muestras" style={{ marginTop: "6px" }}>
-                        {colores.length === 0 ? (
-                          <Ayuda>No se encontraron colores.</Ayuda>
-                        ) : (
-                          colores.map((hex, indice) => (
+                      <h3 style={{ margin: 0, fontSize: "16px" }}>{ref.nombre}</h3>
+                      {esUrl ? (
+                        <a
+                          href={ref.origen}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="ayuda-campo"
+                          style={{ display: "inline-flex", alignItems: "center", gap: 4, wordBreak: "break-all" }}
+                        >
+                          <span>{ref.origen}</span>
+                          <ExternalLink size={12} />
+                        </a>
+                      ) : (
+                        <p className="ayuda-campo" style={{ wordBreak: "break-all" }}>
+                          {ref.origen}
+                        </p>
+                      )}
+                    </div>
+
+                    {etiquetas.length > 0 && (
+                      <div className="etiqueta-lista">
+                        {etiquetas.map((et) => (
+                          <span key={et} className="etiqueta-item">
+                            {et}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {analizando ? (
+                      <Aviso tipo="info">Analizando… puede tardar unos segundos.</Aviso>
+                    ) : hayError ? (
+                      <div className="aviso aviso-alerta" role="alert">
+                        No se pudo leer: {falloAnalisis ?? ref.estado}.
+                      </div>
+                    ) : analizado ? (
+                      <Aviso tipo="exito">Analizado. {resumen}</Aviso>
+                    ) : (
+                      <Aviso tipo="info">Pendiente de analizar.</Aviso>
+                    )}
+
+                    {analizado && (
+                      <Avanzado resumen="Ver tokens y detalles">
+                        <div className="ref-muestras" style={{ marginBottom: 8 }}>
+                          {colores.map((hex, indice) => (
                             <span key={`${indice}-${hex}`} className="ref-muestra">
                               <span className="muestra-color" style={{ backgroundColor: hex }} title={hex} />
                               <span>{hex}</span>
                             </span>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                    <div>
-                      <span className="campo-etiqueta">Tipografías</span>
-                      <div className="etiqueta-lista" style={{ marginTop: "6px" }}>
-                        {fuentes.length === 0 ? (
-                          <Ayuda>No se encontraron tipografías.</Ayuda>
-                        ) : (
-                          fuentes.map((tip, indice) => (
+                          ))}
+                        </div>
+                        <div className="etiqueta-lista">
+                          {fuentes.map((tip, indice) => (
                             <span key={`${indice}-${tip}`} className="etiqueta-item">
                               {tip}
                             </span>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                    {ref.resumen_ia && <p className="paso-ayuda">{ref.resumen_ia}</p>}
-                    <Avanzado resumen="Ver detalles técnicos">
-                      <span className="campo-etiqueta">Patrones</span>
-                      <div className="etiqueta-lista">
-                        {patrones.length === 0 ? (
-                          <Ayuda>Sin patrones.</Ayuda>
-                        ) : (
-                          patrones.map((pat, indice) => (
+                          ))}
+                          {patrones.map((pat, indice) => (
                             <span key={`${indice}-${pat}`} className="etiqueta-item">
                               {pat}
                             </span>
-                          ))
-                        )}
-                      </div>
-                      {ref.resumen?.variables_css && ref.resumen.variables_css.length > 0 && (
-                        <>
-                          <span className="campo-etiqueta">Variables de estilo</span>
-                          <div className="etiqueta-lista">
-                            {ref.resumen.variables_css.map((v, i) => (
-                              <span key={`${i}-${v}`} className="etiqueta-item">
-                                {v}
-                              </span>
-                            ))}
-                          </div>
-                        </>
-                      )}
-                    </Avanzado>
-                  </>
-                )}
+                          ))}
+                        </div>
+                      </Avanzado>
+                    )}
 
-                <div className="ref-acciones">
-                  <button type="button" className="boton-secundario" disabled={ocupado} onClick={() => void manejarAnalisis(ref.id)}>
-                    {analizando ? <Loader2 size={14} /> : <Sparkles size={14} color="#F9AFED" />}
-                    <span>{analizando ? "Analizando…" : analizado ? "Analizar de nuevo" : hayError ? "Analizar de nuevo" : "Analizar"}</span>
-                  </button>
-                </div>
-              </article>
-            );
-          })
+                    {estadoPlantilla &&
+                      (estadoPlantilla.ok ? (
+                        <Aviso tipo="exito">{estadoPlantilla.mensaje}</Aviso>
+                      ) : (
+                        <div className="aviso aviso-alerta" role="alert">
+                          {estadoPlantilla.mensaje}
+                        </div>
+                      ))}
+
+                    <div className="ref-acciones">
+                      <button
+                        type="button"
+                        className="boton-secundario"
+                        disabled={guardando}
+                        onClick={() => void manejarGuardar(ref)}
+                      >
+                        {ref.guardado ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+                        <span>{ref.guardado ? "Guardado" : "Guardar"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="boton-secundario"
+                        disabled={ocupado}
+                        onClick={() => void manejarAnalisis(ref.id)}
+                      >
+                        {analizando ? <Loader2 size={14} /> : <Sparkles size={14} color="#F9AFED" />}
+                        <span>{analizando ? "Analizando…" : analizado ? "Re-analizar" : "Analizar"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="boton-primario"
+                        disabled={!analizado || ocupado}
+                        onClick={() => void manejarCrearPlantilla(ref.id)}
+                      >
+                        {creando ? <Loader2 size={14} /> : <LayoutTemplate size={14} />}
+                        <span>{creando ? "Creando…" : "Usar como referencia"}</span>
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+          </div>
         )}
       </Paso>
 

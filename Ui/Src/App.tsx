@@ -21,6 +21,7 @@ import {
   Sliders,
 } from "lucide-react";
 import {
+  actualizarReferente,
   analizarReferente,
   crearReferente,
   crearTareaFlujo,
@@ -69,6 +70,7 @@ import { EntornoBackend } from "./Modulos/Codigo/EntornoBackend";
 import { Flujos } from "./Modulos/Flujos/Flujos";
 import { ComponentesUi } from "./Modulos/Frontend/ComponentesUi";
 import { LandingsUi } from "./Modulos/Frontend/LandingsUi";
+import { TemplatesExtraidas } from "./Modulos/Frontend/TemplatesExtraidas";
 import { TokensUi } from "./Modulos/Frontend/TokensUi";
 import { Inicio } from "./Modulos/Inicio/Inicio";
 import { Lienzo } from "./Modulos/Lienzo/Lienzo";
@@ -96,8 +98,8 @@ const SUITES_ESTUDIO: Array<{
   {
     id: "frontend",
     etiqueta: "2. Frontend y UI",
-    descripcion: "Referentes web, design tokens, componentes y landings",
-    vistas: ["referentes", "tokens_ui", "componentes_ui", "landings"],
+    descripcion: "Referentes web, templates extraídas, design tokens, componentes y landings",
+    vistas: ["referentes", "templates_extraidos", "tokens_ui", "componentes_ui", "landings"],
     vistaDefecto: "referentes",
     icono: Compass,
   },
@@ -144,8 +146,15 @@ const ELEMENTOS_NAV: Array<{
     id: "referentes",
     suite: "frontend",
     etiqueta: "Referentes web",
-    subtitulo: "Pega el enlace de una web que te guste y saca sus colores y tipografías.",
+    subtitulo: "Tarjetas con captura, URL, etiquetas y uso como referencia.",
     icono: Compass,
+  },
+  {
+    id: "templates_extraidos",
+    suite: "frontend",
+    etiqueta: "Templates extraídas",
+    subtitulo: "Extrae HTML, CSS, JS, assets, tokens y expórtalos a HTML, React, Vue o Svelte.",
+    icono: LayoutTemplate,
   },
   {
     id: "tokens_ui",
@@ -410,11 +419,24 @@ export function App() {
     nombre: string;
     origen: string;
     tipo: TipoReferente;
+    etiquetas?: string[];
   }): Promise<string | null> {
     const resultado = await crearReferente(entrada);
     if (!resultado.ok) return resultado.error;
     const referente = resultado.datos;
     setReferentes((previos) => [referente, ...previos]);
+    return null;
+  }
+
+  async function manejarActualizarReferente(
+    referenteId: number,
+    cambios: { guardado?: boolean; etiquetas?: string[] }
+  ): Promise<string | null> {
+    const resultado = await actualizarReferente(referenteId, cambios);
+    if (!resultado.ok) return resultado.error;
+    setReferentes((previos) =>
+      previos.map((item) => (item.id === referenteId ? resultado.datos : item))
+    );
     return null;
   }
 
@@ -727,8 +749,13 @@ export function App() {
               error={errorReferentes}
               onAgregarReferente={manejarAgregarReferente}
               onAnalizarReferente={manejarAnalizarReferente}
+              onActualizarReferente={manejarActualizarReferente}
               onGenerarPlantilla={manejarGenerarPlantillaReferente}
             />
+          </div>
+
+          <div hidden={vista !== "templates_extraidos"}>
+            <TemplatesExtraidas />
           </div>
 
           <div hidden={vista !== "tokens_ui"}>

@@ -1826,3 +1826,86 @@ def test_agente_edicion_con_diff_y_confirmacion(tmp_path: Path, monkeypatch) -> 
         assert inicio["modelo_elegido"] == "qwen2.5:7b"
         assert inicio["automatico"] is True
         assert "return a + b" in archivo.read_text(encoding="utf-8")
+
+
+def test_referentes_tarjetas_y_templates_multi_framework(tmp_path: Path, monkeypatch) -> None:
+    """Valida etiquetas/guardado en referentes, extraccion completa de template y exportacion a 4 frameworks."""
+    db_temporal = tmp_path / "test_templates.db"
+    capturas_tmp = tmp_path / "CapturasReferentes"
+    capturas_tmp.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    monkeypatch.setattr(rutas, "CAPTURAS_REFERENTES", capturas_tmp)
+    base_datos.inicializar_bd(db_temporal)
+
+    carpeta_tpl = tmp_path / "LandingDemo"
+    carpeta_tpl.mkdir()
+    (carpeta_tpl / "index.html").write_text(
+        "<header class='top'><nav>Menu</nav></header><main id='hero'><section class='bento'><img src='logo.png' /></section></main><footer>Pie</footer>",
+        encoding="utf-8",
+    )
+    (carpeta_tpl / "styles.css").write_text(
+        ":root { --primario: #206FE3; } body { background: #0D043A; color: #FFFFFF; font-family: Inter, sans-serif; }",
+        encoding="utf-8",
+    )
+    (carpeta_tpl / "app.js").write_text("console.log('ok');", encoding="utf-8")
+
+    with TestClient(app) as cliente:
+        r_ref = cliente.post(
+            "/api/referentes",
+            json={
+                "nombre": "Ref Tarjeta",
+                "origen": str(carpeta_tpl),
+                "tipo": "local",
+                "etiquetas": ["saas", "oscuro"],
+            },
+        )
+        assert r_ref.status_code == 201
+        ref = r_ref.json()["referente"]
+        assert ref["etiquetas"] == ["saas", "oscuro"]
+        assert ref["guardado"] is False
+
+        r_patch = cliente.patch(
+            f"/api/referentes/{ref['id']}",
+            json={"guardado": True, "etiquetas": ["saas", "bento"]},
+        )
+        assert r_patch.status_code == 200
+        assert r_patch.json()["referente"]["guardado"] is True
+        assert r_patch.json()["referente"]["etiquetas"] == ["saas", "bento"]
+
+        assert cliente.get("/api/referentes/capturas/..%2Fmap_studio.db").status_code in (400, 404)
+
+        r_ext = cliente.post(
+            "/api/templates-extraidos/extraer",
+            json={
+                "origen": str(carpeta_tpl),
+                "nombre": "Landing Bento",
+                "licencia": "MIT",
+                "etiquetas": ["bento", "landing"],
+            },
+        )
+        assert r_ext.status_code == 201
+        tpl = r_ext.json()["template"]
+        assert "<header" in tpl["html"]
+        assert "#206FE3" in tpl["css"]
+        assert "console.log('ok')" in tpl["js"]
+        assert any(a["ruta"] == "logo.png" for a in tpl["assets"])
+        assert "#206FE3" in tpl["tokens"]["colores"]
+        assert any(c["etiqueta"] == "header" for c in tpl["componentes"])
+        assert tpl["licencia"] == "MIT"
+
+        for fw in ("html", "react", "vue", "svelte"):
+            r_exp = cliente.post(
+                f"/api/templates-extraidos/{tpl['id']}/exportar",
+                json={"framework": fw},
+            )
+            assert r_exp.status_code == 200
+            datos = r_exp.json()
+            assert datos["framework"] == fw
+            assert len(datos["estructura_carpetas"]) >= 4
+            assert len(datos["instrucciones"]) >= 2
+            assert len(datos["archivos"]) >= 4
+
+        assert cliente.post(
+            f"/api/templates-extraidos/{tpl['id']}/exportar",
+            json={"framework": "angular"},
+        ).status_code == 400

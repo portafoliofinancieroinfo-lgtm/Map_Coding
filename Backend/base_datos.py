@@ -21,6 +21,15 @@ def inicializar_bd(db_path: Path | None = None) -> Path:
         }
         if "fecha_programada" not in columnas:
             conn.execute("ALTER TABLE tareas_flujo ADD COLUMN fecha_programada TEXT DEFAULT ''")
+        cols_ref = {
+            fila[1] for fila in conn.execute("PRAGMA table_info(referentes_web)").fetchall()
+        }
+        if "etiquetas_json" not in cols_ref:
+            conn.execute("ALTER TABLE referentes_web ADD COLUMN etiquetas_json TEXT NOT NULL DEFAULT '[]'")
+        if "captura_archivo" not in cols_ref:
+            conn.execute("ALTER TABLE referentes_web ADD COLUMN captura_archivo TEXT NOT NULL DEFAULT ''")
+        if "guardado" not in cols_ref:
+            conn.execute("ALTER TABLE referentes_web ADD COLUMN guardado INTEGER NOT NULL DEFAULT 0")
     return destino
 
 

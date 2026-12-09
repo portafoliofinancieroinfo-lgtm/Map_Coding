@@ -9,6 +9,7 @@ import type {
   EventoChatStream,
   FaseAlcanceApp,
   FormatoPieza,
+  FrameworkExportacion,
   HerramientaMcp,
   MapaCanalesPublicacion,
   MarcaEstudio,
@@ -39,6 +40,7 @@ import type {
   RespuestaTareas,
   ResultadoContrasteWcag,
   ResultadoElegirCarpeta,
+  ResultadoExportarFramework,
   ResultadoValidarCarpeta,
   ResumenAnalisisReferente,
   SaludServidor,
@@ -55,6 +57,7 @@ import type {
   SolicitudRepurposing,
   TareaFlujo,
   TareaSwarmPlan,
+  TemplateExtraido,
   TipoReferente,
   TokensFrontend,
   VariantePieza,
@@ -235,7 +238,15 @@ function normalizarResumenReferente(
 }
 
 function normalizarReferente(crudo: Record<string, unknown>): ReferenteWeb {
-  const resumen = normalizarResumenReferente(crudo.resumen);
+  let resumenCrudo = crudo.resumen;
+  if (!resumenCrudo && typeof crudo.resumen_json === "string" && crudo.resumen_json.trim()) {
+    try {
+      resumenCrudo = JSON.parse(crudo.resumen_json);
+    } catch {
+      resumenCrudo = undefined;
+    }
+  }
+  const resumen = normalizarResumenReferente(resumenCrudo);
   const paleta = Array.isArray(crudo.paleta) ? textos(crudo.paleta) : resumen?.colores ?? [];
   const tipografia = Array.isArray(crudo.tipografia)
     ? textos(crudo.tipografia)
@@ -256,6 +267,9 @@ function normalizarReferente(crudo: Record<string, unknown>): ReferenteWeb {
     origen: texto(crudo.origen),
     tipo: typeof crudo.tipo === "string" ? crudo.tipo : "web",
     estado: typeof crudo.estado === "string" ? crudo.estado : "registrado",
+    etiquetas: Array.isArray(crudo.etiquetas) ? textos(crudo.etiquetas) : [],
+    guardado: Boolean(crudo.guardado),
+    captura_url: typeof crudo.captura_url === "string" ? crudo.captura_url : "",
     paleta,
     tipografia,
     patrones,
@@ -280,12 +294,62 @@ export async function crearReferente(entrada: {
   nombre: string;
   origen: string;
   tipo: TipoReferente | string;
+  etiquetas?: string[];
 }): Promise<ResultadoApi<ReferenteWeb>> {
   const resultado = await enviarJson<{ referente: Record<string, unknown> }>(
     "/api/referentes",
     entrada
   );
   return transformar(resultado, (datos) => normalizarReferente(datos.referente));
+}
+
+export async function actualizarReferente(
+  referenteId: number,
+  cambios: { guardado?: boolean; etiquetas?: string[] }
+): Promise<ResultadoApi<ReferenteWeb>> {
+  const resultado = await enviarJson<{ referente: Record<string, unknown> }>(
+    `/api/referentes/${referenteId}`,
+    cambios,
+    "PATCH"
+  );
+  return transformar(resultado, (datos) => normalizarReferente(datos.referente));
+}
+
+export async function listarTemplatesExtraidos(): Promise<ResultadoApi<TemplateExtraido[]>> {
+  const res = await llamarApi<{ templates: TemplateExtraido[] }>("/api/templates-extraidos");
+  return transformar(res, (crudo) => (Array.isArray(crudo.templates) ? crudo.templates : []));
+}
+
+export async function extraerTemplate(entrada: {
+  origen: string;
+  nombre?: string;
+  licencia?: string;
+  etiquetas?: string[];
+}): Promise<ResultadoApi<TemplateExtraido>> {
+  const res = await enviarJson<{ template: TemplateExtraido }>(
+    "/api/templates-extraidos/extraer",
+    entrada
+  );
+  return transformar(res, (crudo) => crudo.template);
+}
+
+export async function eliminarTemplateExtraido(
+  templateId: number
+): Promise<ResultadoApi<{ eliminado: boolean; id: number }>> {
+  return llamarApi<{ eliminado: boolean; id: number }>(
+    `/api/templates-extraidos/${templateId}`,
+    { method: "DELETE" }
+  );
+}
+
+export function exportarTemplateFramework(
+  templateId: number,
+  framework: FrameworkExportacion
+): Promise<ResultadoApi<ResultadoExportarFramework>> {
+  return enviarJson<ResultadoExportarFramework>(
+    `/api/templates-extraidos/${templateId}/exportar`,
+    { framework }
+  );
 }
 
 interface RespuestaAnalizarReferente {

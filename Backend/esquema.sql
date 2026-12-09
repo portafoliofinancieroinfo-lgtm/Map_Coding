@@ -38,6 +38,9 @@ CREATE TABLE IF NOT EXISTS referentes_web (
     tipo TEXT NOT NULL DEFAULT 'local',
     estado TEXT NOT NULL DEFAULT 'pendiente',
     resumen_json TEXT NOT NULL DEFAULT '{}',
+    etiquetas_json TEXT NOT NULL DEFAULT '[]',
+    captura_archivo TEXT NOT NULL DEFAULT '',
+    guardado INTEGER NOT NULL DEFAULT 0,
     actualizado_en TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -97,5 +100,21 @@ CREATE TABLE IF NOT EXISTS auditoria_herramientas (
     ok INTEGER NOT NULL DEFAULT 1,
     detalle TEXT DEFAULT '',
     duracion_ms INTEGER NOT NULL DEFAULT 0,
+    creado_en TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS templates_extraidos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre TEXT NOT NULL,
+    fuente_url TEXT NOT NULL DEFAULT '',
+    licencia TEXT NOT NULL DEFAULT 'Por verificar',
+    etiquetas_json TEXT NOT NULL DEFAULT '[]',
+    html TEXT NOT NULL DEFAULT '',
+    css TEXT NOT NULL DEFAULT '',
+    js TEXT NOT NULL DEFAULT '',
+    assets_json TEXT NOT NULL DEFAULT '[]',
+    tokens_json TEXT NOT NULL DEFAULT '{}',
+    componentes_json TEXT NOT NULL DEFAULT '[]',
+    captura_archivo TEXT NOT NULL DEFAULT '',
     creado_en TEXT NOT NULL DEFAULT (datetime('now'))
 );

@@ -2,6 +2,7 @@ export type VistaEstudio =
   | "inicio"
   | "asistente"
   | "referentes"
+  | "templates_extraidos"
   | "tokens_ui"
   | "componentes_ui"
   | "landings"
@@ -113,6 +114,9 @@ export interface ReferenteWeb {
   origen: string;
   tipo: TipoReferente | string;
   estado?: string;
+  etiquetas?: string[];
+  guardado?: boolean;
+  captura_url?: string;
   paleta: string[];
   tipografia: string[];
   patrones: string[];
@@ -120,6 +124,46 @@ export interface ReferenteWeb {
   resumen?: ResumenAnalisisReferente;
   creado_en?: string;
   actualizado_en?: string;
+}
+
+export interface AssetTemplate {
+  tipo: string;
+  ruta: string;
+}
+
+export interface ComponenteTemplate {
+  etiqueta: string;
+  id?: string;
+  clases?: string[];
+  cantidad?: number;
+}
+
+export interface TemplateExtraido {
+  id: number;
+  nombre: string;
+  fuente_url: string;
+  licencia: string;
+  etiquetas: string[];
+  html: string;
+  css: string;
+  js: string;
+  assets: AssetTemplate[];
+  tokens: Record<string, unknown>;
+  componentes: ComponenteTemplate[];
+  captura_url?: string;
+  creado_en?: string;
+}
+
+export type FrameworkExportacion = "html" | "react" | "vue" | "svelte";
+
+export interface ResultadoExportarFramework {
+  framework: FrameworkExportacion;
+  nombre_template: string;
+  estructura_carpetas: string[];
+  archivos: Record<string, string>;
+  instrucciones: string[];
+  licencia: string;
+  fuente_url: string;
 }
 
 export interface TareaFlujo {

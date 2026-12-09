@@ -26,7 +26,7 @@ from Modulos.Mcp import servidor_mcp
 from Modulos.Multimedia import procesador
 from Modulos.Publicacion import canales
 from Modulos.Redaccion import cliente_ollama
-from Modulos.Referentes import ingestor
+from Modulos.Referentes import exportador_frameworks, ingestor
 from Modulos.Render import exportador
 
 
@@ -77,6 +77,36 @@ class ReferenteEntrada(BaseModel):
     nombre: str = Field(..., min_length=1)
     origen: str = Field(..., min_length=1)
     tipo: str = Field(default="local")
+    etiquetas: list[str] = Field(default_factory=list)
+
+
+class ReferenteActualizarEntrada(BaseModel):
+    guardado: bool | None = Field(default=None)
+    etiquetas: list[str] | None = Field(default=None)
+
+
+class TemplateExtraidoEntrada(BaseModel):
+    nombre: str = Field(..., min_length=1)
+    fuente_url: str = Field(default="")
+    licencia: str = Field(default="Por verificar")
+    etiquetas: list[str] = Field(default_factory=list)
+    html: str = Field(default="")
+    css: str = Field(default="")
+    js: str = Field(default="")
+    assets: list[dict[str, str]] = Field(default_factory=list)
+    tokens: dict[str, Any] = Field(default_factory=dict)
+    componentes: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class TemplateExtraerEntrada(BaseModel):
+    origen: str = Field(..., min_length=1)
+    nombre: str = Field(default="")
+    licencia: str = Field(default="Por verificar")
+    etiquetas: list[str] = Field(default_factory=list)
+
+
+class ExportarFrameworkEntrada(BaseModel):
+    framework: str = Field(..., min_length=1)
 
 
 class TareaEntrada(BaseModel):
@@ -239,8 +269,84 @@ def crear_referente(datos: ReferenteEntrada) -> dict[str, Any]:
         nombre=datos.nombre,
         origen=datos.origen,
         tipo=datos.tipo,
+        etiquetas=datos.etiquetas,
     )
     return {"referente": referente}
+
+
+@app.patch("/api/referentes/{referente_id}")
+def actualizar_referente_endpoint(referente_id: int, datos: ReferenteActualizarEntrada) -> dict[str, Any]:
+    """Actualiza estado guardado y etiquetas de un referente web."""
+    return {
+        "referente": ingestor.actualizar_referente(
+            referente_id=referente_id,
+            guardado=datos.guardado,
+            etiquetas=datos.etiquetas,
+        )
+    }
+
+
+@app.get("/api/referentes/capturas/{nombre_archivo}")
+def obtener_captura_referente(nombre_archivo: str) -> FileResponse:
+    """Sirve la captura PNG de un referente o template validando que no escape de CAPTURAS_REFERENTES."""
+    if not nombre_archivo or Path(nombre_archivo).name != nombre_archivo:
+        raise HTTPException(status_code=400, detail="Nombre de captura invalido")
+    carpeta_base = rutas.CAPTURAS_REFERENTES.resolve()
+    ruta_objetivo = (carpeta_base / nombre_archivo).resolve()
+    if ruta_objetivo.parent != carpeta_base:
+        raise HTTPException(status_code=400, detail="Ruta de captura no permitida")
+    if not ruta_objetivo.is_file():
+        raise HTTPException(status_code=404, detail="Captura no encontrada")
+    return FileResponse(path=ruta_objetivo, media_type="image/png", filename=ruta_objetivo.name)
+
+
+@app.get("/api/templates-extraidos")
+def listar_templates_extraidos_endpoint() -> dict[str, Any]:
+    """Lista los templates extraidos guardados."""
+    return {"templates": ingestor.listar_templates_extraidos()}
+
+
+@app.post("/api/templates-extraidos", status_code=201)
+def crear_template_extraido_endpoint(datos: TemplateExtraidoEntrada) -> dict[str, Any]:
+    """Guarda manualmente un template extraido completo."""
+    tpl = ingestor.crear_template_extraido(
+        nombre=datos.nombre,
+        fuente_url=datos.fuente_url,
+        licencia=datos.licencia,
+        etiquetas=datos.etiquetas,
+        html=datos.html,
+        css=datos.css,
+        js=datos.js,
+        assets=datos.assets,
+        tokens=datos.tokens,
+        componentes=datos.componentes,
+    )
+    return {"template": tpl}
+
+
+@app.post("/api/templates-extraidos/extraer", status_code=201)
+def extraer_template_endpoint(datos: TemplateExtraerEntrada) -> dict[str, Any]:
+    """Extrae HTML, CSS, JS, assets, tokens y componentes desde una URL o carpeta local."""
+    tpl = ingestor.extraer_y_guardar_template(
+        origen=datos.origen,
+        nombre=datos.nombre,
+        licencia=datos.licencia,
+        etiquetas=datos.etiquetas,
+    )
+    return {"template": tpl}
+
+
+@app.delete("/api/templates-extraidos/{template_id}")
+def eliminar_template_extraido_endpoint(template_id: int) -> dict[str, Any]:
+    """Elimina un template extraido."""
+    return ingestor.eliminar_template_extraido(template_id)
+
+
+@app.post("/api/templates-extraidos/{template_id}/exportar")
+def exportar_template_framework_endpoint(template_id: int, datos: ExportarFrameworkEntrada) -> dict[str, Any]:
+    """Genera estructura de carpetas, archivos e instrucciones en HTML, React, Vue o Svelte."""
+    tpl = ingestor.obtener_template_extraido(template_id)
+    return exportador_frameworks.exportar_template_framework(tpl, datos.framework)
 
 
 @app.post("/api/referentes/{referente_id}/analizar")
