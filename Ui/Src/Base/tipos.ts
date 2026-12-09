@@ -12,6 +12,7 @@ export type VistaEstudio =
   | "flujos"
   | "publicacion"
   | "tendencias_redes"
+  | "estudio_visual"
   | "codigo"
   | "referentes_arquitectura"
   | "auditoria"
@@ -257,6 +258,46 @@ export interface RespuestaVerificarCruzada {
   veredicto: string;
   analisis?: string;
   error?: string;
+}
+
+export interface InfoMotorVisual {
+  disponible: boolean;
+  capacidades: string[];
+  detalle: string;
+}
+
+export interface EstadoMotorVisual {
+  gemini_nube: InfoMotorVisual;
+  comfyui_local: InfoMotorVisual;
+  gemma_vision_local: InfoMotorVisual;
+  nota_vram: string;
+}
+
+export interface RespuestaGenerarImagenIA {
+  ok: boolean;
+  motor: string;
+  aspecto: string;
+  archivo: string;
+  url_descarga: string;
+  ruta_salida: string;
+}
+
+export interface RespuestaGenerarVideoIA {
+  ok: boolean;
+  motor: string;
+  estado: string;
+  aspecto: string;
+  duracion_segundos: number;
+  operacion: string;
+  detalle: string;
+}
+
+export interface RespuestaAnalizarImagenGemma {
+  ok: boolean;
+  modelo: string;
+  archivo: string;
+  origen: string;
+  analisis: string;
 }
 
 export interface TareaFlujo {

@@ -2132,3 +2132,78 @@ def test_refinar_prompt_y_verificacion_cruzada(tmp_path: Path, monkeypatch) -> N
         assert v["ok"] is True
         assert v["verificador"] == "gemini"
         assert v["veredicto"] == "aprobado"
+
+
+def test_motor_visual_ia_y_gemma_ojo(tmp_path: Path, monkeypatch) -> None:
+    """Valida estado, generacion de foto/video en nube (Gemini) y analisis con Gemma 3 local."""
+    import base64
+    from Api import servidor as servidor_modulo
+    from Modulos.Multimedia import generador_visual
+
+    db_temporal = tmp_path / "test_visual.db"
+    export_tmp = tmp_path / "Exportaciones"
+    export_tmp.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    monkeypatch.setattr(rutas, "EXPORTACIONES", export_tmp)
+    base_datos.inicializar_bd(db_temporal)
+
+    monkeypatch.setattr(servidor_modulo, "_asegurar_ia", lambda: None)
+    monkeypatch.setattr(generador_visual, "_comfyui_activo", lambda: False)
+    monkeypatch.setattr(generador_visual, "_gemma_disponible", lambda: True)
+
+    # Sin GEMINI_API_KEY debe devolver 503 claro
+    monkeypatch.setattr(generador_visual, "_leer_gemini_api_key", lambda: "")
+    with TestClient(app) as cliente:
+        assert cliente.post("/api/multimedia/visual/imagen", json={"prompt": "Foto demo"}).status_code == 503
+        assert cliente.post("/api/multimedia/visual/video", json={"prompt": "Video demo"}).status_code == 503
+
+    # Con GEMINI_API_KEY y mocks de Imagen/Veo/Gemma
+    monkeypatch.setattr(generador_visual, "_leer_gemini_api_key", lambda: "clave-test")
+    png_b64 = base64.b64encode(b"\x89PNG\r\n\x1a\nDEMO").decode("ascii")
+
+    def _mock_post(url: str, cuerpo: dict, cabeceras: dict, timeout: int = 90):
+        if "imagen-3.0" in url:
+            return {"predictions": [{"bytesBase64Encoded": png_b64}]}
+        if "veo-2.0" in url:
+            return {"name": "operations/veo-123"}
+        if "/api/generate" in url:
+            assert cuerpo["model"] == "gemma3:4b"
+            assert len(cuerpo["images"]) == 1
+            return {"response": "Composicion clara y buen contraste."}
+        raise AssertionError(f"URL inesperada: {url}")
+
+    monkeypatch.setattr(generador_visual, "_post_json", _mock_post)
+
+    with TestClient(app) as cliente:
+        est = cliente.get("/api/multimedia/visual/estado").json()
+        assert est["gemini_nube"]["disponible"] is True
+        assert est["gemma_vision_local"]["disponible"] is True
+
+        r_img = cliente.post(
+            "/api/multimedia/visual/imagen",
+            json={"prompt": "Producto minimalista", "aspecto": "1:1"},
+        )
+        assert r_img.status_code == 200
+        img_datos = r_img.json()
+        assert img_datos["motor"] == "gemini_imagen"
+        assert (export_tmp / img_datos["archivo"]).is_file()
+
+        r_vid = cliente.post(
+            "/api/multimedia/visual/video",
+            json={"prompt": "Clip vertical producto", "aspecto": "9:16", "duracion_segundos": 5},
+        )
+        assert r_vid.status_code == 200
+        assert r_vid.json()["operacion"] == "operations/veo-123"
+
+        r_gemma = cliente.post(
+            "/api/multimedia/visual/analizar-imagen",
+            json={"nombre_archivo": img_datos["archivo"], "origen": "exportaciones"},
+        )
+        assert r_gemma.status_code == 200
+        assert r_gemma.json()["modelo"] == "gemma3:4b"
+        assert "contraste" in r_gemma.json()["analisis"].lower()
+
+        assert cliente.post(
+            "/api/multimedia/visual/analizar-imagen",
+            json={"nombre_archivo": "../secreto.png", "origen": "exportaciones"},
+        ).status_code == 400

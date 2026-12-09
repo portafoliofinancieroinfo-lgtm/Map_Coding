@@ -34,7 +34,7 @@ from Modulos.Diseno import gestor_plantillas, marcas_piezas, tendencias_redes, t
 from Modulos.Flujos import kanban
 from Modulos.Ia import motores
 from Modulos.Mcp import servidor_mcp
-from Modulos.Multimedia import procesador
+from Modulos.Multimedia import generador_visual, procesador
 from Modulos.Publicacion import canales
 from Modulos.Redaccion import cliente_ollama
 from Modulos.Referentes import exportador_frameworks, ingestor
@@ -649,6 +649,61 @@ def procesar_multimedia(datos: ProcesarMultimediaEntrada) -> dict[str, Any]:
         idioma=datos.idioma,
         encuadre=datos.encuadre,
         modelo_ollama_previo=configuracion.MODELO_REDACCION_DEFECTO,
+    )
+
+
+class VisualImagenEntrada(BaseModel):
+    prompt: str = Field(..., min_length=1)
+    aspecto: str = Field(default="1:1")
+    motor: str = Field(default="auto")
+
+
+class VisualVideoEntrada(BaseModel):
+    prompt: str = Field(..., min_length=1)
+    aspecto: str = Field(default="9:16")
+    duracion_segundos: int = Field(default=5, ge=5, le=8)
+
+
+class VisualAnalizarImagenEntrada(BaseModel):
+    nombre_archivo: str = Field(..., min_length=1)
+    origen: str = Field(default="exportaciones")
+    pregunta: str = Field(default="")
+
+
+@app.get("/api/multimedia/visual/estado")
+def obtener_estado_motor_visual() -> dict[str, Any]:
+    """Informa disponibilidad de Gemini Imagen/Veo (nube), ComfyUI local y Gemma 3 vision."""
+    return generador_visual.estado_motor_visual()
+
+
+@app.post("/api/multimedia/visual/imagen")
+def generar_imagen_visual_ia(datos: VisualImagenEntrada) -> dict[str, Any]:
+    """Genera una fotografia/imagen de marketing usando motor visual dedicado."""
+    return generador_visual.generar_imagen_marketing(
+        prompt=datos.prompt,
+        aspecto=datos.aspecto,
+        motor=datos.motor,
+    )
+
+
+@app.post("/api/multimedia/visual/video")
+def generar_video_visual_ia(datos: VisualVideoEntrada) -> dict[str, Any]:
+    """Solicita generacion de video de marketing en la nube (Gemini Veo)."""
+    return generador_visual.generar_video_marketing(
+        prompt=datos.prompt,
+        aspecto=datos.aspecto,
+        duracion_segundos=datos.duracion_segundos,
+    )
+
+
+@app.post("/api/multimedia/visual/analizar-imagen")
+def analizar_imagen_visual_gemma(datos: VisualAnalizarImagenEntrada) -> dict[str, Any]:
+    """Analiza una imagen exportada o captura usando gemma3:4b local."""
+    _asegurar_ia()
+    return generador_visual.analizar_imagen_con_gemma(
+        nombre_archivo=datos.nombre_archivo,
+        origen=datos.origen,
+        pregunta=datos.pregunta,
     )
 
 

@@ -70,6 +70,7 @@ import { Auditoria } from "./Modulos/Auditoria/Auditoria";
 import { Codigo } from "./Modulos/Codigo/Codigo";
 import { EntornoBackend } from "./Modulos/Codigo/EntornoBackend";
 import { ReferentesArquitectura } from "./Modulos/Codigo/ReferentesArquitectura";
+import { EstudioVisualIA } from "./Modulos/Diseno/EstudioVisualIA";
 import { TendenciasRedes } from "./Modulos/Diseno/TendenciasRedes";
 import { Flujos } from "./Modulos/Flujos/Flujos";
 import { ComponentesUi } from "./Modulos/Frontend/ComponentesUi";
@@ -110,8 +111,8 @@ const SUITES_ESTUDIO: Array<{
   {
     id: "diseno_marketing",
     etiqueta: "3. Diseño y Marketing",
-    descripcion: "Lienzo, diseños, clips verticales, tendencias, Kanban y publicación",
-    vistas: ["lienzo", "plantillas", "medialab", "flujos", "publicacion", "tendencias_redes"],
+    descripcion: "Lienzo, diseños, clips verticales, estudio visual IA, tendencias, Kanban y publicación",
+    vistas: ["lienzo", "plantillas", "medialab", "estudio_visual", "flujos", "publicacion", "tendencias_redes"],
     vistaDefecto: "lienzo",
     icono: Palette,
   },
@@ -222,6 +223,13 @@ const ELEMENTOS_NAV: Array<{
     etiqueta: "Tendencias y Redes",
     subtitulo: "Busca tendencias con fuente y fecha, y guarda canales de redes por URL.",
     icono: TrendingUp,
+  },
+  {
+    id: "estudio_visual",
+    suite: "diseno_marketing",
+    etiqueta: "Estudio Visual IA",
+    subtitulo: "Genera fotos y video en nube (Gemini) o analiza piezas con Gemma 3 local.",
+    icono: Sparkles,
   },
   {
     id: "codigo",
@@ -818,6 +826,10 @@ export function App() {
 
           <div hidden={vista !== "tendencias_redes"}>
             <TendenciasRedes />
+          </div>
+
+          <div hidden={vista !== "estudio_visual"}>
+            <EstudioVisualIA />
           </div>
 
           <div hidden={vista !== "auditoria"}>

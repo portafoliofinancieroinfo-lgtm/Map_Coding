@@ -3,6 +3,7 @@ import type {
   ArquetipoApp,
   ArquetipoEstetico,
   EstadoKanban,
+  EstadoMotorVisual,
   ConversacionChat,
   ConversacionConMensajes,
   EstadoMultimedia,
@@ -20,6 +21,7 @@ import type {
   ReferenciaRedSocial,
   ReferenteArquitectura,
   ReferenteWeb,
+  RespuestaAnalizarImagenGemma,
   RespuestaAsistente,
   RespuestaAuditoria,
   RespuestaAutoAnalisis,
@@ -33,6 +35,8 @@ import type {
   RespuestaExplorarProyecto,
   RespuestaExportarKitWeb,
   RespuestaGenerarApp,
+  RespuestaGenerarImagenIA,
+  RespuestaGenerarVideoIA,
   RespuestaIterarPieza,
   RespuestaLeerArchivo,
   RespuestaPlanSwarm,
@@ -474,6 +478,34 @@ export function verificarRespuestaChat(entrada: {
   proveedor_verificador?: string;
 }): Promise<ResultadoApi<RespuestaVerificarCruzada>> {
   return enviarJson<RespuestaVerificarCruzada>("/api/chat/verificar", entrada);
+}
+
+export function obtenerEstadoMotorVisual(): Promise<ResultadoApi<EstadoMotorVisual>> {
+  return llamarApi<EstadoMotorVisual>("/api/multimedia/visual/estado");
+}
+
+export function generarImagenVisualIA(entrada: {
+  prompt: string;
+  aspecto?: string;
+  motor?: string;
+}): Promise<ResultadoApi<RespuestaGenerarImagenIA>> {
+  return enviarJson<RespuestaGenerarImagenIA>("/api/multimedia/visual/imagen", entrada);
+}
+
+export function generarVideoVisualIA(entrada: {
+  prompt: string;
+  aspecto?: string;
+  duracion_segundos?: number;
+}): Promise<ResultadoApi<RespuestaGenerarVideoIA>> {
+  return enviarJson<RespuestaGenerarVideoIA>("/api/multimedia/visual/video", entrada);
+}
+
+export function analizarImagenGemma(entrada: {
+  nombre_archivo: string;
+  origen?: "exportaciones" | "capturas";
+  pregunta?: string;
+}): Promise<ResultadoApi<RespuestaAnalizarImagenGemma>> {
+  return enviarJson<RespuestaAnalizarImagenGemma>("/api/multimedia/visual/analizar-imagen", entrada);
 }
 
 interface RespuestaAnalizarReferente {
