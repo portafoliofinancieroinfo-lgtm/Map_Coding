@@ -539,6 +539,12 @@ def obtener_herramientas_mcp() -> dict[str, Any]:
     return {"herramientas": servidor_mcp.listar_herramientas_mcp()}
 
 
+@app.get("/api/mcp/auditoria")
+def obtener_auditoria_mcp(limite: int = 50) -> dict[str, Any]:
+    """Lista el registro de auditoria de herramientas MCP ejecutadas."""
+    return {"auditoria": servidor_mcp.listar_auditoria_herramientas(limite=limite)}
+
+
 @app.post("/api/diseno/exportar-web")
 def exportar_kit_web_diseno(datos: ExportarWebEntrada) -> dict[str, Any]:
     """Exporta tokens_m13.css y tokens_estudio.json hacia <ruta_destino>/Map_Studio_Tokens/."""

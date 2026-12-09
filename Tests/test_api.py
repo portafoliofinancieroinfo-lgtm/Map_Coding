@@ -1564,3 +1564,36 @@ def test_backend_explorador_auditoria_externa_bd_y_entorno(tmp_path: Path, monke
         assert res_ent.status_code == 200
         assert "python" in res_ent.json() and "herramientas" in res_ent.json()
         assert "SECRETO=no_debe_verse" not in str(res_ent.json())
+
+
+def test_mcp_validacion_esquema_y_auditoria(tmp_path: Path, monkeypatch) -> None:
+    """Valida JSON Schema estricto, tools para Ollama (<=6) y auditoria SQLite de herramientas."""
+    from Modulos.Mcp import servidor_mcp
+
+    db_temporal = tmp_path / "test_mcp_aud.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    herrs = servidor_mcp.herramientas_para_ollama()
+    assert 1 <= len(herrs) <= 6
+    assert servidor_mcp.es_herramienta_escritura("exportar_pieza") is True
+    assert servidor_mcp.es_herramienta_escritura("listar_plantillas") is False
+
+    res_extra = servidor_mcp.ejecutar_herramienta_mcp("listar_plantillas", {"campo_no_permitido": 1})
+    assert res_extra["ok"] is False and "no permitidos" in res_extra["error"].lower()
+
+    res_enum = servidor_mcp.ejecutar_herramienta_mcp(
+        "exportar_pieza",
+        {"titular": "Hola", "formato": "1:1_invalido"},
+    )
+    assert res_enum["ok"] is False and "formato" in res_enum["error"].lower()
+
+    res_ok = servidor_mcp.ejecutar_herramienta_mcp("listar_plantillas", {})
+    assert res_ok["ok"] is True
+
+    with TestClient(app) as cliente:
+        res_aud = cliente.get("/api/mcp/auditoria")
+        assert res_aud.status_code == 200
+        registros = res_aud.json()["auditoria"]
+        assert len(registros) >= 3
+        assert any(r["herramienta"] == "listar_plantillas" and r["ok"] is True for r in registros)

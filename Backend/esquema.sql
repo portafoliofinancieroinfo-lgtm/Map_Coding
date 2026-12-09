@@ -87,3 +87,15 @@ CREATE TABLE IF NOT EXISTS mensajes_chat (
     creado_en TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (conversacion_id) REFERENCES conversaciones_chat(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS auditoria_herramientas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    herramienta TEXT NOT NULL,
+    argumentos_json TEXT NOT NULL DEFAULT '{}',
+    escritura INTEGER NOT NULL DEFAULT 0,
+    aprobada INTEGER NOT NULL DEFAULT 1,
+    ok INTEGER NOT NULL DEFAULT 1,
+    detalle TEXT DEFAULT '',
+    duracion_ms INTEGER NOT NULL DEFAULT 0,
+    creado_en TEXT NOT NULL DEFAULT (datetime('now'))
+);
