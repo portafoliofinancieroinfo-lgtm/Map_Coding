@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Callable
 
 from Backend import base_datos, rutas
@@ -123,21 +124,70 @@ def _medir(nombre: str, funcion: Callable[[], tuple[bool, str]]) -> dict[str, An
             "duracion_ms": int((time.perf_counter() - inicio) * 1000)}
 
 
+def _auditar_externo(ruta_destino: Path, incluir_ui: bool) -> list[dict[str, Any]]:
+    checks: list[dict[str, Any]] = []
+
+    def _chk_estructura() -> tuple[bool, str]:
+        prohibidas = [
+            str(c.relative_to(ruta_destino))
+            for c in ruta_destino.rglob("*")
+            if c.is_dir() and c.name.lower() in CARPETAS_PROHIBIDAS and not (set(c.parts) & _IGNORAR)
+        ]
+        if prohibidas:
+            return False, f"Carpetas prohibidas: {', '.join(prohibidas[:10])}"
+        return True, "Estructura sin carpetas genericas prohibidas."
+
+    checks.append(_medir("estructura_proyecto", _chk_estructura))
+
+    if (ruta_destino / "Tests").exists() or (ruta_destino / "tests").exists() or (ruta_destino / "pytest.ini").exists():
+        def _chk_pytest_ext() -> tuple[bool, str]:
+            ok, sal = _correr([sys.executable, "-m", "pytest", "-q"], ruta_destino, TIMEOUT_PYTEST)
+            ultima = sal.strip().splitlines()[-1] if sal.strip() else "sin salida"
+            return ok, ultima if ok else f"{ultima}\n{sal}"
+
+        checks.append(_medir("pytest_externo", _chk_pytest_ext))
+
+    if incluir_ui:
+        ui_dir = ruta_destino / "Ui" if (ruta_destino / "Ui" / "package.json").exists() else ruta_destino
+        if (ui_dir / "package.json").exists():
+            def _chk_ui_ext() -> tuple[bool, str]:
+                ok, sal = _correr("npm run build", ui_dir, TIMEOUT_UI, shell=True)
+                return ok, "Build UI OK." if ok else sal
+
+            checks.append(_medir("ui_build_externo", _chk_ui_ext))
+
+    return checks
+
+
 def ejecutar_auto_auditoria(
     incluir_ui: bool = True,
     analizar_con_ia: bool = False,
     proveedor: str = "ollama",
     funcion_ia: Callable[..., dict[str, Any]] | None = None,
+    ruta_app: str | None = None,
 ) -> dict[str, Any]:
-    """Ejecuta los checks y devuelve {ok, puntaje, checks, resumen_ia, timestamp}."""
-    checks = [
-        _medir("pytest", _check_pytest),
-        _medir("fronteras_arquitectura", _check_fronteras),
-        _medir("salud_datos", _check_datos),
-    ]
-    if incluir_ui:
-        checks.append(_medir("ui_build", _check_ui))
-    puntaje = round(100 * sum(c["ok"] for c in checks) / len(checks))
+    """Ejecuta los checks sobre Map_Studio o sobre un proyecto externo y devuelve {ok, puntaje, checks, resumen_ia, timestamp}."""
+    ruta_limpia = (ruta_app or "").strip()
+    if ruta_limpia:
+        destino = Path(ruta_limpia).resolve()
+        if not destino.is_dir():
+            raise ValueError(f"La ruta del proyecto no existe o no es un directorio: {ruta_limpia}")
+        es_propia = destino == rutas.RAIZ.resolve()
+    else:
+        destino = rutas.RAIZ
+        es_propia = True
+
+    if es_propia:
+        checks = [
+            _medir("pytest", _check_pytest),
+            _medir("fronteras_arquitectura", _check_fronteras),
+            _medir("salud_datos", _check_datos),
+        ]
+        if incluir_ui:
+            checks.append(_medir("ui_build", _check_ui))
+    else:
+        checks = _auditar_externo(destino, incluir_ui)
+    puntaje = round(100 * sum(c["ok"] for c in checks) / len(checks)) if checks else 100
 
     resumen_ia = ""
     if analizar_con_ia and funcion_ia is not None:

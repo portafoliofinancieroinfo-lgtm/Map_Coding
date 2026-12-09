@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, field_validator
 from Backend.formatos import FORMATOS_REDES
 from Backend import base_datos, cola_gpu, colores, configuracion, rutas
 from Modulos.Auditoria import auditor
-from Modulos.Codigo import asistente_router, generador, historial_chat, inspector_app, orquestador_swarm, proveedores_ia
+from Modulos.Codigo import asistente_router, explorador, generador, historial_chat, inspector_app, orquestador_swarm, proveedores_ia
 from Modulos.Diseno import gestor_plantillas, marcas_piezas, tokens
 from Modulos.Flujos import kanban
 from Modulos.Ia import motores
@@ -706,6 +706,17 @@ class AuditoriaEntrada(BaseModel):
     incluir_ui: bool = Field(default=True)
     analizar_con_ia: bool = Field(default=False)
     proveedor: str = Field(default="ollama")
+    ruta_app: str | None = Field(default=None)
+
+
+class ExplorarProyectoEntrada(BaseModel):
+    ruta_app: str | None = Field(default=None)
+    profundidad: int = Field(default=3, ge=1, le=5)
+
+
+class LeerArchivoEntrada(BaseModel):
+    ruta_app: str | None = Field(default=None)
+    ruta_relativa: str = Field(..., min_length=1)
 
 
 class AutoAnalizarEntrada(BaseModel):
@@ -1010,14 +1021,40 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
 
 @app.post("/api/auditoria/ejecutar")
 def ejecutar_auditoria(datos: AuditoriaEntrada | None = None) -> dict[str, Any]:
-    """Ejecuta la auto-auditoria del estudio."""
+    """Ejecuta la auto-auditoria del estudio o de un proyecto externo."""
     datos = datos or AuditoriaEntrada()
     return auditor.ejecutar_auto_auditoria(
         incluir_ui=datos.incluir_ui,
         analizar_con_ia=datos.analizar_con_ia,
         proveedor=datos.proveedor,
         funcion_ia=_consultar_ia,
+        ruta_app=datos.ruta_app,
     )
+
+
+@app.post("/api/codigo/explorar")
+def explorar_proyecto_codigo(datos: ExplorarProyectoEntrada | None = None) -> dict[str, Any]:
+    """Lista carpetas y archivos de un proyecto para inspeccion en solo lectura."""
+    datos = datos or ExplorarProyectoEntrada()
+    return explorador.listar_arbol_proyecto(datos.ruta_app, datos.profundidad)
+
+
+@app.post("/api/codigo/leer-archivo")
+def leer_archivo_codigo(datos: LeerArchivoEntrada) -> dict[str, Any]:
+    """Lee un archivo del proyecto bloqueando rutas sensibles y path traversal."""
+    return explorador.leer_archivo_proyecto(datos.ruta_app, datos.ruta_relativa)
+
+
+@app.get("/api/backend/bd")
+def inspeccionar_bd_backend() -> dict[str, Any]:
+    """Devuelve tablas, columnas y conteo de filas de SQLite."""
+    return explorador.inspeccionar_bd_estudio()
+
+
+@app.get("/api/backend/entorno")
+def estado_entorno_backend() -> dict[str, Any]:
+    """Devuelve diagnostico tecnico del entorno local sin exponer secretos."""
+    return explorador.estado_entorno_tecnico()
 
 
 def _registrar_herramientas_mcp_estudio() -> None:

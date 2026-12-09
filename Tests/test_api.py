@@ -1529,3 +1529,38 @@ def test_diseno_marcas_piezas_activos_y_calendario(tmp_path: Path, monkeypatch) 
 
         assert cliente.delete(f"/api/diseno/piezas/{pieza_id}").status_code == 200
         assert cliente.delete(f"/api/diseno/marcas/{marca_id}").status_code == 200
+
+
+def test_backend_explorador_auditoria_externa_bd_y_entorno(tmp_path: Path, monkeypatch) -> None:
+    """Valida auditoria externa, explorador seguro (bloqueo de .env y ../) e inspeccion de BD/entorno."""
+    (tmp_path / "app.py").write_text("print('hola')", encoding="utf-8")
+    (tmp_path / ".env").write_text("SECRETO=no_debe_verse", encoding="utf-8")
+    db_temporal = tmp_path / "test_entorno.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    with TestClient(app) as cliente:
+        res_exp = cliente.post("/api/codigo/explorar", json={"ruta_app": str(tmp_path)})
+        assert res_exp.status_code == 200
+        assert any(e["ruta"] == "app.py" for e in res_exp.json()["entradas"])
+
+        res_ok = cliente.post("/api/codigo/leer-archivo", json={"ruta_app": str(tmp_path), "ruta_relativa": "app.py"})
+        assert res_ok.status_code == 200 and "hola" in res_ok.json()["contenido"]
+
+        res_env = cliente.post("/api/codigo/leer-archivo", json={"ruta_app": str(tmp_path), "ruta_relativa": ".env"})
+        assert res_env.status_code == 400
+
+        res_trav = cliente.post("/api/codigo/leer-archivo", json={"ruta_app": str(tmp_path), "ruta_relativa": "../algo.txt"})
+        assert res_trav.status_code == 400
+
+        res_aud = cliente.post("/api/auditoria/ejecutar", json={"ruta_app": str(tmp_path), "incluir_ui": False})
+        assert res_aud.status_code == 200 and res_aud.json()["ok"] is True
+
+        res_bd = cliente.get("/api/backend/bd")
+        assert res_bd.status_code == 200
+        assert any(t["nombre"] == "marcas" for t in res_bd.json()["tablas"])
+
+        res_ent = cliente.get("/api/backend/entorno")
+        assert res_ent.status_code == 200
+        assert "python" in res_ent.json() and "herramientas" in res_ent.json()
+        assert "SECRETO=no_debe_verse" not in str(res_ent.json())

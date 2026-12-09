@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   ArrowRight,
   Cpu,
+  FileCode2,
+  Folder,
   FolderGit2,
   FolderTree,
   Layers,
@@ -12,7 +14,9 @@ import {
 } from "lucide-react";
 import {
   autoAnalizarApp,
+  explorarProyectoCodigo,
   generarAppEstructurada,
+  leerArchivoProyectoCodigo,
   obtenerArquetiposApp,
 } from "../../Base/api";
 import { Avanzado, Aviso, Ayuda, Paso } from "../../Base/componentes";
@@ -23,12 +27,14 @@ import {
 import type {
   ArquetipoApp,
   BorradorChat,
+  EntradaArbolProyecto,
   ProveedorCodigo,
   RespuestaAutoAnalisis,
   RespuestaGenerarApp,
+  RespuestaLeerArchivo,
 } from "../../Base/tipos";
 
-type SubPestanaCodigo = "motores" | "automatico";
+type SubPestanaCodigo = "motores" | "automatico" | "explorador";
 
 function claseImpacto(impacto: string): string {
   const normalizado = impacto.trim().toLowerCase();
@@ -66,6 +72,35 @@ export function Codigo({ onEnviarAlChat }: PropsCodigo) {
   const [analizandoAuto, setAnalizandoAuto] = useState(false);
   const [errorAuto, setErrorAuto] = useState<string | null>(null);
   const [resultadoAuto, setResultadoAuto] = useState<RespuestaAutoAnalisis | null>(null);
+
+  // Explorador de codigo
+  const [rutaExplorar, setRutaExplorar] = useState("");
+  const [explorando, setExplorando] = useState(false);
+  const [errorExplorar, setErrorExplorar] = useState<string | null>(null);
+  const [entradasArbol, setEntradasArbol] = useState<EntradaArbolProyecto[]>([]);
+  const [archivoAbierto, setArchivoAbierto] = useState<RespuestaLeerArchivo | null>(null);
+
+  async function manejarExplorar() {
+    setExplorando(true);
+    setErrorExplorar(null);
+    const res = await explorarProyectoCodigo(rutaExplorar || undefined, 3);
+    setExplorando(false);
+    if (!res.ok) {
+      setErrorExplorar(res.error);
+      return;
+    }
+    setEntradasArbol(res.datos.entradas);
+  }
+
+  async function manejarAbrirArchivo(rel: string) {
+    setErrorExplorar(null);
+    const res = await leerArchivoProyectoCodigo(rel, rutaExplorar || undefined);
+    if (!res.ok) {
+      setErrorExplorar(res.error);
+      return;
+    }
+    setArchivoAbierto(res.datos);
+  }
 
   async function cargarDatosCodigo() {
     const resArq = await obtenerArquetiposApp();
@@ -181,6 +216,20 @@ export function Codigo({ onEnviarAlChat }: PropsCodigo) {
           <span className="subtab-texto">
             <strong>2. Inspector Automático</strong>
             <small>Diagnóstico de app, faltantes, mejoras y alcance</small>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={subPestana === "explorador"}
+          className={`subtab-boton ${subPestana === "explorador" ? "activo" : ""}`}
+          onClick={() => setSubPestana("explorador")}
+        >
+          <FolderTree size={18} />
+          <span className="subtab-texto">
+            <strong>3. Explorador de Código</strong>
+            <small>Árbol de archivos y visor seguro en solo lectura</small>
           </span>
         </button>
       </div>
@@ -512,6 +561,75 @@ export function Codigo({ onEnviarAlChat }: PropsCodigo) {
                   <pre className="bloque-codigo bloque-texto">{resultadoAuto.resumen_ia}</pre>
                 </div>
               )}
+            </div>
+          )}
+        </Paso>
+      )}
+
+      {subPestana === "explorador" && (
+        <Paso
+          numero={1}
+          titulo="Explorador de Proyecto (Solo Lectura)"
+          ayuda="Lista archivos de Map_Studio o de cualquier proyecto local y visualiza su código de forma segura."
+        >
+          <div className="barra-acciones-linea">
+            <input
+              className="campo-entrada"
+              style={{ flex: 1 }}
+              value={rutaExplorar}
+              onChange={(e) => setRutaExplorar(e.target.value)}
+              placeholder="Ruta del proyecto (vacío = Map_Studio)"
+            />
+            <button
+              type="button"
+              className="boton-primario"
+              disabled={explorando}
+              onClick={() => void manejarExplorar()}
+            >
+              <FolderTree size={14} />
+              <span>{explorando ? "Cargando..." : "Cargar árbol"}</span>
+            </button>
+          </div>
+
+          {errorExplorar && <Aviso tipo="alerta">{errorExplorar}</Aviso>}
+
+          {entradasArbol.length > 0 && (
+            <div style={{ display: "grid", gridTemplateColumns: "minmax(240px, 1fr) 2fr", gap: 12 }}>
+              <div className="panel-oscuro" style={{ maxHeight: 420, overflowY: "auto", padding: 10 }}>
+                {entradasArbol.map((item) => (
+                  <div key={item.ruta} style={{ paddingLeft: (item.nivel - 1) * 12, marginBottom: 4 }}>
+                    {item.tipo === "dir" ? (
+                      <span className="ayuda-campo" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <Folder size={13} /> {item.ruta.split("/").pop()}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="boton-secundario"
+                        style={{ padding: "3px 8px", fontSize: 12, width: "100%", justifyContent: "flex-start" }}
+                        onClick={() => void manejarAbrirArchivo(item.ruta)}
+                      >
+                        <FileCode2 size={12} />
+                        <span>{item.ruta.split("/").pop()}</span>
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="panel-oscuro" style={{ maxHeight: 420, overflowY: "auto", padding: 10 }}>
+                {archivoAbierto ? (
+                  <>
+                    <div className="barra-acciones-linea">
+                      <code className="celda-mono">{archivoAbierto.ruta}</code>
+                      <span className="etiqueta-item">{archivoAbierto.tamano_bytes} bytes</span>
+                    </div>
+                    <pre className="bloque-codigo">{archivoAbierto.contenido}</pre>
+                  </>
+                ) : (
+                  <Ayuda>Selecciona un archivo del árbol para ver su contenido.</Ayuda>
+                )}
+              </div>
             </div>
           )}
         </Paso>

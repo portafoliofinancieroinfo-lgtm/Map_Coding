@@ -4,6 +4,7 @@ import {
   Code2,
   Compass,
   Cpu,
+  Database,
   Home,
   Kanban,
   LayoutGrid,
@@ -66,6 +67,7 @@ import { Asistente } from "./Modulos/Asistente/Asistente";
 import { MotoresMcp } from "./Modulos/Asistente/MotoresMcp";
 import { Auditoria } from "./Modulos/Auditoria/Auditoria";
 import { Codigo } from "./Modulos/Codigo/Codigo";
+import { EntornoBackend } from "./Modulos/Codigo/EntornoBackend";
 import { Flujos } from "./Modulos/Flujos/Flujos";
 import { ComponentesUi } from "./Modulos/Frontend/ComponentesUi";
 import { LandingsUi } from "./Modulos/Frontend/LandingsUi";
@@ -113,7 +115,7 @@ const SUITES_ESTUDIO: Array<{
     id: "backend_codigo",
     etiqueta: "4. Backend y Código",
     descripcion: "Generador de apps, inspector de proyectos y auto-auditoría",
-    vistas: ["codigo", "auditoria"],
+    vistas: ["codigo", "auditoria", "entorno"],
     vistaDefecto: "codigo",
     icono: Code2,
   },
@@ -223,6 +225,13 @@ const ELEMENTOS_NAV: Array<{
     etiqueta: "Auto-Auditoría",
     subtitulo: "Verifica tests, arquitectura, SQLite y build UI con diagnóstico opcional de IA.",
     icono: ShieldCheck,
+  },
+  {
+    id: "entorno",
+    suite: "backend_codigo",
+    etiqueta: "Entorno y Base de Datos",
+    subtitulo: "Tablas SQLite, probador de endpoints GET y diagnóstico de entorno técnico.",
+    icono: Database,
   },
 ];
 
@@ -769,6 +778,10 @@ export function App() {
 
           <div hidden={vista !== "auditoria"}>
             <Auditoria />
+          </div>
+
+          <div hidden={vista !== "entorno"}>
+            <EntornoBackend />
           </div>
 
           <div hidden={vista !== "asistente"}>

@@ -18,6 +18,7 @@ function clasePuntaje(puntaje: number): string {
 }
 
 export function Auditoria() {
+  const [rutaApp, setRutaApp] = useState("");
   const [incluirUi, setIncluirUi] = useState(true);
   const [analizarConIa, setAnalizarConIa] = useState(false);
   const [proveedor, setProveedor] = useState<ProveedorCodigo>("ollama");
@@ -33,6 +34,7 @@ export function Auditoria() {
         incluir_ui: incluirUi,
         analizar_con_ia: analizarConIa,
         proveedor: analizarConIa ? proveedor : undefined,
+        ruta_app: rutaApp.trim() || undefined,
       });
       if (!res.ok) {
         setError(res.error);
@@ -55,6 +57,19 @@ export function Auditoria() {
         ayuda="Verifica tests backend, fronteras de arquitectura, salud de SQLite y compilación de la interfaz en un solo clic."
       >
         <div className="auditoria-opciones">
+          <div className="campo-grupo" style={{ maxWidth: 420, marginBottom: 8 }}>
+            <label className="campo-etiqueta" htmlFor="audit-ruta-app">
+              Ruta de proyecto (opcional, vacío = Map_Studio)
+            </label>
+            <input
+              id="audit-ruta-app"
+              className="campo-entrada"
+              value={rutaApp}
+              onChange={(e) => setRutaApp(e.target.value)}
+              placeholder="Ej. C:\Proyectos\OtraApp"
+            />
+          </div>
+
           <label className="opcion-checkbox">
             <input
               type="checkbox"

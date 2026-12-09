@@ -23,9 +23,11 @@ import type {
   RespuestaEliminarTarea,
   RespuestaEnviarPublicacion,
   RespuestaEstadoPublicacion,
+  RespuestaExplorarProyecto,
   RespuestaExportarKitWeb,
   RespuestaGenerarApp,
   RespuestaIterarPieza,
+  RespuestaLeerArchivo,
   RespuestaPlanSwarm,
   RespuestaPlantillas,
   RespuestaProcesarClipVertical,
@@ -739,6 +741,27 @@ export function ejecutarAutoAuditoria(
     incluir_ui: datos.incluir_ui ?? true,
     analizar_con_ia: datos.analizar_con_ia ?? false,
     ...(datos.proveedor ? { proveedor: datos.proveedor } : {}),
+    ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
+  });
+}
+
+export function explorarProyectoCodigo(
+  rutaApp?: string,
+  profundidad = 3
+): Promise<ResultadoApi<RespuestaExplorarProyecto>> {
+  return enviarJson<RespuestaExplorarProyecto>("/api/codigo/explorar", {
+    ...(rutaApp?.trim() ? { ruta_app: rutaApp.trim() } : {}),
+    profundidad,
+  });
+}
+
+export function leerArchivoProyectoCodigo(
+  rutaRelativa: string,
+  rutaApp?: string
+): Promise<ResultadoApi<RespuestaLeerArchivo>> {
+  return enviarJson<RespuestaLeerArchivo>("/api/codigo/leer-archivo", {
+    ruta_relativa: rutaRelativa,
+    ...(rutaApp?.trim() ? { ruta_app: rutaApp.trim() } : {}),
   });
 }
 

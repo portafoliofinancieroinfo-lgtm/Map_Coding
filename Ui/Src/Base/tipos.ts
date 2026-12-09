@@ -357,6 +357,7 @@ export interface SolicitudAuditoria {
   incluir_ui?: boolean;
   analizar_con_ia?: boolean;
   proveedor?: string;
+  ruta_app?: string;
 }
 
 export interface RespuestaAuditoria {
@@ -529,4 +530,22 @@ export interface ActivoExportado {
   actualizado_en: string;
   ruta_archivo: string;
   url_descarga: string;
+}
+
+export interface EntradaArbolProyecto {
+  ruta: string;
+  tipo: "dir" | "archivo";
+  nivel: number;
+}
+
+export interface RespuestaExplorarProyecto {
+  raiz: string;
+  entradas: EntradaArbolProyecto[];
+}
+
+export interface RespuestaLeerArchivo {
+  ruta: string;
+  tamano_bytes: number;
+  truncado: boolean;
+  contenido: string;
 }
