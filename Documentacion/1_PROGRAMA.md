@@ -27,8 +27,24 @@ Reglas obligatorias:
 - **FFmpeg + Faster-Whisper:** transcodificacion, extraccion de audio y transcripcion local.
 - **Servidor MCP:** exposicion de herramientas del estudio (`Modulos/Mcp/servidor_mcp.py`).
 
+## Modelos de IA local (Ollama)
+| Modelo | Uso | Tamano | Notas |
+|---|---|---|---|
+| `qwen2.5:7b` | Redaccion: copy de piezas, iteracion con reglas de marca, sintesis de plantillas desde referentes y auto-mejora. Es el modelo por defecto del codigo. | 4,4 GB | Mejor espanol y respeta limites de palabras. ~1,8 s por respuesta con el modelo cargado. |
+| `gemma3:4b` | Vision: analisis de imagenes y capturas de referentes. | 3,3 GB | Acepta imagenes. ~1,0 s por respuesta con el modelo cargado; redaccion en espanol algo menos precisa. |
+
+Instalacion:
+```
+ollama pull qwen2.5:7b
+ollama pull gemma3:4b
+```
+
+Los dos modelos no caben a la vez en los 6 GB de VRAM: hay que descargar uno (`keep_alive=0`) antes de cargar el otro.
+
+Transcripcion: Faster-Whisper con modelo `small` (paquete Python `faster-whisper`, no se instala con Ollama; el modelo se descarga en el primer uso).
+
 ## Modulo Referentes (`Modulos/Referentes`)
 Permite registrar multiples repositorios web locales o URLs de referencia, escanear archivos HTML/CSS reales para extraer tokens de color, fuentes tipograficas y estructura de secciones, y preparar insumos para el agente de tendencias con IA local orientado a generar nuevas plantillas en `Plantillas/`.
 
 ## Gestion de VRAM (RTX 3050 6GB)
-La GPU local dispone de 6 GB de VRAM compartida entre generacion de texto/vision (Ollama) y transcripcion de audio (Faster-Whisper). `Backend/cola_gpu.py` implementa un bloqueo exclusivo (`threading.Lock`) y coordinacion de descarga de modelos (por ejemplo, enviando `keep_alive=0` a Ollama antes de cargar Faster-Whisper) para evitar errores de memoria insuficiente (`OOM`).
+La GPU local dispone de 6 GB de VRAM compartida entre generacion de texto (`qwen2.5:7b`), vision (`gemma3:4b`) y transcripcion de audio (Faster-Whisper). `Backend/cola_gpu.py` implementa un bloqueo exclusivo (`threading.Lock`) y coordinacion de descarga de modelos (por ejemplo, enviando `keep_alive=0` a Ollama antes de cargar Faster-Whisper) para evitar errores de memoria insuficiente (`OOM`).
