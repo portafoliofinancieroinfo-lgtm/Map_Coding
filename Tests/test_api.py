@@ -1057,3 +1057,67 @@ def test_ollama_distingue_modelo_ausente_de_servidor_apagado(monkeypatch) -> Non
 
     monkeypatch.setattr(urllib.request, "urlopen", apagado)
     assert cliente_ollama.ciclo_auto_mejora_estudio(plantillas=[], referentes=[])["estado"] == "ollama_offline"
+
+
+def test_encuadre_rostro_trayectoria_y_expresion() -> None:
+    """La trayectoria suaviza, respeta los limites y la expresion de FFmpeg interpola entre puntos."""
+    from Modulos.Multimedia import encuadre
+
+    tiempos = [i * 0.5 for i in range(20)]
+    centros = [0.2 + 0.6 * i / 19 for i in range(20)]
+    centros[5] = None  # un hueco sin rostro se interpola
+    puntos = encuadre.trayectoria(tiempos, centros, 1920, 1080, 10.0)
+    margen = round(1920 * (1920 / 1080)) - 1080
+    assert puntos[0][0] == 0.0 and puntos[-1][0] == 10.0
+    assert all(0 <= x <= margen for _t, x in puntos) and puntos[-1][1] > puntos[0][1]
+    expr = encuadre.expresion_x(puntos)
+    assert expr.startswith("if(lt(t,") and "(t-" in expr
+
+    assert encuadre.trayectoria(tiempos, [None] * 20, 1920, 1080, 10.0) is None  # sin rostro -> centrado
+    assert encuadre.trayectoria([0.0, 1.0], [0.5, 0.5], 1080, 1920, 1.0) is None  # sin margen horizontal
+    fija = encuadre.trayectoria(tiempos, [0.5] * 20, 1920, 1080, 10.0)
+    assert len(fija) == 1 and encuadre.expresion_x(fija) == f"{fija[0][1]:g}"  # cara quieta -> encuadre fijo
+
+
+def test_encuadre_rostro_mueve_el_recorte_en_ffmpeg(tmp_path: Path, monkeypatch) -> None:
+    """Con una trayectoria de izquierda a derecha, el primer y el ultimo fotograma del 9:16 difieren."""
+    import subprocess
+
+    from Modulos.Multimedia import encuadre
+
+    origen = tmp_path / "horizontal.mp4"
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=10:duration=4",
+         "-pix_fmt", "yuv420p", str(origen)],
+        check=True,
+    )
+    tiempos = [i * 0.5 for i in range(8)]
+    monkeypatch.setattr(encuadre, "detectar_centros", lambda *_a: (tiempos, [0.2 + 0.6 * i / 7 for i in range(8)]))
+    filtro, nota = encuadre.filtro_rostro(origen)
+    assert filtro and "x='" in filtro and "8 de 8" in nota
+
+    monkeypatch.setattr(rutas, "EXPORTACIONES", tmp_path / "exp")
+    resultado = procesador.procesar_clip_vertical(str(origen), quemar_subtitulos=False, encuadre="rostro")
+    assert resultado["ok"] and resultado["encuadre"] == "rostro"
+
+    def fotograma(segundo: float) -> bytes:
+        return subprocess.run(
+            ["ffmpeg", "-loglevel", "error", "-ss", str(segundo), "-i", resultado["ruta_salida"], "-frames:v", "1",
+             "-vf", "scale=108:192,format=gray", "-f", "rawvideo", "-"],
+            capture_output=True, check=True,
+        ).stdout
+
+    assert len(fotograma(0.1)) == 108 * 192 and fotograma(0.1) != fotograma(3.5)
+
+    centrado = procesador.procesar_clip_vertical(str(origen), quemar_subtitulos=False, encuadre="centro")
+    assert centrado["encuadre"] == "centro"
+
+    monkeypatch.undo()  # detector real: el patron de prueba no tiene caras, asi que cae al recorte centrado
+    monkeypatch.setattr(rutas, "EXPORTACIONES", tmp_path / "exp")
+    sin_cara = procesador.procesar_clip_vertical(str(origen), quemar_subtitulos=False, encuadre="rostro")
+    assert sin_cara["ok"] and sin_cara["encuadre"] == "centro" and "centrado" in sin_cara["nota_encuadre"]
+    try:
+        procesador.procesar_clip_vertical(str(origen), encuadre="bento")
+        raise AssertionError("debio rechazar la estrategia")
+    except ValueError:
+        pass

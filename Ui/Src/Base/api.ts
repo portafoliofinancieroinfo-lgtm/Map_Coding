@@ -581,6 +581,7 @@ export function procesarClipVertical(
       : {}),
     ...(entrada.modelo_whisper ? { modelo_whisper: entrada.modelo_whisper } : {}),
     ...(entrada.idioma ? { idioma: entrada.idioma } : {}),
+    ...(entrada.encuadre ? { encuadre: entrada.encuadre } : {}),
   };
   return enviarJson<RespuestaProcesarClipVertical>("/api/multimedia/procesar", carga);
 }

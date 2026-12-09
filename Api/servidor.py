@@ -148,6 +148,7 @@ class ProcesarMultimediaEntrada(BaseModel):
     ruta_portada: str | None = Field(default=None)
     modelo_whisper: Literal["tiny", "base", "small", "medium"] = Field(default="small")
     idioma: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
+    encuadre: Literal["centro", "rostro"] = Field(default="centro")
 
 
 class ExportarWebEntrada(BaseModel):
@@ -474,6 +475,7 @@ def procesar_multimedia(datos: ProcesarMultimediaEntrada) -> dict[str, Any]:
         ruta_portada=datos.ruta_portada,
         modelo_whisper=datos.modelo_whisper,
         idioma=datos.idioma,
+        encuadre=datos.encuadre,
         modelo_ollama_previo=configuracion.MODELO_REDACCION_DEFECTO,
     )
 

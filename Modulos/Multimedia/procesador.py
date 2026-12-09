@@ -9,6 +9,7 @@ import subprocess
 from typing import Any
 
 from Backend import cola_gpu, rutas
+from Modulos.Multimedia import encuadre as encuadre_rostro
 
 
 def verificar_ffmpeg() -> bool:
@@ -110,9 +111,13 @@ def _construir_comando_vertical(
     salida: Path,
     ruta_ass: Path | None,
     ruta_portada: Path | None,
+    filtro_recorte: str | None = None,
 ) -> list[str]:
-    """Construye el comando FFmpeg para recorte 9:16 (1080x1920), subtitulos y portada."""
-    filtros = ["scale=1080:1920:force_original_aspect_ratio=increase", "crop=1080:1920"]
+    """Construye el comando FFmpeg para recorte 9:16 (1080x1920), subtitulos y portada.
+
+    filtro_recorte reemplaza el recorte centrado (p. ej. el que sigue al rostro).
+    """
+    filtros = [filtro_recorte] if filtro_recorte else ["scale=1080:1920:force_original_aspect_ratio=increase", "crop=1080:1920"]
     if ruta_ass is not None:
         ruta_ass_escapada = str(ruta_ass).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
         filtros.append(f"ass='{ruta_ass_escapada}'")
@@ -206,12 +211,15 @@ def procesar_clip_vertical(
     ruta_portada: str | None = None,
     modelo_whisper: str = "small",
     idioma: str | None = None,
+    encuadre: str = "centro",
     modelo_ollama_previo: str | None = None,
 ) -> dict[str, Any]:
     """Prepara y ejecuta el recorte 9:16 (1080x1920) con subtitulos ASS y portada opcional."""
     if not ruta_video or not ruta_video.strip():
         raise ValueError("La ruta del video no puede estar vacia.")
 
+    if encuadre not in ("centro", "rostro"):
+        raise ValueError("encuadre debe ser 'centro' o 'rostro'.")
     origen = Path(ruta_video)
     if not origen.is_file():
         raise FileNotFoundError(f"No existe el archivo de video: {origen}")
@@ -241,6 +249,19 @@ def procesar_clip_vertical(
             "comando_ffmpeg": comando,
             "comando_texto": subprocess.list2cmdline(comando),
         }
+
+    encuadre_aplicado, nota_encuadre = "centro", None
+    if encuadre == "rostro":
+        filtro_recorte, nota_encuadre = encuadre_rostro.filtro_rostro(origen)
+        if filtro_recorte:
+            encuadre_aplicado = "rostro"
+            comando = _construir_comando_vertical(
+                origen=origen,
+                salida=salida_video,
+                ruta_ass=ruta_ass,
+                ruta_portada=portada_path,
+                filtro_recorte=filtro_recorte,
+            )
 
     if quemar_subtitulos and ruta_ass is not None:
         with cola_gpu.cola_gpu.turno_gpu("faster_whisper", modelo_ollama_previo=modelo_ollama_previo):
@@ -273,6 +294,8 @@ def procesar_clip_vertical(
     return {
         "ok": True,
         "estado": "completado",
+        "encuadre": encuadre_aplicado,
+        "nota_encuadre": nota_encuadre,
         "ruta_salida": str(salida_video),
         "ruta_subtitulos": str(ruta_ass) if ruta_ass else None,
         "comando_ffmpeg": comando,

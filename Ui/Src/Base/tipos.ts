@@ -163,6 +163,7 @@ export interface EstadoMultimedia {
 }
 
 export type ModeloWhisper = "tiny" | "base" | "small" | "medium";
+export type EncuadreClip = "centro" | "rostro";
 
 export interface SolicitudProcesarClipVertical {
   ruta_video: string;
@@ -170,10 +171,13 @@ export interface SolicitudProcesarClipVertical {
   ruta_portada?: string;
   modelo_whisper?: ModeloWhisper;
   idioma?: string;
+  encuadre?: EncuadreClip;
 }
 
 export interface RespuestaProcesarClipVertical {
   estado?: string;
+  encuadre?: EncuadreClip;
+  nota_encuadre?: string | null;
   procesado?: boolean;
   ruta_salida?: string;
   comando_ffmpeg?: string;

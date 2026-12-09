@@ -18,6 +18,7 @@ import {
 } from "../../Base/api";
 import type {
   EstadoMultimedia,
+  EncuadreClip,
   ModeloWhisper,
   RespuestaProcesarClipVertical,
   SaludServidor,
@@ -29,6 +30,7 @@ interface PropsMediaLab {
 
 export function MediaLab({ salud }: PropsMediaLab) {
   const [idiomaWhisper, setIdiomaWhisper] = useState("es");
+  const [encuadre, setEncuadre] = useState<EncuadreClip>("rostro");
   const [modeloWhisper, setModeloWhisper] = useState<ModeloWhisper>("small");
 
   const [estadoMedia, setEstadoMedia] = useState<EstadoMultimedia | null>(null);
@@ -76,6 +78,7 @@ export function MediaLab({ salud }: PropsMediaLab) {
       ruta_portada: rutaPortada.trim() ? rutaPortada : undefined,
       modelo_whisper: modeloWhisper,
       idioma: idiomaWhisper,
+      encuadre,
     });
 
     setProcesando(false);
@@ -98,6 +101,20 @@ export function MediaLab({ salud }: PropsMediaLab) {
           <p style={{ margin: 0, fontSize: "13px", color: "var(--color-texto-frio)", lineHeight: 1.5 }}>
             Reencuadre automatico de clips 16:9 hacia formato TikTok y Reels con seguimiento de sujeto.
           </p>
+          <div className="campo-grupo">
+            <label className="campo-etiqueta" htmlFor="media-encuadre">
+              Estrategia de encuadre
+            </label>
+            <select
+              id="media-encuadre"
+              className="campo-select"
+              value={encuadre}
+              onChange={(evento) => setEncuadre(evento.target.value as EncuadreClip)}
+            >
+              <option value="rostro">Seguimiento de rostro</option>
+              <option value="centro">Centro geometrico</option>
+            </select>
+          </div>
           <div
             style={{
               padding: "10px 12px",
@@ -108,7 +125,7 @@ export function MediaLab({ salud }: PropsMediaLab) {
               color: "var(--color-acento-suave)",
             }}
           >
-            Salida: 1080x1920 (recorte centrado)
+            Salida: 1080x1920 ({encuadre === "rostro" ? "sigue al rostro" : "recorte centrado"})
           </div>
         </article>
 
@@ -408,6 +425,13 @@ export function MediaLab({ salud }: PropsMediaLab) {
             {resultadoProceso.ruta_salida && (
               <div style={{ fontFamily: "var(--fuente-mono)", color: "var(--color-texto-frio)" }}>
                 Salida: {resultadoProceso.ruta_salida}
+              </div>
+            )}
+
+            {resultadoProceso.encuadre && (
+              <div style={{ color: "var(--color-texto-frio)" }}>
+                Encuadre aplicado: <strong>{resultadoProceso.encuadre}</strong>
+                {resultadoProceso.nota_encuadre ? ` - ${resultadoProceso.nota_encuadre}` : ""}
               </div>
             )}
 

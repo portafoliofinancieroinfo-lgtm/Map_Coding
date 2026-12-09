@@ -36,7 +36,7 @@ Reglas obligatorias:
 - La API solo atiende peticiones con Host `localhost`/`127.0.0.1` (defensa contra DNS rebinding); los codigos de plantilla solo admiten `[A-Za-z0-9_-]`; los webhooks n8n deben ser `http(s)`.
 - Publicacion real: el archivo (`ruta_archivo`) solo puede estar en la carpeta de exportaciones de Map_Studio (png/jpg/webp o mp4/mov/webm, max 256 MB). El texto de limites por canal esta en la seccion Publicacion.
 - El servidor MCP por stdio (`python -m Api.mcp_stdio`) expone las 6 herramientas del estudio; las notificaciones JSON-RPC no reciben respuesta.
-- Transcripcion: Media Lab recorta siempre centrado; la estrategia de encuadre por rostro no esta implementada.
+- Encuadre por rostro (`Modulos/Multimedia/encuadre.py`): muestrea el video (max 120 fotogramas), detecta caras con OpenCV (Haar frontal, `opencv-python-headless` 4.x), suaviza la trayectoria y recorta 9:16 siguiendo a la cara mayor. Limitaciones: solo rostros frontales, un solo sujeto (el mas grande) y sin seguimiento vertical; si no detecta ninguna cara cae al recorte centrado y lo indica en `nota_encuadre`. Probado con video sintetico (mecanica de FFmpeg y respaldo); falta validarlo con un video real con personas. `encuadre` acepta `centro` (por defecto en la API) o `rostro` (por defecto en Media Lab).
 
 ## Arranque
 - **`Abrir Map_Studio.exe`** (codigo en `Abrir_Map_Studio.cs`): levanta la API en `http://127.0.0.1:8765` sin ventana y abre el navegador; la API sirve la interfaz compilada de `Ui/dist`.
