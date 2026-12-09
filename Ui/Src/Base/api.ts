@@ -836,6 +836,14 @@ export async function listarExportaciones(): Promise<RespuestaListarExportacione
   }
 }
 
+export const MODELO_REDACCION = "qwen2.5:7b";
+
+/** Prefiere el modelo de redaccion si esta instalado; Ollama lista alfabeticamente y gemma3 saldria primero. */
+export function elegirModeloRedaccion(instalados: string[] | undefined): string {
+  if (!instalados || instalados.length === 0) return MODELO_REDACCION;
+  return instalados.includes(MODELO_REDACCION) ? MODELO_REDACCION : instalados[0];
+}
+
 export interface MotorIA {
   id: string;
   nombre: string;

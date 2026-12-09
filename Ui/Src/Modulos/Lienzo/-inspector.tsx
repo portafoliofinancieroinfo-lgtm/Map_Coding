@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { elegirModeloRedaccion } from "../../Base/api";
 import type {
   EscalaDispositivoExportacion,
   EstadoOllama,
@@ -272,7 +273,7 @@ export function InspectorLienzo({
                 whiteSpace: "nowrap",
               }}
             >
-              Modelo: {modelosDetectados[0]}
+              Modelo: {elegirModeloRedaccion(modelosDetectados)}
             </div>
           )}
 

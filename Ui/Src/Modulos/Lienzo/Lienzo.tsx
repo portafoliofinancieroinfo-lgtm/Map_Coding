@@ -13,6 +13,7 @@ import {
   generarCopyIA,
   iterarPiezaIA,
   listarExportaciones,
+  elegirModeloRedaccion,
   obtenerEstadoOllama,
   validarReglasMarca,
   type EscalaDispositivoExportacion,
@@ -108,7 +109,7 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
       tema: temaIA.trim(),
       formato: pieza.formato,
       tono: "directo",
-      modelo: estadoOllama?.modelos_instalados?.[0] || "qwen2.5:7b",
+      modelo: elegirModeloRedaccion(estadoOllama?.modelos_instalados),
     });
 
     setGenerandoCopy(false);
@@ -138,7 +139,7 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
       formato: pieza.formato,
       tono: "directo",
       max_intentos: 3,
-      modelo: estadoOllama?.modelos_instalados?.[0] || "qwen2.5:7b",
+      modelo: elegirModeloRedaccion(estadoOllama?.modelos_instalados),
     });
 
     setIterandoIA(false);
