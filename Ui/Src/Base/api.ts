@@ -18,11 +18,13 @@ import type {
   PiezaGuardada,
   PlantillaEstudio,
   ReferenciaRedSocial,
+  ReferenteArquitectura,
   ReferenteWeb,
   RespuestaAsistente,
   RespuestaAuditoria,
   RespuestaAutoAnalisis,
   RespuestaAutoIterarEstudio,
+  RespuestaCompararArquitecturas,
   RespuestaConsultarCodigo,
   RespuestaEjecutarSwarm,
   RespuestaEliminarTarea,
@@ -397,6 +399,56 @@ export function eliminarReferenciaRed(
 ): Promise<ResultadoApi<{ eliminada: boolean; id: number }>> {
   return llamarApi<{ eliminada: boolean; id: number }>(
     `/api/diseno/referencias-redes/${referenciaId}`,
+    { method: "DELETE" }
+  );
+}
+
+export async function listarReferentesArquitectura(
+  tipoProyecto?: string
+): Promise<ResultadoApi<ReferenteArquitectura[]>> {
+  const sufijo = tipoProyecto?.trim()
+    ? `?tipo_proyecto=${encodeURIComponent(tipoProyecto.trim())}`
+    : "";
+  const res = await llamarApi<{ referentes: ReferenteArquitectura[] }>(
+    `/api/codigo/referentes-arquitectura${sufijo}`
+  );
+  return transformar(res, (crudo) => (Array.isArray(crudo.referentes) ? crudo.referentes : []));
+}
+
+export function compararArquitecturasCodigo(
+  tipoProyecto: string,
+  escenario: string
+): Promise<ResultadoApi<RespuestaCompararArquitecturas>> {
+  const params = new URLSearchParams({ tipo_proyecto: tipoProyecto, escenario });
+  return llamarApi<RespuestaCompararArquitecturas>(
+    `/api/codigo/referentes-arquitectura/comparar?${params.toString()}`
+  );
+}
+
+export async function crearReferenteArquitectura(entrada: {
+  nombre: string;
+  tipo_proyecto: string;
+  patron: string;
+  estructura: string[];
+  capas: string[];
+  patrones: string[];
+  ventajas: string[];
+  desventajas: string[];
+  cuando_usar: string;
+  etiquetas?: string[];
+}): Promise<ResultadoApi<ReferenteArquitectura>> {
+  const res = await enviarJson<{ referente: ReferenteArquitectura }>(
+    "/api/codigo/referentes-arquitectura",
+    entrada
+  );
+  return transformar(res, (crudo) => crudo.referente);
+}
+
+export function eliminarReferenteArquitectura(
+  refId: number
+): Promise<ResultadoApi<{ eliminada: boolean; id: number }>> {
+  return llamarApi<{ eliminada: boolean; id: number }>(
+    `/api/codigo/referentes-arquitectura/${refId}`,
     { method: "DELETE" }
   );
 }

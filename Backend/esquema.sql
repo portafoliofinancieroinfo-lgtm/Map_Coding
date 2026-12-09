@@ -128,3 +128,19 @@ CREATE TABLE IF NOT EXISTS referencias_redes (
     notas TEXT NOT NULL DEFAULT '',
     creado_en TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS referentes_arquitectura (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre TEXT NOT NULL,
+    tipo_proyecto TEXT NOT NULL,
+    patron TEXT NOT NULL,
+    estructura_json TEXT NOT NULL DEFAULT '[]',
+    capas_json TEXT NOT NULL DEFAULT '[]',
+    patrones_json TEXT NOT NULL DEFAULT '[]',
+    ventajas_json TEXT NOT NULL DEFAULT '[]',
+    desventajas_json TEXT NOT NULL DEFAULT '[]',
+    cuando_usar TEXT NOT NULL DEFAULT '',
+    etiquetas_json TEXT NOT NULL DEFAULT '[]',
+    es_base INTEGER NOT NULL DEFAULT 0,
+    creado_en TEXT NOT NULL DEFAULT (datetime('now'))
+);

@@ -18,7 +18,17 @@ from pydantic import BaseModel, Field, field_validator
 from Backend.formatos import FORMATOS_REDES
 from Backend import base_datos, cola_gpu, colores, configuracion, rutas
 from Modulos.Auditoria import auditor
-from Modulos.Codigo import agente_stream, asistente_router, explorador, generador, historial_chat, inspector_app, orquestador_swarm, proveedores_ia
+from Modulos.Codigo import (
+    agente_stream,
+    asistente_router,
+    explorador,
+    generador,
+    historial_chat,
+    inspector_app,
+    orquestador_swarm,
+    proveedores_ia,
+    referentes_arquitectura,
+)
 from Modulos.Diseno import gestor_plantillas, marcas_piezas, tendencias_redes, tokens
 from Modulos.Flujos import kanban
 from Modulos.Ia import motores
@@ -945,6 +955,63 @@ def obtener_proveedores_codigo() -> dict[str, Any]:
 def obtener_modelos_ollama() -> dict[str, Any]:
     """Lista los modelos locales instalados en Ollama."""
     return {"modelos": proveedores_ia.listar_modelos_ollama()}
+
+
+class ReferenteArquitecturaEntrada(BaseModel):
+    nombre: str = Field(..., min_length=1)
+    tipo_proyecto: str = Field(..., min_length=1)
+    patron: str = Field(..., min_length=1)
+    estructura: list[str] = Field(default_factory=list)
+    capas: list[str] = Field(default_factory=list)
+    patrones: list[str] = Field(default_factory=list)
+    ventajas: list[str] = Field(default_factory=list)
+    desventajas: list[str] = Field(default_factory=list)
+    cuando_usar: str = Field(default="")
+    etiquetas: list[str] = Field(default_factory=list)
+
+
+@app.get("/api/codigo/referentes-arquitectura")
+def listar_referentes_arquitectura_endpoint(tipo_proyecto: str | None = None) -> dict[str, Any]:
+    """Lista referentes de arquitectura de codigo (sin codigo fuente completo)."""
+    return {
+        "referentes": referentes_arquitectura.listar_referentes_arquitectura(tipo_proyecto),
+        "tipos_proyecto": list(referentes_arquitectura.TIPOS_PROYECTO),
+        "escenarios": list(referentes_arquitectura.ESCENARIOS),
+    }
+
+
+@app.get("/api/codigo/referentes-arquitectura/comparar")
+def comparar_referentes_arquitectura_endpoint(
+    tipo_proyecto: str = "api_backend",
+    escenario: str = "equilibrado",
+) -> dict[str, Any]:
+    """Compara opciones arquitectonicas para un tipo de proyecto y recomienda la mejor segun escenario."""
+    return referentes_arquitectura.comparar_arquitecturas(tipo_proyecto, escenario)
+
+
+@app.post("/api/codigo/referentes-arquitectura", status_code=201)
+def crear_referente_arquitectura_endpoint(datos: ReferenteArquitecturaEntrada) -> dict[str, Any]:
+    """Registra un nuevo referente de arquitectura (solo estructura y criterios)."""
+    return {
+        "referente": referentes_arquitectura.crear_referencia_arquitectura(
+            nombre=datos.nombre,
+            tipo_proyecto=datos.tipo_proyecto,
+            patron=datos.patron,
+            estructura=datos.estructura,
+            capas=datos.capas,
+            patrones=datos.patrones,
+            ventajas=datos.ventajas,
+            desventajas=datos.desventajas,
+            cuando_usar=datos.cuando_usar,
+            etiquetas=datos.etiquetas,
+        )
+    }
+
+
+@app.delete("/api/codigo/referentes-arquitectura/{ref_id}")
+def eliminar_referente_arquitectura_endpoint(ref_id: int) -> dict[str, Any]:
+    """Elimina un referente de arquitectura."""
+    return referentes_arquitectura.eliminar_referencia_arquitectura(ref_id)
 
 
 @app.get("/api/codigo/arquetipos")

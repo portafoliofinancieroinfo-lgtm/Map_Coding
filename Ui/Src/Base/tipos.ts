@@ -13,6 +13,7 @@ export type VistaEstudio =
   | "publicacion"
   | "tendencias_redes"
   | "codigo"
+  | "referentes_arquitectura"
   | "auditoria"
   | "entorno";
 
@@ -192,6 +193,42 @@ export interface ReferenciaRedSocial {
   etiquetas: string[];
   notas: string;
   creado_en: string;
+}
+
+export type TipoProyectoArquitectura =
+  | "api_backend"
+  | "frontend_spa"
+  | "fullstack_local"
+  | "automatizacion_cli";
+
+export type EscenarioArquitectura =
+  | "mvp_rapido"
+  | "equilibrado"
+  | "alta_complejidad"
+  | "equipo_grande";
+
+export interface ReferenteArquitectura {
+  id: number;
+  nombre: string;
+  tipo_proyecto: TipoProyectoArquitectura | string;
+  patron: string;
+  estructura: string[];
+  capas: string[];
+  patrones: string[];
+  ventajas: string[];
+  desventajas: string[];
+  cuando_usar: string;
+  etiquetas: string[];
+  es_base: boolean;
+  creado_en?: string;
+}
+
+export interface RespuestaCompararArquitecturas {
+  tipo_proyecto: string;
+  escenario: string;
+  recomendada: ReferenteArquitectura | null;
+  motivo_recomendacion: string;
+  opciones: ReferenteArquitectura[];
 }
 
 export interface TareaFlujo {

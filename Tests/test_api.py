@@ -1990,3 +1990,58 @@ def test_tendencias_diseno_y_referencias_redes(tmp_path: Path, monkeypatch) -> N
         r_del = cliente.delete(f"/api/diseno/referencias-redes/{ref_yt['id']}")
         assert r_del.status_code == 200
         assert r_del.json()["eliminada"] is True
+
+
+def test_referentes_arquitectura_y_comparador(tmp_path: Path, monkeypatch) -> None:
+    """Valida catalogo base, comparador con recomendacion y CRUD de referentes de arquitectura."""
+    db_temporal = tmp_path / "test_arq_refs.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    with TestClient(app) as cliente:
+        r_lista = cliente.get("/api/codigo/referentes-arquitectura")
+        assert r_lista.status_code == 200
+        refs = r_lista.json()["referentes"]
+        assert len(refs) >= 8
+        assert all("estructura" in r and "capas" in r and "patrones" in r for r in refs)
+
+        r_comp_eq = cliente.get(
+            "/api/codigo/referentes-arquitectura/comparar",
+            params={"tipo_proyecto": "api_backend", "escenario": "equilibrado"},
+        )
+        assert r_comp_eq.status_code == 200
+        assert r_comp_eq.json()["recomendada"]["patron"] == "monolito_modular"
+        assert r_comp_eq.json()["motivo_recomendacion"]
+
+        r_comp_hc = cliente.get(
+            "/api/codigo/referentes-arquitectura/comparar",
+            params={"tipo_proyecto": "api_backend", "escenario": "alta_complejidad"},
+        )
+        assert r_comp_hc.status_code == 200
+        assert r_comp_hc.json()["recomendada"]["patron"] == "hexagonal"
+
+        r_nuevo = cliente.post(
+            "/api/codigo/referentes-arquitectura",
+            json={
+                "nombre": "Micro-nucleo Plugins",
+                "tipo_proyecto": "api_backend",
+                "patron": "microkernel",
+                "estructura": ["core/", "plugins/"],
+                "capas": ["Nucleo", "Extensiones"],
+                "patrones": ["Plugin Registry"],
+                "ventajas": ["Extensible sin tocar nucleo"],
+                "desventajas": ["Requiere contrato de plugins"],
+                "cuando_usar": "Cuando terceros anaden conectores.",
+            },
+        )
+        assert r_nuevo.status_code == 201
+        nuevo_id = r_nuevo.json()["referente"]["id"]
+
+        assert cliente.post(
+            "/api/codigo/referentes-arquitectura",
+            json={"nombre": "X", "tipo_proyecto": "desconocido", "patron": "x"},
+        ).status_code == 400
+
+        r_del = cliente.delete(f"/api/codigo/referentes-arquitectura/{nuevo_id}")
+        assert r_del.status_code == 200
+        assert r_del.json()["eliminada"] is True

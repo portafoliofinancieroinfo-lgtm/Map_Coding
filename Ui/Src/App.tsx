@@ -6,6 +6,7 @@ import {
   Database,
   Home,
   Kanban,
+  Layers,
   LayoutGrid,
   LayoutTemplate,
   Loader2,
@@ -68,6 +69,7 @@ import { Asistente } from "./Modulos/Asistente/Asistente";
 import { Auditoria } from "./Modulos/Auditoria/Auditoria";
 import { Codigo } from "./Modulos/Codigo/Codigo";
 import { EntornoBackend } from "./Modulos/Codigo/EntornoBackend";
+import { ReferentesArquitectura } from "./Modulos/Codigo/ReferentesArquitectura";
 import { TendenciasRedes } from "./Modulos/Diseno/TendenciasRedes";
 import { Flujos } from "./Modulos/Flujos/Flujos";
 import { ComponentesUi } from "./Modulos/Frontend/ComponentesUi";
@@ -116,8 +118,8 @@ const SUITES_ESTUDIO: Array<{
   {
     id: "backend_codigo",
     etiqueta: "4. Backend y Código",
-    descripcion: "Generador de apps, inspector de proyectos y auto-auditoría",
-    vistas: ["codigo", "auditoria", "entorno"],
+    descripcion: "Generador de apps, referentes de arquitectura, inspector y auto-auditoría",
+    vistas: ["codigo", "referentes_arquitectura", "auditoria", "entorno"],
     vistaDefecto: "codigo",
     icono: Code2,
   },
@@ -227,6 +229,13 @@ const ELEMENTOS_NAV: Array<{
     etiqueta: "Proyectos y Código",
     subtitulo: "Generador de apps estructuradas e inspector automático de repositorios.",
     icono: Code2,
+  },
+  {
+    id: "referentes_arquitectura",
+    suite: "backend_codigo",
+    etiqueta: "Arquitecturas",
+    subtitulo: "Tarjetas de referentes de arquitectura, comparador y recomendación por tipo de proyecto.",
+    icono: Layers,
   },
   {
     id: "auditoria",
@@ -797,6 +806,10 @@ export function App() {
 
           <div hidden={vista !== "codigo"}>
             <Codigo onEnviarAlChat={enviarAlChat} />
+          </div>
+
+          <div hidden={vista !== "referentes_arquitectura"}>
+            <ReferentesArquitectura />
           </div>
 
           <div hidden={vista !== "publicacion"}>
