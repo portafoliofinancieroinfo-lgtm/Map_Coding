@@ -752,3 +752,22 @@ def test_capturar_sitio_web_detecta_pagina_de_bloqueo() -> None:
             ingestor.capturar_sitio_web("data:text/html,<title>Attention Required! | Cloudflare</title>")
     except Exception as exc:
         pytest.skip(f"Chromium no disponible: {exc}")
+
+
+def test_decodificar_audio_a_float32_16k(tmp_path: Path) -> None:
+    import shutil
+    import subprocess
+
+    import pytest
+
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("FFmpeg no disponible")
+    pytest.importorskip("numpy")
+    tono = tmp_path / "tono.wav"
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", str(tono)],
+        check=True,
+    )
+    audio = procesador._decodificar_audio(tono)
+    assert str(audio.dtype) == "float32"
+    assert abs(len(audio) - 16000) < 200  # 1 s a 16 kHz mono

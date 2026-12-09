@@ -169,6 +169,36 @@ def extraer_audio_wav(ruta_video: str | Path, ruta_salida: str | Path) -> dict[s
     return {"ok": True, "estado": "completado", "ruta_salida": str(destino)}
 
 
+def _decodificar_audio(ruta: str | Path) -> Any:
+    """Decodifica cualquier audio/video a float32 mono 16 kHz con FFmpeg para faster-whisper.
+
+    faster-whisper 1.2.x falla al abrir archivos con av>=19 (metadata_errors); pasarle el array evita av.
+    """
+    import numpy as np  # type: ignore
+
+    resultado = subprocess.run(
+        ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(ruta), "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
+        capture_output=True,
+        check=True,
+    )
+    return np.frombuffer(resultado.stdout, dtype=np.float32)
+
+
+def _transcribir_whisper(modelo_whisper: str, audio: Any) -> tuple[list[Any], Any, str]:
+    """Transcribe con faster-whisper en GPU y, si faltan las librerias CUDA, repite en CPU."""
+    from faster_whisper import WhisperModel  # type: ignore
+
+    for dispositivo, tipo in (("cuda", "float16"), ("cpu", "int8")):
+        try:
+            modelo = WhisperModel(modelo_whisper, device=dispositivo, compute_type=tipo)
+            segmentos, info = modelo.transcribe(audio, beam_size=5)
+            return list(segmentos), info, dispositivo
+        except RuntimeError:
+            if dispositivo == "cpu":
+                raise
+    raise RuntimeError("sin dispositivo de transcripcion")  # inalcanzable, satisface al tipador
+
+
 def transcribir_audio(
     ruta_audio: str | Path,
     modelo_whisper: str = "small",
@@ -190,13 +220,13 @@ def transcribir_audio(
                 "texto": "",
             }
 
-        modelo = WhisperModel(modelo_whisper, device="cuda", compute_type="float16")
-        segmentos, info = modelo.transcribe(str(origen), beam_size=5)
+        segmentos, info, dispositivo = _transcribir_whisper(modelo_whisper, _decodificar_audio(origen))
         texto = " ".join(seg.text.strip() for seg in segmentos).strip()
         return {
             "ok": True,
             "estado": "completado",
             "idioma": getattr(info, "language", "es"),
+            "dispositivo": dispositivo,
             "texto": texto,
         }
 
@@ -258,8 +288,7 @@ def procesar_clip_vertical(
                     "comando_texto": subprocess.list2cmdline(comando),
                 }
 
-            modelo = WhisperModel(modelo_whisper, device="cuda", compute_type="float16")
-            segmentos_raw, _info = modelo.transcribe(str(audio_tmp), beam_size=5)
+            segmentos_raw, _info, _dispositivo = _transcribir_whisper(modelo_whisper, _decodificar_audio(audio_tmp))
             segmentos = [
                 {
                     "inicio": float(getattr(seg, "start", 0.0)),

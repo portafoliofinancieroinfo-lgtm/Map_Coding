@@ -9,6 +9,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from Backend import base_datos, cola_gpu, rutas
@@ -557,3 +558,7 @@ def _registrar_herramientas_mcp_estudio() -> None:
 
 
 _registrar_herramientas_mcp_estudio()
+
+_dir_ui_dist = rutas.RAIZ / "Ui" / "dist"
+if _dir_ui_dist.is_dir():
+    app.mount("/", StaticFiles(directory=str(_dir_ui_dist), html=True), name="ui_estatica")
