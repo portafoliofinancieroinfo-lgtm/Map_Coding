@@ -1,6 +1,8 @@
 """Servidor HTTP FastAPI de Map_Studio."""
 
+import asyncio
 from contextlib import asynccontextmanager
+import json
 from pathlib import Path
 import re
 from typing import Any, Literal
@@ -9,14 +11,14 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from Backend.formatos import FORMATOS_REDES
 from Backend import base_datos, cola_gpu, colores, configuracion, rutas
 from Modulos.Auditoria import auditor
-from Modulos.Codigo import asistente_router, explorador, generador, historial_chat, inspector_app, orquestador_swarm, proveedores_ia
+from Modulos.Codigo import agente_stream, asistente_router, explorador, generador, historial_chat, inspector_app, orquestador_swarm, proveedores_ia
 from Modulos.Diseno import gestor_plantillas, marcas_piezas, tokens
 from Modulos.Flujos import kanban
 from Modulos.Ia import motores
@@ -835,6 +837,162 @@ def _asistente_respuesta(
     if conversacion_id is not None:
         salida["conversacion_id"] = conversacion_id
     return salida
+
+
+_CONFIRMACIONES_PENDIENTES: dict[str, asyncio.Future[bool]] = {}
+
+
+class ConfirmarAccionEntrada(BaseModel):
+    aprobar: bool
+
+
+class ChatStreamEntrada(BaseModel):
+    mensaje: str = Field(..., min_length=1)
+    conversacion_id: int | None = Field(default=None)
+    proveedor: str = Field(default="ollama")
+    modelo: str | None = Field(default=None)
+    modulo: str | None = Field(default=None)
+    sistema_prompt: str | None = Field(default=None)
+    auto_aprobar: bool = Field(default=False)
+
+
+@app.post("/api/chat/confirmar/{confirmacion_id}")
+def confirmar_accion_chat(confirmacion_id: str, datos: ConfirmarAccionEntrada) -> dict[str, Any]:
+    """Resuelve una solicitud pendiente de confirmacion de herramienta de escritura."""
+    fut = _CONFIRMACIONES_PENDIENTES.get(confirmacion_id)
+    if fut is None or fut.done():
+        raise HTTPException(status_code=404, detail="Confirmacion no encontrada o ya resuelta.")
+    fut.set_result(bool(datos.aprobar))
+    return {"ok": True, "id": confirmacion_id, "aprobada": bool(datos.aprobar)}
+
+
+@app.post("/api/chat/stream")
+async def chat_stream_endpoint(datos: ChatStreamEntrada):
+    """Ejecuta el agente con Tool Calling y devuelve eventos SSE."""
+    mensaje = datos.mensaje.strip()
+    if not mensaje:
+        raise HTTPException(status_code=400, detail="El mensaje no puede estar vacio.")
+
+    conv_id = datos.conversacion_id
+    sistema_conv = ""
+    if conv_id is not None:
+        conv_actual = historial_chat.obtener_conversacion(conv_id)
+        sistema_conv = str(conv_actual.get("sistema_prompt") or "")
+        if datos.sistema_prompt is not None:
+            historial_chat.actualizar_conversacion(conv_id, sistema_prompt=datos.sistema_prompt, proveedor=datos.proveedor)
+            sistema_conv = datos.sistema_prompt.strip()
+    else:
+        creada = historial_chat.crear_conversacion(
+            titulo=mensaje[:60].replace("\n", " ").strip() or "Chat Agente",
+            proveedor=datos.proveedor,
+            sistema_prompt=datos.sistema_prompt or "",
+        )
+        conv_id = int(creada["id"])
+        sistema_conv = str(creada.get("sistema_prompt") or "")
+
+    historial_chat.agregar_mensaje(conv_id, "usuario", mensaje)
+    reciente = historial_chat.obtener_contexto_reciente(conv_id, limite=8)
+    historial_msgs = [
+        {"role": "user" if h["autor"] == "usuario" else "assistant", "content": h["texto"]}
+        for h in reciente
+    ]
+    sistema_efectivo = (datos.sistema_prompt or "").strip() or sistema_conv or None
+
+    async def _generador():
+        def _sse(evento: dict[str, Any]) -> str:
+            return f"data: {json.dumps(evento, ensure_ascii=False)}\n\n"
+
+        yield _sse({"tipo": "inicio", "conversacion_id": conv_id})
+        texto_acumulado: list[str] = []
+        herramientas_usadas: list[dict[str, Any]] = []
+
+        if datos.proveedor != "ollama":
+            try:
+                res = await asyncio.to_thread(
+                    _consultar_ia,
+                    datos.proveedor,
+                    mensaje,
+                    datos.modelo,
+                    sistema_efectivo or _SISTEMA_ASISTENTE,
+                )
+                if res.get("ok"):
+                    resp_texto = str(res.get("respuesta") or "")
+                    texto_acumulado.append(resp_texto)
+                    yield _sse({"tipo": "texto", "dato": resp_texto})
+                else:
+                    yield _sse({"tipo": "error", "error": str(res.get("error") or "Error de proveedor")})
+            except Exception as exc:  # noqa: BLE001
+                yield _sse({"tipo": "error", "error": str(exc)})
+        else:
+            cola: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+            loop = asyncio.get_running_loop()
+
+            async def _confirmar(nombre: str, args: dict[str, Any]) -> bool:
+                if datos.auto_aprobar:
+                    return True
+                conf_id = uuid4().hex[:12]
+                fut: asyncio.Future[bool] = loop.create_future()
+                _CONFIRMACIONES_PENDIENTES[conf_id] = fut
+                await cola.put(
+                    {"tipo": "pedir_confirmacion", "id": conf_id, "nombre": nombre, "argumentos": args}
+                )
+                try:
+                    return bool(await asyncio.wait_for(fut, timeout=120.0))
+                except TimeoutError:
+                    return False
+                finally:
+                    _CONFIRMACIONES_PENDIENTES.pop(conf_id, None)
+
+            async def _ejecutar(nombre: str, args: dict[str, Any]) -> dict[str, Any]:
+                return await asyncio.to_thread(servidor_mcp.ejecutar_herramienta_mcp, nombre, args)
+
+            async def _productor() -> None:
+                try:
+                    await asyncio.to_thread(_asegurar_ia)
+                    modelo_obj = (datos.modelo or "").strip() or configuracion.MODELO_REDACCION_DEFECTO
+                    herrs = servidor_mcp.herramientas_para_ollama(modulo=datos.modulo, limite=6)
+                    async for ev in agente_stream.correr_agente_stream(
+                        modelo=modelo_obj,
+                        historial=historial_msgs,
+                        herramientas_ollama=herrs,
+                        es_escritura=servidor_mcp.es_herramienta_escritura,
+                        ejecutar_herramienta=_ejecutar,
+                        confirmar=_confirmar,
+                        sistema=sistema_efectivo,
+                    ):
+                        await cola.put(ev)
+                except Exception as exc:  # noqa: BLE001
+                    await cola.put({"tipo": "error", "error": str(exc)})
+                finally:
+                    await cola.put(None)
+
+            tarea = asyncio.create_task(_productor())
+            try:
+                while True:
+                    ev = await cola.get()
+                    if ev is None:
+                        break
+                    if ev.get("tipo") == "texto":
+                        texto_acumulado.append(str(ev.get("dato") or ""))
+                    elif ev.get("tipo") == "herramienta":
+                        herramientas_usadas.append(ev)
+                    yield _sse(ev)
+            finally:
+                if not tarea.done():
+                    tarea.cancel()
+
+        texto_final = "".join(texto_acumulado).strip() or "Accion completada."
+        await asyncio.to_thread(
+            historial_chat.agregar_mensaje,
+            conv_id,
+            "asistente",
+            texto_final,
+            "agente",
+            {"herramientas": herramientas_usadas} if herramientas_usadas else {},
+        )
+        yield _sse({"tipo": "fin", "conversacion_id": conv_id, "ok": True})
+
+    return StreamingResponse(_generador(), media_type="text/event-stream")
 
 
 @app.get("/api/chat/conversaciones")

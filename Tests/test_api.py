@@ -1597,3 +1597,67 @@ def test_mcp_validacion_esquema_y_auditoria(tmp_path: Path, monkeypatch) -> None
         registros = res_aud.json()["auditoria"]
         assert len(registros) >= 3
         assert any(r["herramienta"] == "listar_plantillas" and r["ok"] is True for r in registros)
+
+
+def test_agente_stream_tool_calling_y_confirmacion(tmp_path: Path, monkeypatch) -> None:
+    """Valida bucle de agente con tool calling por SSE, confirmacion interactiva y persistencia."""
+    from Api import servidor as servidor_modulo
+    from Modulos.Codigo import agente_stream
+
+    db_temporal = tmp_path / "test_stream.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    paso = {"n": 0}
+
+    async def _mock_stream(modelo, mensajes, herramientas=None, **_kwargs):
+        paso["n"] += 1
+        if paso["n"] == 1:
+            yield {
+                "message": {
+                    "content": "",
+                    "tool_calls": [{"function": {"name": "listar_plantillas", "arguments": {}}}],
+                }
+            }
+        elif paso["n"] == 2:
+            yield {
+                "message": {
+                    "content": "",
+                    "tool_calls": [
+                        {"function": {"name": "planificar_repurposing", "arguments": {"tema": "Lanzamiento SSE"}}}
+                    ],
+                }
+            }
+        else:
+            yield {"message": {"content": "Listo, plantillas consultadas y campana planificada."}}
+
+    monkeypatch.setattr(agente_stream, "chat_stream_ollama", _mock_stream)
+    monkeypatch.setattr(servidor_modulo, "_asegurar_ia", lambda: None)
+
+    with TestClient(app) as cliente:
+        assert cliente.post("/api/chat/confirmar/inexistente", json={"aprobar": True}).status_code == 404
+
+        with cliente.stream(
+            "POST",
+            "/api/chat/stream",
+            json={"mensaje": "Lista plantillas y planifica Lanzamiento SSE", "auto_aprobar": True},
+        ) as resp:
+            assert resp.status_code == 200
+            eventos = []
+            for linea in resp.iter_lines():
+                if linea.startswith("data: "):
+                    eventos.append(json.loads(linea[6:]))
+
+        tipos = [e["tipo"] for e in eventos]
+        assert "inicio" in tipos and "fin" in tipos
+        herrs = [e for e in eventos if e["tipo"] == "herramienta"]
+        assert len(herrs) == 2
+        assert herrs[0]["nombre"] == "listar_plantillas" and herrs[0]["resultado"]["ok"] is True
+        assert herrs[1]["nombre"] == "planificar_repurposing" and herrs[1]["resultado"]["ok"] is True
+        assert any(e["tipo"] == "texto" and "Listo" in e["dato"] for e in eventos)
+
+        conv_id = next(e["conversacion_id"] for e in eventos if e["tipo"] == "inicio")
+        conv = cliente.get(f"/api/chat/conversaciones/{conv_id}").json()["conversacion"]
+        assert len(conv["mensajes"]) == 2
+        aud = cliente.get("/api/mcp/auditoria").json()["auditoria"]
+        assert any(a["herramienta"] == "planificar_repurposing" and a["escritura"] is True for a in aud)
