@@ -5,6 +5,7 @@ import html
 import io
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from Backend import colores as colores_backend, rutas
 from Backend.formatos import DIMENSIONES_FORMATO
@@ -313,6 +314,8 @@ def listar_exportaciones(directorio_salida: Path | None = None) -> list[dict[str
         resultado.append(
             {
                 "nombre": item.name,
+                "archivo": item.name,
+                "url_descarga": f"/api/render/exportaciones/{quote(item.name)}",
                 "extension": item.suffix.lower().lstrip("."),
                 "tamano_bytes": stat.st_size,
                 "modificado_en": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),

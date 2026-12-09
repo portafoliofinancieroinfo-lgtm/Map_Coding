@@ -29,7 +29,9 @@ def listar_plantillas(directorio: Path | None = None) -> list[dict[str, Any]]:
 
 
 def cargar_plantilla(codigo: str, directorio: Path | None = None) -> dict[str, Any] | None:
-    """Carga una plantilla JSON o HTML por su codigo base."""
+    """Carga una plantilla JSON o HTML por su codigo base; un codigo con separadores o '..' no existe."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", codigo):
+        return None
     carpeta = directorio or rutas.PLANTILLAS
     ruta_json = carpeta / f"{codigo}.json"
     if ruta_json.exists():

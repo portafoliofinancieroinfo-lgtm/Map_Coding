@@ -7,14 +7,20 @@ RAIZ = Path(__file__).resolve().parent.parent
 CARPETAS_PROHIBIDAS = {"utils", "helpers", "common", "misc"}
 
 
-def _extraer_imports(ruta_py: Path) -> list[str]:
+def _extraer_imports(ruta_py: Path, paquete: str = "") -> list[str]:
+    """Nombres absolutos importados; `from Modulos import X` cuenta como Modulos.X y los relativos se resuelven."""
     arbol = ast.parse(ruta_py.read_text(encoding="utf-8"), filename=str(ruta_py))
     imports: list[str] = []
     for nodo in ast.walk(arbol):
         if isinstance(nodo, ast.Import):
             imports.extend(alias.name for alias in nodo.names)
-        elif isinstance(nodo, ast.ImportFrom) and nodo.module:
-            imports.append(nodo.module)
+        elif isinstance(nodo, ast.ImportFrom):
+            base = nodo.module or ""
+            if nodo.level:  # relativo: resolver contra el paquete del archivo
+                partes = paquete.split(".")[: len(paquete.split(".")) - nodo.level + 1]
+                base = ".".join(partes + ([nodo.module] if nodo.module else []))
+            imports.append(base)
+            imports.extend(f"{base}.{alias.name}" for alias in nodo.names)
     return imports
 
 
@@ -47,7 +53,8 @@ def test_modulos_no_se_importan_entre_si() -> None:
     for archivo in carpeta_modulos.rglob("*.py"):
         relativa = archivo.relative_to(carpeta_modulos)
         modulo_actual = relativa.parts[0] if len(relativa.parts) > 1 else ""
-        for mod in _extraer_imports(archivo):
+        paquete = ".".join(("Modulos", *relativa.parent.parts))
+        for mod in _extraer_imports(archivo, paquete):
             partes = mod.split(".")
             assert partes[0] not in {"Api", "Ui"}, (
                 f"{archivo} no puede importar {mod}"

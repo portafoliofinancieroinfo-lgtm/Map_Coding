@@ -453,8 +453,8 @@ export function Plantillas({
             <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#86EFAC" }}>
               <CheckCircle2 size={15} />
               <strong>
-                {resultadoWeb.exportado
-                  ? `Exportado en ${resultadoWeb.ruta_salida}`
+                {resultadoWeb.ok
+                  ? `Exportado en ${resultadoWeb.carpeta_salida}`
                   : "Exportacion finalizada"}
               </strong>
             </div>

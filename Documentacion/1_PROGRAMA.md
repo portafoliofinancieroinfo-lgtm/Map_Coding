@@ -21,7 +21,7 @@ Reglas obligatorias:
 - **Contraste Questrade:** legibilidad estricta entre fondos oscuros/claros y tarjetas de contenido con bordes definidos.
 
 ## Conectores locales
-- **Ollama (`http://localhost:11434`):** generacion de guiones, copy estructurado y analisis de tendencias con modelos locales.
+- **Ollama (`http://127.0.0.1:11434`):** generacion de guiones, copy estructurado y analisis de tendencias con modelos locales.
 - **n8n local (`http://localhost:5678`):** webhooks para automatizacion de flujos Kanban (`idea`, `guion_ia`, `diseno`, `aprobado`, `publicado`).
 - **Playwright:** renderizado headless a PNG/WebP segun formato de salida (`4:5`, `9:16`, `16:9`, `landing`).
 - **FFmpeg + Faster-Whisper:** transcodificacion, extraccion de audio y transcripcion local.
@@ -31,6 +31,12 @@ Reglas obligatorias:
 - Errores: `ValueError` responde 400, `LookupError`/`FileNotFoundError` 404 y `RuntimeError` 503 (p. ej. Playwright ausente u Ollama caido) mediante manejadores globales en `Api/servidor.py`.
 - Constantes compartidas: `Backend/configuracion.py` (modelo de redaccion, URL de Ollama) y `Backend/formatos.py` (formatos de pieza).
 - La interfaz nunca inventa datos: si el backend falla muestra el error. Solo el indicador "API Backend" distingue en linea/offline.
+
+## Seguridad y limitaciones conocidas
+- La API solo atiende peticiones con Host `localhost`/`127.0.0.1` (defensa contra DNS rebinding); los codigos de plantilla solo admiten `[A-Za-z0-9_-]`; los webhooks n8n deben ser `http(s)`.
+- Publicacion real: `ruta_archivo` no se sube, asi que Instagram, YouTube y TikTok no publican de verdad hasta implementar la subida del archivo.
+- El servidor MCP por stdio solo ejecuta 2 de las 6 herramientas que anuncia (los ejecutores se registran en la API).
+- Transcripcion: Media Lab recorta siempre centrado; la estrategia de encuadre por rostro no esta implementada.
 
 ## Arranque
 - **`Abrir Map_Studio.exe`** (codigo en `Abrir_Map_Studio.cs`): levanta la API en `http://127.0.0.1:8765` sin ventana y abre el navegador; la API sirve la interfaz compilada de `Ui/dist`.

@@ -888,3 +888,23 @@ def test_multimedia_acepta_modelo_whisper_e_idioma(tmp_path: Path, monkeypatch) 
         assert ok.status_code == 200
         assert recibido["modelo_whisper"] == "tiny" and recibido["idioma"] == "es"
         assert cliente.post("/api/multimedia/procesar", json={"ruta_video": "x.mp4", "modelo_whisper": "enorme"}).status_code == 422
+
+
+def test_plantilla_rechaza_path_traversal() -> None:
+    """Un codigo con separadores o '..' no puede leer archivos fuera de Plantillas."""
+    from Modulos.Diseno import gestor_plantillas
+
+    for codigo in (r"..\..\x", "../x", r"C:\Windows\win", "a/b", ""):
+        assert gestor_plantillas.cargar_plantilla(codigo) is None
+    with TestClient(app) as cliente:
+        assert cliente.get("/api/plantillas/..%5C..%5Cx").status_code == 404
+
+
+def test_host_no_local_rechazado_y_webhook_sin_esquema() -> None:
+    """TrustedHost corta el DNS rebinding; un webhook sin http(s) no se dispara."""
+    from Modulos.Flujos import kanban
+
+    with TestClient(app) as cliente:
+        assert cliente.get("/api/salud", headers={"host": "evil.example"}).status_code == 400
+    assert kanban.disparar_hook_n8n("file:///etc/passwd", {}) is False
+    assert kanban.disparar_hook_n8n("localhost:5678/x", {}) is False

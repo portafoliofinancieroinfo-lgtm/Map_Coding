@@ -188,8 +188,8 @@ export interface HerramientaMcp {
 }
 
 export interface RespuestaExportarKitWeb {
-  exportado: boolean;
-  ruta_salida: string;
+  ok: boolean;
+  carpeta_salida: string;
   archivos: string[];
 }
 

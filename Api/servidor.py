@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
@@ -38,6 +39,8 @@ app = FastAPI(
     lifespan=ciclo_vida,
 )
 
+# Defensa contra DNS rebinding: solo Host local ("testserver" es el del TestClient).
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -471,6 +474,7 @@ def procesar_multimedia(datos: ProcesarMultimediaEntrada) -> dict[str, Any]:
         ruta_portada=datos.ruta_portada,
         modelo_whisper=datos.modelo_whisper,
         idioma=datos.idioma,
+        modelo_ollama_previo=configuracion.MODELO_REDACCION_DEFECTO,
     )
 
 

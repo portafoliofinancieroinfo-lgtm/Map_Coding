@@ -114,7 +114,7 @@ def _construir_comando_vertical(
     """Construye el comando FFmpeg para recorte 9:16 (1080x1920), subtitulos y portada."""
     filtros = ["scale=1080:1920:force_original_aspect_ratio=increase", "crop=1080:1920"]
     if ruta_ass is not None:
-        ruta_ass_escapada = str(ruta_ass).replace("\\", "/").replace(":", "\\:")
+        ruta_ass_escapada = str(ruta_ass).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
         filtros.append(f"ass='{ruta_ass_escapada}'")
 
     comando = ["ffmpeg", "-y", "-i", str(origen)]
@@ -143,6 +143,13 @@ def _construir_comando_vertical(
     return comando
 
 
+def _cola_error(exc: Exception) -> str:
+    """Ultimos 500 caracteres del stderr de FFmpeg, o el propio error si no lo hay."""
+    salida = getattr(exc, "stderr", None)
+    texto = salida.decode("utf-8", errors="replace") if isinstance(salida, bytes) else str(exc)
+    return texto.strip()[-500:]
+
+
 def _decodificar_audio(ruta: str | Path) -> Any:
     """Decodifica cualquier audio/video a float32 mono 16 kHz con FFmpeg para faster-whisper.
 
@@ -150,11 +157,15 @@ def _decodificar_audio(ruta: str | Path) -> Any:
     """
     import numpy as np  # type: ignore
 
-    resultado = subprocess.run(
-        ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(ruta), "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
-        capture_output=True,
-        check=True,
-    )
+    try:
+        resultado = subprocess.run(
+            ["ffmpeg", "-nostdin", "-loglevel", "error", "-i", str(ruta), "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
+            capture_output=True,
+            check=True,
+            timeout=600,
+        )
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(f"FFmpeg no pudo leer el audio (el video puede no tener pista de audio): {_cola_error(exc)}") from exc
     return np.frombuffer(resultado.stdout, dtype=np.float32)
 
 
@@ -255,7 +266,10 @@ def procesar_clip_vertical(
             ]
             generar_subtitulos_ass(segmentos, ruta_ass)
 
-    subprocess.run(comando, check=True, capture_output=True)
+    try:
+        subprocess.run(comando, check=True, capture_output=True, timeout=3600)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(f"FFmpeg fallo al generar el clip: {_cola_error(exc)}") from exc
     return {
         "ok": True,
         "estado": "completado",

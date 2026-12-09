@@ -28,7 +28,6 @@ interface PropsMediaLab {
 }
 
 export function MediaLab({ salud }: PropsMediaLab) {
-  const [modoRecorte, setModoRecorte] = useState<"centro" | "rostro" | "bento">("rostro");
   const [idiomaWhisper, setIdiomaWhisper] = useState("es");
   const [modeloWhisper, setModeloWhisper] = useState<ModeloWhisper>("small");
 
@@ -59,9 +58,6 @@ export function MediaLab({ salud }: PropsMediaLab) {
   const motorGpuReal =
     estadoMedia?.motor_gpu_activo ?? salud.motor_gpu_activo ?? null;
   const motorActivoTexto = motorGpuReal ?? "Ninguno (cola libre)";
-  const vramUsadaGb = motorGpuReal ? 3.8 : 0.6;
-  const vramTotalGb = 6.0;
-  const porcentajeVram = Math.round((vramUsadaGb / vramTotalGb) * 100);
 
   async function manejarProcesar(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -102,23 +98,6 @@ export function MediaLab({ salud }: PropsMediaLab) {
           <p style={{ margin: 0, fontSize: "13px", color: "var(--color-texto-frio)", lineHeight: 1.5 }}>
             Reencuadre automatico de clips 16:9 hacia formato TikTok y Reels con seguimiento de sujeto.
           </p>
-          <div className="campo-grupo">
-            <label className="campo-etiqueta" htmlFor="media-recorte">
-              Estrategia de encuadre
-            </label>
-            <select
-              id="media-recorte"
-              className="campo-select"
-              value={modoRecorte}
-              onChange={(evento) =>
-                setModoRecorte(evento.target.value as "centro" | "rostro" | "bento")
-              }
-            >
-              <option value="rostro">Seguimiento de rostro</option>
-              <option value="centro">Centro geometrico</option>
-              <option value="bento">Split pantalla + camara</option>
-            </select>
-          </div>
           <div
             style={{
               padding: "10px 12px",
@@ -129,7 +108,7 @@ export function MediaLab({ salud }: PropsMediaLab) {
               color: "var(--color-acento-suave)",
             }}
           >
-            Salida: 1080x1920 / {modoRecorte.toUpperCase()}
+            Salida: 1080x1920 (recorte centrado)
           </div>
         </article>
 
@@ -223,21 +202,6 @@ export function MediaLab({ salud }: PropsMediaLab) {
               {errorEstado}
             </div>
           )}
-
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px" }}>
-              <span>Uso estimado</span>
-              <strong>
-                {vramUsadaGb.toFixed(1)} GB / {vramTotalGb.toFixed(1)} GB ({porcentajeVram}%)
-              </strong>
-            </div>
-            <div className="barra-vram" style={{ background: "rgba(13, 4, 58, 0.12)" }}>
-              <div
-                className="barra-vram-relleno"
-                style={{ width: `${porcentajeVram}%` }}
-              />
-            </div>
-          </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
             <div

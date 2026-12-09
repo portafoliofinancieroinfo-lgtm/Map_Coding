@@ -306,10 +306,10 @@ export function App() {
             <span>API Backend</span>
             <span
               className={`pildora-estado ${
-                salud.modo_offline ? "offline" : "en-linea"
+                salud.estado === "cargando" ? "" : salud.modo_offline ? "offline" : "en-linea"
               }`}
             >
-              {salud.modo_offline ? "Offline" : "En linea"}
+              {salud.estado === "cargando" ? "Conectando" : salud.modo_offline ? "Offline" : "En linea"}
             </span>
           </div>
           <div className="estado-fila">
@@ -331,6 +331,7 @@ export function App() {
           <button
             type="button"
             className="boton-secundario"
+            disabled={cargandoInicial}
             onClick={() => void cargarDatosEstudio()}
           >
             <RefreshCw size={14} />

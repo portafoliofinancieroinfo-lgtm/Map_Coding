@@ -128,6 +128,8 @@ def planificar_repurposing(
 
 def disparar_hook_n8n(url_webhook: str, carga: dict[str, Any], timeout: float = 3.0) -> bool:
     """Envia un evento JSON a un webhook local de n8n (puerto 5678)."""
+    if not url_webhook.lower().startswith(("http://", "https://")):
+        return False  # evita file:// y otros esquemas
     req = urllib.request.Request(
         url_webhook,
         data=json.dumps(carga, ensure_ascii=False).encode("utf-8"),
@@ -137,5 +139,5 @@ def disparar_hook_n8n(url_webhook: str, carga: dict[str, Any], timeout: float = 
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return 200 <= resp.status < 300
-    except (urllib.error.URLError, TimeoutError):
+    except (ValueError, OSError):  # URL sin esquema, red caida o conexion reseteada (URLError es OSError)
         return False
