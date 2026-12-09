@@ -64,7 +64,6 @@ export interface PlantillaEstudio {
 export interface RespuestaPlantillas {
   tokens: Record<string, unknown>;
   plantillas: PlantillaEstudio[];
-  modo_offline?: boolean;
 }
 
 export type TipoReferente = "local" | "git" | "web";
@@ -105,7 +104,6 @@ export interface TareaFlujo {
 export interface RespuestaTareas {
   estados: string[];
   tareas: TareaFlujo[];
-  modo_offline?: boolean;
 }
 
 export interface SolicitudCrearTareaFlujo {
@@ -119,8 +117,6 @@ export interface SolicitudCrearTareaFlujo {
 export interface RespuestaEliminarTarea {
   eliminada: boolean;
   id: number;
-  modo_offline?: boolean;
-  error?: string | null;
 }
 
 export interface SolicitudRepurposing {
@@ -131,13 +127,6 @@ export interface SolicitudRepurposing {
 
 export interface RespuestaRepurposing {
   tareas_creadas: TareaFlujo[];
-}
-
-export interface ResultadoRepurposing {
-  ok: boolean;
-  tareas_creadas: TareaFlujo[];
-  modo_offline: boolean;
-  error: string | null;
 }
 
 export interface PiezaRedaccionIA {
@@ -167,23 +156,20 @@ export interface RespuestaIterarPieza {
   intentos: number;
 }
 
-export interface ResultadoIterarPieza {
-  ok: boolean;
-  datos: RespuestaIterarPieza | null;
-  error: string | null;
-}
-
 export interface EstadoMultimedia {
   ffmpeg_disponible: boolean;
   faster_whisper_disponible: boolean;
   motor_gpu_activo: string | null;
-  modo_offline?: boolean;
 }
+
+export type ModeloWhisper = "tiny" | "base" | "small" | "medium";
 
 export interface SolicitudProcesarClipVertical {
   ruta_video: string;
   quemar_subtitulos: boolean;
   ruta_portada?: string;
+  modelo_whisper?: ModeloWhisper;
+  idioma?: string;
 }
 
 export interface RespuestaProcesarClipVertical {
@@ -196,33 +182,15 @@ export interface RespuestaProcesarClipVertical {
   [clave: string]: unknown;
 }
 
-export interface ResultadoProcesarClipVertical {
-  ok: boolean;
-  datos: RespuestaProcesarClipVertical | null;
-  error: string | null;
-}
-
 export interface HerramientaMcp {
   nombre: string;
   descripcion: string;
-}
-
-export interface RespuestaHerramientasMcp {
-  herramientas: HerramientaMcp[];
-  modo_offline: boolean;
-  error: string | null;
 }
 
 export interface RespuestaExportarKitWeb {
   exportado: boolean;
   ruta_salida: string;
   archivos: string[];
-}
-
-export interface ResultadoExportarKitWeb {
-  ok: boolean;
-  datos: RespuestaExportarKitWeb | null;
-  error: string | null;
 }
 
 export interface PropuestaAutoIteracion {
@@ -241,12 +209,6 @@ export interface RespuestaAutoIterarEstudio {
   plantillas_analizadas?: number;
   referentes_analizados?: number;
   [clave: string]: unknown;
-}
-
-export interface ResultadoAutoIterarEstudio {
-  ok: boolean;
-  datos: RespuestaAutoIterarEstudio | null;
-  error: string | null;
 }
 
 export type CanalPublicacion =
@@ -269,8 +231,6 @@ export type MapaCanalesPublicacion = Partial<
 
 export interface RespuestaEstadoPublicacion {
   canales: MapaCanalesPublicacion;
-  modo_offline?: boolean;
-  error?: string | null;
 }
 
 export interface SolicitudEnviarPublicacion {
@@ -288,10 +248,4 @@ export interface RespuestaEnviarPublicacion {
   canal: string;
   payload_previsto?: Record<string, unknown>;
   detalle?: string;
-}
-
-export interface ResultadoEnviarPublicacion {
-  ok: boolean;
-  datos: RespuestaEnviarPublicacion | null;
-  error: string | null;
 }

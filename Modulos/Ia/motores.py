@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 
 from Backend import rutas
+from Backend.configuracion import URL_OLLAMA
 
 ARCHIVO_MOTORES = "motores_ia.json"
 
@@ -19,7 +20,7 @@ _MOTORES_DEFECTO: list[dict[str, Any]] = [
         "id": "ollama",
         "nombre": "Ollama",
         "comando": ["ollama", "serve"],
-        "url_salud": "http://127.0.0.1:11434/api/version",
+        "url_salud": f"{URL_OLLAMA}/api/version",
     }
 ]
 

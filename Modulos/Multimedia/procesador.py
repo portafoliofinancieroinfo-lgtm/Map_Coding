@@ -1,6 +1,8 @@
 """Interfaz de procesamiento multimedia con FFmpeg y Faster-Whisper usando cola_gpu."""
 
+from functools import cache
 import importlib.util
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -141,34 +143,6 @@ def _construir_comando_vertical(
     return comando
 
 
-def extraer_audio_wav(ruta_video: str | Path, ruta_salida: str | Path) -> dict[str, Any]:
-    """Extrae pista de audio mono 16kHz lista para transcripcion con FFmpeg."""
-    origen = Path(ruta_video)
-    destino = Path(ruta_salida)
-    if not origen.exists():
-        raise FileNotFoundError(f"No existe el archivo de origen: {origen}")
-    if not verificar_ffmpeg():
-        return {"ok": False, "estado": "ffmpeg_no_disponible", "ruta_salida": str(destino)}
-
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    comando = [
-        "ffmpeg",
-        "-y",
-        "-i",
-        str(origen),
-        "-vn",
-        "-acodec",
-        "pcm_s16le",
-        "-ar",
-        "16000",
-        "-ac",
-        "1",
-        str(destino),
-    ]
-    subprocess.run(comando, check=True, capture_output=True)
-    return {"ok": True, "estado": "completado", "ruta_salida": str(destino)}
-
-
 def _decodificar_audio(ruta: str | Path) -> Any:
     """Decodifica cualquier audio/video a float32 mono 16 kHz con FFmpeg para faster-whisper.
 
@@ -184,14 +158,30 @@ def _decodificar_audio(ruta: str | Path) -> Any:
     return np.frombuffer(resultado.stdout, dtype=np.float32)
 
 
-def _transcribir_whisper(modelo_whisper: str, audio: Any) -> tuple[list[Any], Any, str]:
+@cache
+def _registrar_dlls_cuda() -> None:
+    """En Windows pip deja cublas/cudnn en site-packages/nvidia/*/bin, fuera de la ruta de busqueda de DLL."""
+    if os.name != "nt":
+        return
+    try:
+        import nvidia  # type: ignore
+    except ImportError:
+        return
+    for base in nvidia.__path__:
+        for carpeta in Path(base).glob("*/bin"):
+            os.add_dll_directory(str(carpeta))
+            os.environ["PATH"] = f"{carpeta}{os.pathsep}{os.environ.get('PATH', '')}"
+
+
+def _transcribir_whisper(modelo_whisper: str, audio: Any, idioma: str | None = None) -> tuple[list[Any], Any, str]:
     """Transcribe con faster-whisper en GPU y, si faltan las librerias CUDA, repite en CPU."""
     from faster_whisper import WhisperModel  # type: ignore
 
+    _registrar_dlls_cuda()
     for dispositivo, tipo in (("cuda", "float16"), ("cpu", "int8")):
         try:
             modelo = WhisperModel(modelo_whisper, device=dispositivo, compute_type=tipo)
-            segmentos, info = modelo.transcribe(audio, beam_size=5)
+            segmentos, info = modelo.transcribe(audio, beam_size=5, language=idioma)
             return list(segmentos), info, dispositivo
         except RuntimeError:
             if dispositivo == "cpu":
@@ -199,43 +189,12 @@ def _transcribir_whisper(modelo_whisper: str, audio: Any) -> tuple[list[Any], An
     raise RuntimeError("sin dispositivo de transcripcion")  # inalcanzable, satisface al tipador
 
 
-def transcribir_audio(
-    ruta_audio: str | Path,
-    modelo_whisper: str = "small",
-    modelo_ollama_previo: str | None = None,
-) -> dict[str, Any]:
-    """Ejecuta transcripcion reservando el turno exclusivo de GPU en Backend/cola_gpu.py."""
-    origen = Path(ruta_audio)
-    if not origen.exists():
-        raise FileNotFoundError(f"No existe el audio a transcribir: {origen}")
-
-    with cola_gpu.cola_gpu.turno_gpu("faster_whisper", modelo_ollama_previo=modelo_ollama_previo):
-        try:
-            from faster_whisper import WhisperModel  # type: ignore
-        except ImportError:
-            return {
-                "ok": False,
-                "estado": "faster_whisper_no_instalado",
-                "modelo": modelo_whisper,
-                "texto": "",
-            }
-
-        segmentos, info, dispositivo = _transcribir_whisper(modelo_whisper, _decodificar_audio(origen))
-        texto = " ".join(seg.text.strip() for seg in segmentos).strip()
-        return {
-            "ok": True,
-            "estado": "completado",
-            "idioma": getattr(info, "language", "es"),
-            "dispositivo": dispositivo,
-            "texto": texto,
-        }
-
-
 def procesar_clip_vertical(
     ruta_video: str,
     quemar_subtitulos: bool = True,
     ruta_portada: str | None = None,
     modelo_whisper: str = "small",
+    idioma: str | None = None,
     modelo_ollama_previo: str | None = None,
 ) -> dict[str, Any]:
     """Prepara y ejecuta el recorte 9:16 (1080x1920) con subtitulos ASS y portada opcional."""
@@ -273,12 +232,8 @@ def procesar_clip_vertical(
         }
 
     if quemar_subtitulos and ruta_ass is not None:
-        audio_tmp = rutas.EXPORTACIONES / f"{origen.stem}_audio_tmp.wav"
-        extraer_audio_wav(origen, audio_tmp)
         with cola_gpu.cola_gpu.turno_gpu("faster_whisper", modelo_ollama_previo=modelo_ollama_previo):
-            try:
-                from faster_whisper import WhisperModel  # type: ignore
-            except ImportError:
+            if not verificar_faster_whisper():
                 return {
                     "ok": False,
                     "estado": "faster_whisper_no_instalado",
@@ -288,7 +243,7 @@ def procesar_clip_vertical(
                     "comando_texto": subprocess.list2cmdline(comando),
                 }
 
-            segmentos_raw, _info, _dispositivo = _transcribir_whisper(modelo_whisper, _decodificar_audio(audio_tmp))
+            segmentos_raw, _info, _dispositivo = _transcribir_whisper(modelo_whisper, _decodificar_audio(origen), idioma)
             segmentos = [
                 {
                     "inicio": float(getattr(seg, "start", 0.0)),

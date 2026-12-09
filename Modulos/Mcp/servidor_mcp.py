@@ -7,6 +7,7 @@ import sys
 from typing import Any, Callable
 
 from Backend import cola_gpu, rutas
+from Backend.configuracion import MODELO_REDACCION_DEFECTO
 
 EjecutorMcp = Callable[[dict[str, Any]], dict[str, Any]]
 _EJECUTORES_REGISTRADOS: dict[str, EjecutorMcp] = {}
@@ -57,7 +58,7 @@ _CATALOGO_HERRAMIENTAS_MCP: list[dict[str, Any]] = [
                 "tema": {"type": "string"},
                 "formato": {"type": "string", "default": "4:5"},
                 "tono": {"type": "string", "default": "directo"},
-                "modelo": {"type": "string", "default": "qwen2.5:7b"},
+                "modelo": {"type": "string", "default": MODELO_REDACCION_DEFECTO},
             },
             "required": ["tema"],
         },
@@ -158,7 +159,7 @@ def ejecutar_herramienta_mcp(
                 resultado.setdefault("ok", True)
                 return resultado
             return {"ok": True, "resultado": resultado}
-        except Exception as exc:
+        except (ValueError, LookupError, OSError, RuntimeError) as exc:
             return {"ok": False, "error": str(exc)}
 
     res_local = _ejecutor_base_local(nombre, args)

@@ -846,3 +846,45 @@ def test_motores_ia_listar_iniciar_y_validar(tmp_path: Path, monkeypatch) -> Non
         sin_instalar = cliente.post("/api/ia/motores/ollama/iniciar")
         assert sin_instalar.status_code == 409
         assert "no esta instalado" in sin_instalar.json()["detail"]
+
+
+def test_errores_globales_y_playwright_ausente(monkeypatch) -> None:
+    """ValueError->400, LookupError->404, RuntimeError->503 sin try/except por endpoint."""
+    def sin_playwright(*_args, **_kwargs):
+        raise RuntimeError("Playwright no esta instalado")
+
+    monkeypatch.setattr(exportador, "exportar_pieza_html", sin_playwright)
+    with TestClient(app) as cliente:
+        resp = cliente.post("/api/render/exportar", json={"titular": "Hola"})
+        assert resp.status_code == 503
+        assert "Playwright" in resp.json()["detail"]
+        assert cliente.post("/api/render/exportar", json={"titular": "x", "formato": "zzz"}).status_code in (400, 503)
+        assert cliente.post("/api/referentes/99999/analizar").status_code == 404
+
+
+def test_escaneo_local_ignora_node_modules(tmp_path: Path) -> None:
+    """El escaneo no entra en carpetas ignoradas aunque contengan CSS."""
+    from Modulos.Referentes import ingestor
+
+    (tmp_path / "node_modules" / "paquete").mkdir(parents=True)
+    (tmp_path / "node_modules" / "paquete" / "malo.css").write_text("a{color:#ABCDEF}", encoding="utf-8")
+    (tmp_path / "estilos.css").write_text("a{color:#112233}", encoding="utf-8")
+    resumen = ingestor.escanear_directorio_local(tmp_path)
+    assert resumen["archivos_analizados"] == 1
+    assert "#112233" in resumen["colores"] and "#ABCDEF" not in resumen["colores"]
+
+
+def test_multimedia_acepta_modelo_whisper_e_idioma(tmp_path: Path, monkeypatch) -> None:
+    """El endpoint reenvia modelo e idioma y rechaza modelos desconocidos."""
+    recibido: dict = {}
+
+    def falso(**kwargs):
+        recibido.update(kwargs)
+        return {"ok": True, "estado": "completado"}
+
+    monkeypatch.setattr(procesador, "procesar_clip_vertical", falso)
+    with TestClient(app) as cliente:
+        ok = cliente.post("/api/multimedia/procesar", json={"ruta_video": "x.mp4", "modelo_whisper": "tiny", "idioma": "es"})
+        assert ok.status_code == 200
+        assert recibido["modelo_whisper"] == "tiny" and recibido["idioma"] == "es"
+        assert cliente.post("/api/multimedia/procesar", json={"ruta_video": "x.mp4", "modelo_whisper": "enorme"}).status_code == 422

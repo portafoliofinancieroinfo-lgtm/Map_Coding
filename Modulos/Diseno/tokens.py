@@ -1,5 +1,7 @@
 """Definicion de tokens visuales M13, Zero, Questrade y formatos 101 GenAI."""
 
+from Backend.formatos import DIMENSIONES_FORMATO
+
 PALETA_M13: dict[str, str] = {
     "fondo_abismo": "#0D043A",
     "azul_profundo": "#032787",
@@ -24,10 +26,7 @@ CONTRASTE_QUESTRADE: dict[str, str] = {
 }
 
 FORMATOS_101_GENAI: dict[str, dict[str, int]] = {
-    "4:5": {"ancho": 1080, "alto": 1350},
-    "9:16": {"ancho": 1080, "alto": 1920},
-    "16:9": {"ancho": 1920, "alto": 1080},
-    "landing": {"ancho": 1440, "alto": 900},
+    nombre: {"ancho": ancho, "alto": alto} for nombre, (ancho, alto) in DIMENSIONES_FORMATO.items()
 }
 
 

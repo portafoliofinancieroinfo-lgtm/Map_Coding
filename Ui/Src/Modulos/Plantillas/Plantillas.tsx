@@ -26,6 +26,7 @@ import type {
 interface PropsPlantillas {
   plantillas: PlantillaEstudio[];
   cargando: boolean;
+  error: string | null;
   onCargarEnLienzo: (plantilla: PlantillaEstudio) => void;
 }
 
@@ -44,6 +45,7 @@ function renderizarTextoPropuesta(item: PropuestaAutoIteracion | string): string
 export function Plantillas({
   plantillas,
   cargando,
+  error,
   onCargarEnLienzo,
 }: PropsPlantillas) {
   const [rutaDestino, setRutaDestino] = useState("C:\\Proyectos\\SANJO\\Saas\\Web");
@@ -64,8 +66,8 @@ export function Plantillas({
   const cargarMcp = useCallback(async () => {
     setCargandoMcp(true);
     const res = await listarHerramientasMcp();
-    setHerramientasMcp(res.herramientas);
-    setErrorMcp(res.error);
+    if (res.ok) setHerramientasMcp(res.datos);
+    setErrorMcp(res.ok ? null : res.error);
     setCargandoMcp(false);
   }, []);
 
@@ -87,8 +89,8 @@ export function Plantillas({
     const res = await exportarKitWeb(rutaDestino);
     setExportandoWeb(false);
 
-    if (!res.ok || !res.datos) {
-      setErrorExportarWeb(res.error ?? "No se pudieron exportar los tokens web.");
+    if (!res.ok) {
+      setErrorExportarWeb(res.error);
       return;
     }
 
@@ -103,10 +105,8 @@ export function Plantillas({
     const res = await autoIterarEstudio();
     setAutoIterando(false);
 
-    if (!res.ok || !res.datos) {
-      setErrorAutoIterar(
-        res.error ?? "No se pudo ejecutar la auto-iteracion del estudio."
-      );
+    if (!res.ok) {
+      setErrorAutoIterar(res.error);
       return;
     }
 
@@ -125,6 +125,13 @@ export function Plantillas({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+      {error && <div
+        role="alert"
+        className="panel-oscuro"
+        style={{ fontSize: "12.5px", color: "#F9AFED" }}
+      >
+        {error}
+      </div>}
       <div
         className="panel-oscuro"
         style={{

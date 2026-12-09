@@ -6,13 +6,14 @@ import re
 from typing import Any, Literal
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from Backend import base_datos, cola_gpu, colores, rutas
+from Backend.formatos import FORMATOS_REDES
+from Backend import base_datos, cola_gpu, colores, configuracion, rutas
 from Modulos.Diseno import gestor_plantillas, tokens
 from Modulos.Flujos import kanban
 from Modulos.Ia import motores
@@ -47,6 +48,22 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(ValueError)
+async def _valor_invalido(_peticion: Request, exc: ValueError) -> JSONResponse:
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+@app.exception_handler(LookupError)
+@app.exception_handler(FileNotFoundError)
+async def _no_encontrado(_peticion: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+
+@app.exception_handler(RuntimeError)
+async def _servicio_no_disponible(_peticion: Request, exc: RuntimeError) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
 
 
 class ReferenteEntrada(BaseModel):
@@ -97,7 +114,7 @@ class CopyEntrada(BaseModel):
     tema: str = Field(..., min_length=1)
     formato: str = Field(default="4:5")
     tono: str = Field(default="directo")
-    modelo: str = Field(default="qwen2.5:7b")
+    modelo: str = Field(default=configuracion.MODELO_REDACCION_DEFECTO)
 
 
 class ValidacionMarcaEntrada(BaseModel):
@@ -119,13 +136,15 @@ class IterarPiezaEntrada(BaseModel):
     formato: str = Field(default="4:5")
     tono: str = Field(default="directo")
     max_intentos: int = Field(default=3, ge=1, le=10)
-    modelo: str = Field(default="qwen2.5:7b")
+    modelo: str = Field(default=configuracion.MODELO_REDACCION_DEFECTO)
 
 
 class ProcesarMultimediaEntrada(BaseModel):
     ruta_video: str = Field(..., min_length=1)
     quemar_subtitulos: bool = Field(default=True)
     ruta_portada: str | None = Field(default=None)
+    modelo_whisper: Literal["tiny", "base", "small", "medium"] = Field(default="small")
+    idioma: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
 
 
 class ExportarWebEntrada(BaseModel):
@@ -133,7 +152,7 @@ class ExportarWebEntrada(BaseModel):
 
 
 class AutoIterarEntrada(BaseModel):
-    modelo: str = Field(default="qwen2.5:7b")
+    modelo: str = Field(default=configuracion.MODELO_REDACCION_DEFECTO)
 
 
 class PublicacionEnviarEntrada(BaseModel):
@@ -193,10 +212,7 @@ def crear_referente(datos: ReferenteEntrada) -> dict[str, Any]:
 @app.post("/api/referentes/{referente_id}/analizar")
 def ejecutar_analisis_referente(referente_id: int) -> dict[str, Any]:
     """Escanea un referente registrado y actualiza su resumen de tokens."""
-    try:
-        return ingestor.analizar_referente(referente_id)
-    except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return ingestor.analizar_referente(referente_id)
 
 
 def _construir_plantilla_base_referente(
@@ -210,7 +226,7 @@ def _construir_plantilla_base_referente(
     return {
         "nombre": f"Referente {nombre_referente}",
         "descripcion": f"Plantilla generada a partir del referente #{referente_id}.",
-        "formatos": ["4:5", "9:16", "16:9"],
+        "formatos": FORMATOS_REDES,
         "paleta": ingestor.asignar_paleta(resumen.get("colores") or []),
         "tipografia": ingestor.elegir_fuentes(fuentes),
         "patrones": patrones,
@@ -226,13 +242,9 @@ def _construir_plantilla_base_referente(
 @app.post("/api/referentes/{referente_id}/generar-plantilla")
 def generar_plantilla_desde_referente(referente_id: int) -> dict[str, Any]:
     """Analiza un referente y sintetiza una plantilla JSON (con Ollama o base determinista)."""
-    try:
-        analisis = ingestor.analizar_referente(referente_id)
-    except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    analisis = ingestor.analizar_referente(referente_id)
 
-    referentes = {r["id"]: r for r in ingestor.listar_referentes()}
-    nombre_ref = referentes.get(referente_id, {}).get("nombre", f"ref_{referente_id}")
+    nombre_ref = ingestor.nombre_referente(referente_id) or f"ref_{referente_id}"
     resumen = analisis.get("resumen", {})
 
     plantilla_datos = _construir_plantilla_base_referente(referente_id, nombre_ref, resumen)
@@ -244,7 +256,7 @@ def generar_plantilla_desde_referente(referente_id: int) -> dict[str, Any]:
             sintesis = cliente_ollama.sintetizar_plantilla_desde_referente(
                 nombre_referente=nombre_ref,
                 resumen=resumen,
-                modelo="qwen2.5:7b",
+                modelo=configuracion.MODELO_REDACCION_DEFECTO,
             )
             # El modelo solo redacta nombre y descripcion: formatos, paleta, tipografia y slots
             # son deterministas porque un 7B los inventa (formatos "png", colores sin contraste).
@@ -280,9 +292,9 @@ def iniciar_motor_ia(motor_id: str) -> dict[str, Any]:
     """Inicia un motor de IA local de la lista configurada (Ollama por defecto)."""
     try:
         return motores.iniciar_motor(motor_id)
-    except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except (FileNotFoundError, OSError) as exc:
+    except FileNotFoundError as exc:  # ejecutable del motor ausente: 409, no el 404 global
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except OSError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
@@ -295,17 +307,12 @@ def obtener_estado_redaccion() -> dict[str, Any]:
 @app.post("/api/redaccion/generar-copy")
 def generar_copy_redaccion(datos: CopyEntrada) -> dict[str, Any]:
     """Genera copy estructurado para una pieza usando Ollama."""
-    try:
-        return cliente_ollama.generar_copy_pieza(
-            tema=datos.tema,
-            formato=datos.formato,
-            tono=datos.tono,
-            modelo=datos.modelo,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return cliente_ollama.generar_copy_pieza(
+        tema=datos.tema,
+        formato=datos.formato,
+        tono=datos.tono,
+        modelo=datos.modelo,
+    )
 
 
 @app.post("/api/redaccion/validar-marca")
@@ -323,83 +330,61 @@ def validar_marca_redaccion(datos: ValidacionMarcaEntrada) -> dict[str, Any]:
 @app.post("/api/redaccion/iterar-pieza")
 def iterar_pieza_redaccion(datos: IterarPiezaEntrada) -> dict[str, Any]:
     """Genera copy con Ollama y re-intenta automaticamente hasta cumplir reglas de marca."""
-    try:
-        return cliente_ollama.iterar_copy_con_reglas(
-            tema=datos.tema,
-            formato=datos.formato,
-            tono=datos.tono,
-            max_intentos=datos.max_intentos,
-            modelo=datos.modelo,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return cliente_ollama.iterar_copy_con_reglas(
+        tema=datos.tema,
+        formato=datos.formato,
+        tono=datos.tono,
+        max_intentos=datos.max_intentos,
+        modelo=datos.modelo,
+    )
 
 
 @app.get("/api/flujos/tareas")
 def obtener_tareas_flujo(estado: str | None = None) -> dict[str, Any]:
     """Lista las tarjetas del tablero Kanban."""
-    try:
-        tareas = kanban.listar_tareas(estado=estado)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    tareas = kanban.listar_tareas(estado=estado)
     return {"estados": list(kanban.ESTADOS_KANBAN), "tareas": tareas}
 
 
 @app.post("/api/flujos/tareas", status_code=201)
 def crear_tarea_flujo(datos: TareaEntrada) -> dict[str, Any]:
     """Crea una nueva tarjeta en el tablero Kanban."""
-    try:
-        tarea = kanban.crear_tarea(
-            titulo=datos.titulo,
-            descripcion=datos.descripcion,
-            estado=datos.estado,
-            prioridad=datos.prioridad,
-            webhook_n8n=datos.webhook_n8n,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    tarea = kanban.crear_tarea(
+        titulo=datos.titulo,
+        descripcion=datos.descripcion,
+        estado=datos.estado,
+        prioridad=datos.prioridad,
+        webhook_n8n=datos.webhook_n8n,
+    )
     return {"tarea": tarea}
 
 
 @app.patch("/api/flujos/tareas/{tarea_id}")
 def mover_tarea_flujo(tarea_id: int, datos: TareaEstadoEntrada) -> dict[str, Any]:
     """Cambia el estado de una tarjeta Kanban."""
-    try:
-        tarea = kanban.mover_tarea(
-            tarea_id=tarea_id,
-            nuevo_estado=datos.estado,
-            notificar_n8n=datos.notificar_n8n,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    tarea = kanban.mover_tarea(
+        tarea_id=tarea_id,
+        nuevo_estado=datos.estado,
+        notificar_n8n=datos.notificar_n8n,
+    )
     return {"tarea": tarea}
 
 
 @app.delete("/api/flujos/tareas/{tarea_id}")
 def eliminar_tarea_flujo(tarea_id: int) -> dict[str, Any]:
     """Elimina una tarjeta del tablero Kanban."""
-    try:
-        eliminada = kanban.eliminar_tarea(tarea_id=tarea_id)
-    except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    eliminada = kanban.eliminar_tarea(tarea_id=tarea_id)
     return {"eliminada": eliminada, "id": tarea_id}
 
 
 @app.post("/api/flujos/repurposing", status_code=201)
 def planificar_repurposing_flujo(datos: RepurposingEntrada) -> dict[str, Any]:
     """Crea tarjetas Kanban de repurposing para los canales indicados o por defecto."""
-    try:
-        tareas_creadas = kanban.planificar_repurposing(
-            tema=datos.tema,
-            canales=datos.canales,
-            webhook_n8n=datos.webhook_n8n,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    tareas_creadas = kanban.planificar_repurposing(
+        tema=datos.tema,
+        canales=datos.canales,
+        webhook_n8n=datos.webhook_n8n,
+    )
     return {"tareas_creadas": tareas_creadas}
 
 
@@ -427,17 +412,14 @@ def exportar_render(datos: RenderEntrada) -> dict[str, Any]:
         datos.formato,
     )
 
-    try:
-        html_pieza = exportador.compilar_html_pieza(datos.model_dump(), tokens_css)
-        resultado = exportador.exportar_pieza_html(
-            html_contenido=html_pieza,
-            nombre_archivo=nombre_limpio,
-            formato=datos.formato,
-            tipo_imagen=datos.tipo_imagen,
-            device_scale_factor=datos.device_scale_factor,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    html_pieza = exportador.compilar_html_pieza(datos.model_dump(), tokens_css)
+    resultado = exportador.exportar_pieza_html(
+        html_contenido=html_pieza,
+        nombre_archivo=nombre_limpio,
+        formato=datos.formato,
+        tipo_imagen=datos.tipo_imagen,
+        device_scale_factor=datos.device_scale_factor,
+    )
 
     archivo = resultado.get("archivo", f"{nombre_limpio}.{datos.tipo_imagen}")
     return {
@@ -483,16 +465,13 @@ def obtener_estado_multimedia() -> dict[str, Any]:
 @app.post("/api/multimedia/procesar")
 def procesar_multimedia(datos: ProcesarMultimediaEntrada) -> dict[str, Any]:
     """Prepara o ejecuta el recorte vertical 9:16 con subtitulos ASS y portada opcional."""
-    try:
-        return procesador.procesar_clip_vertical(
-            ruta_video=datos.ruta_video,
-            quemar_subtitulos=datos.quemar_subtitulos,
-            ruta_portada=datos.ruta_portada,
-        )
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return procesador.procesar_clip_vertical(
+        ruta_video=datos.ruta_video,
+        quemar_subtitulos=datos.quemar_subtitulos,
+        ruta_portada=datos.ruta_portada,
+        modelo_whisper=datos.modelo_whisper,
+        idioma=datos.idioma,
+    )
 
 
 @app.get("/api/mcp/herramientas")
@@ -504,18 +483,13 @@ def obtener_herramientas_mcp() -> dict[str, Any]:
 @app.post("/api/diseno/exportar-web")
 def exportar_kit_web_diseno(datos: ExportarWebEntrada) -> dict[str, Any]:
     """Exporta tokens_m13.css y tokens_estudio.json hacia <ruta_destino>/Map_Studio_Tokens/."""
-    try:
-        return gestor_plantillas.exportar_kit_web(datos.ruta_destino)
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return gestor_plantillas.exportar_kit_web(datos.ruta_destino)
 
 
 @app.post("/api/estudio/auto-iterar")
 def auto_iterar_estudio(datos: AutoIterarEntrada | None = None) -> dict[str, Any]:
     """Evalua plantillas frente a referentes y propone variantes A/B con Ollama."""
-    modelo = datos.modelo if datos is not None else "qwen2.5:7b"
+    modelo = datos.modelo if datos is not None else configuracion.MODELO_REDACCION_DEFECTO
     plantillas = gestor_plantillas.listar_plantillas()
     referentes = ingestor.listar_referentes()
     resultado = cliente_ollama.ciclo_auto_mejora_estudio(
@@ -540,17 +514,14 @@ def obtener_estado_publicacion() -> dict[str, Any]:
 @app.post("/api/publicacion/enviar")
 def enviar_publicacion(datos: PublicacionEnviarEntrada) -> dict[str, Any]:
     """Publica o simula una pieza en el canal indicado."""
-    try:
-        return canales.publicar_en_canal(
-            canal=datos.canal,
-            titulo=datos.titulo,
-            copy=datos.copy,
-            ruta_archivo=datos.ruta_archivo,
-            destino=datos.destino,
-            simular=datos.simular,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return canales.publicar_en_canal(
+        canal=datos.canal,
+        titulo=datos.titulo,
+        copy=datos.copy,
+        ruta_archivo=datos.ruta_archivo,
+        destino=datos.destino,
+        simular=datos.simular,
+    )
 
 
 def _registrar_herramientas_mcp_estudio() -> None:
@@ -566,7 +537,7 @@ def _registrar_herramientas_mcp_estudio() -> None:
                 tema=str(args.get("tema", "")),
                 formato=str(args.get("formato", "4:5")),
                 tono=str(args.get("tono", "directo")),
-                modelo=str(args.get("modelo", "qwen2.5:7b")),
+                modelo=str(args.get("modelo", configuracion.MODELO_REDACCION_DEFECTO)),
             ),
             "analizar_referente": lambda args: ingestor.analizar_referente(
                 int(args["referente_id"])

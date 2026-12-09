@@ -11,21 +11,25 @@ import {
   Plus,
   Sparkles,
 } from "lucide-react";
-import type { ResultadoGenerarPlantillaReferente } from "../../Base/api";
+import type {
+  RespuestaGenerarPlantillaReferente,
+  ResultadoApi,
+} from "../../Base/api";
 import type { ReferenteWeb, TipoReferente } from "../../Base/tipos";
 
 interface PropsReferentes {
   referentes: ReferenteWeb[];
   cargando: boolean;
+  error: string | null;
   onAgregarReferente: (entrada: {
     nombre: string;
     origen: string;
     tipo: TipoReferente;
-  }) => Promise<void>;
-  onAnalizarReferente: (referenteId: number) => Promise<void>;
+  }) => Promise<string | null>;
+  onAnalizarReferente: (referenteId: number) => Promise<string | null>;
   onGenerarPlantilla: (
     referenteId: number
-  ) => Promise<ResultadoGenerarPlantillaReferente>;
+  ) => Promise<ResultadoApi<RespuestaGenerarPlantillaReferente>>;
 }
 
 interface EstadoPlantillaTarjeta {
@@ -36,6 +40,7 @@ interface EstadoPlantillaTarjeta {
 export function Referentes({
   referentes,
   cargando,
+  error,
   onAgregarReferente,
   onAnalizarReferente,
   onGenerarPlantilla,
@@ -44,6 +49,7 @@ export function Referentes({
   const [origen, setOrigen] = useState("");
   const [tipo, setTipo] = useState<TipoReferente>("web");
   const [enviando, setEnviando] = useState(false);
+  const [errorRegistro, setErrorRegistro] = useState<string | null>(null);
   const [analizandoId, setAnalizandoId] = useState<number | null>(null);
   const [creandoPlantillaId, setCreandoPlantillaId] = useState<number | null>(null);
   const [estadoPlantillaPorId, setEstadoPlantillaPorId] = useState<
@@ -56,12 +62,17 @@ export function Referentes({
       return;
     }
     setEnviando(true);
+    setErrorRegistro(null);
     try {
-      await onAgregarReferente({
+      const fallo = await onAgregarReferente({
         nombre: nombre.trim(),
         origen: origen.trim(),
         tipo,
       });
+      if (fallo) {
+        setErrorRegistro(fallo);
+        return;
+      }
       setNombre("");
       setOrigen("");
     } finally {
@@ -72,7 +83,11 @@ export function Referentes({
   async function manejarAnalisis(id: number) {
     setAnalizandoId(id);
     try {
-      await onAnalizarReferente(id);
+      const fallo = await onAnalizarReferente(id);
+      setEstadoPlantillaPorId((previo) => {
+        const { [id]: _anterior, ...resto } = previo;
+        return fallo ? { ...resto, [id]: { ok: false, mensaje: fallo } } : resto;
+      });
     } finally {
       setAnalizandoId(null);
     }
@@ -82,7 +97,7 @@ export function Referentes({
     setCreandoPlantillaId(id);
     try {
       const resultado = await onGenerarPlantilla(id);
-      if (resultado.ok && resultado.datos) {
+      if (resultado.ok) {
         const codigo =
           typeof resultado.datos.plantilla.codigo === "string"
             ? resultado.datos.plantilla.codigo
@@ -102,7 +117,7 @@ export function Referentes({
           ...previo,
           [id]: {
             ok: false,
-            mensaje: resultado.error ?? "No se pudo crear la plantilla.",
+            mensaje: resultado.error,
           },
         }));
       }
@@ -190,6 +205,12 @@ export function Referentes({
             <span>{enviando ? "Guardando..." : "Agregar referente"}</span>
           </button>
 
+          {errorRegistro && (
+            <div role="alert" style={{ fontSize: "12px", color: "#F9AFED" }}>
+              {errorRegistro}
+            </div>
+          )}
+
           <div
             style={{
               padding: "10px 12px",
@@ -213,6 +234,11 @@ export function Referentes({
       </form>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+        {error && (
+          <div role="alert" className="panel-oscuro" style={{ fontSize: "12.5px", color: "#F9AFED" }}>
+            {error}
+          </div>
+        )}
         {cargando ? (
           <div className="panel-oscuro">Cargando referentes...</div>
         ) : referentes.length === 0 ? (

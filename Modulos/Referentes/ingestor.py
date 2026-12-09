@@ -3,6 +3,7 @@
 import colorsys
 import ipaddress
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -10,6 +11,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from Backend import base_datos, rutas
+from Backend.colores import luminancia
 
 _PATRON_HEX = re.compile(r"#[0-9a-fA-F]{3,8}\b")
 _PATRON_VAR_CSS = re.compile(r"--[a-zA-Z0-9_-]+")
@@ -52,6 +54,33 @@ def listar_referentes(db_path: Path | None = None) -> list[dict[str, Any]]:
     return [dict(fila) for fila in filas]
 
 
+def nombre_referente(referente_id: int, db_path: Path | None = None) -> str | None:
+    """Nombre de un referente por id, o None si no existe."""
+    with base_datos.obtener_conexion(db_path) as conn:
+        fila = conn.execute(
+            "SELECT nombre FROM referentes_web WHERE id = ?",
+            (referente_id,),
+        ).fetchone()
+    return fila["nombre"] if fila else None
+
+
+def _errores_playwright() -> tuple[type[Exception], ...]:
+    """Excepcion base de Playwright (timeouts, red, navegador ausente), si el paquete esta instalado."""
+    try:
+        from playwright.sync_api import Error  # type: ignore
+    except ImportError:
+        return ()
+    return (Error,)
+
+
+def _recorrer_sin_ignoradas(raiz: Path):
+    """Itera archivos en orden estable sin entrar en carpetas ignoradas (node_modules, .git...)."""
+    for carpeta, subcarpetas, archivos in os.walk(raiz):
+        subcarpetas[:] = sorted(d for d in subcarpetas if d not in _CARPETAS_IGNORADAS)
+        for nombre in sorted(archivos):
+            yield Path(carpeta) / nombre
+
+
 def escanear_directorio_local(ruta_repo: str | Path, max_archivos: int = 40) -> dict[str, Any]:
     """Escanea archivos CSS, HTML, TSX y JSX locales para extraer tokens y patrones."""
     raiz = Path(ruta_repo)
@@ -65,12 +94,10 @@ def escanear_directorio_local(ruta_repo: str | Path, max_archivos: int = 40) -> 
     patrones: list[str] = []
     archivos_analizados = 0
 
-    for archivo in sorted(raiz.rglob("*")):
+    for archivo in _recorrer_sin_ignoradas(raiz):
         if archivos_analizados >= max_archivos:
             break
-        if not archivo.is_file() or archivo.suffix.lower() not in _EXTENSIONES_ESCANEO:
-            continue
-        if any(p in archivo.parts for p in _CARPETAS_IGNORADAS):
+        if archivo.suffix.lower() not in _EXTENSIONES_ESCANEO:
             continue
         try:
             texto = archivo.read_text(encoding="utf-8", errors="ignore")
@@ -217,17 +244,8 @@ def _parsear_hex(valor: str) -> tuple[int, int, int] | None:
         return None
 
 
-def _luminancia(rgb: tuple[int, int, int]) -> float:
-    def lineal(c: int) -> float:
-        c = c / 255
-        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
-
-    r, g, b = (lineal(c) for c in rgb)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-
 def _contraste(a: tuple[int, int, int], b: tuple[int, int, int]) -> float:
-    la, lb = sorted((_luminancia(a), _luminancia(b)), reverse=True)
+    la, lb = sorted((luminancia(a), luminancia(b)), reverse=True)
     return (la + 0.05) / (lb + 0.05)
 
 
@@ -249,10 +267,10 @@ def asignar_paleta(colores: list[str]) -> dict[str, str]:
     if not unicos:
         return dict(_PALETA_DEFECTO)
 
-    fondo = min(unicos, key=_luminancia)
-    texto = max(unicos, key=_luminancia)
+    fondo = min(unicos, key=luminancia)
+    texto = max(unicos, key=luminancia)
     if _contraste(fondo, texto) < 4.5:
-        texto = (255, 255, 255) if _luminancia(fondo) < 0.4 else (13, 4, 58)
+        texto = (255, 255, 255) if luminancia(fondo) < 0.4 else (13, 4, 58)
     if _contraste(fondo, texto) < 4.5:
         fondo = _parsear_hex(_PALETA_DEFECTO["fondo"]) or fondo
 
@@ -360,7 +378,7 @@ def analizar_referente(referente_id: int, db_path: Path | None = None) -> dict[s
         try:
             resumen = capturar_sitio_web(origen)
             estado = "analizado"
-        except Exception as exc:  # Playwright lanza tipos propios (timeout, red, navegador ausente).
+        except (ImportError, OSError, ValueError, *_errores_playwright()) as exc:
             resumen = {
                 "origen": origen,
                 "nota": "No se pudo capturar el sitio web.",

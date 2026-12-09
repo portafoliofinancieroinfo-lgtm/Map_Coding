@@ -1,6 +1,5 @@
-"""Cliente HTTP para Ollama en localhost:11434 con chequeo de salud y generacion."""
+"""Funciones HTTP para Ollama (URL_OLLAMA): salud, copy de marca y plantillas."""
 
-from contextlib import nullcontext
 import json
 import re
 from typing import Any
@@ -8,6 +7,7 @@ import urllib.error
 import urllib.request
 
 from Backend import cola_gpu
+from Backend.configuracion import MODELO_REDACCION_DEFECTO, URL_OLLAMA
 
 _PATRON_EMOJI = re.compile(
     "["
@@ -26,71 +26,7 @@ _PATRON_EMOJI = re.compile(
 )
 
 
-class ClienteOllama:
-    """Cliente ligero sobre urllib para interactuar con el servidor local Ollama."""
-
-    def __init__(self, url_base: str = "http://localhost:11434", modelo_defecto: str = "qwen2.5:7b") -> None:
-        self.url_base = url_base.rstrip("/")
-        self.modelo_defecto = modelo_defecto
-
-    def verificar_salud(self, timeout: float = 2.0) -> dict[str, Any]:
-        """Comprueba si Ollama responde y lista los modelos disponibles."""
-        req = urllib.request.Request(f"{self.url_base}/api/tags", method="GET")
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                datos = json.loads(resp.read().decode("utf-8"))
-                modelos = [m.get("name", "") for m in datos.get("models", [])]
-                return {"disponible": True, "modelos": modelos}
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            return {"disponible": False, "modelos": [], "detalle": str(exc)}
-
-    def generar_estructurado(
-        self,
-        prompt: str,
-        modelo: str | None = None,
-        esquema_json: dict[str, Any] | None = None,
-        keep_alive: str | int = "5m",
-        timeout: float = 60.0,
-    ) -> dict[str, Any]:
-        """Solicita una generacion de texto o JSON estructurado a /api/generate."""
-        cuerpo: dict[str, Any] = {
-            "model": modelo or self.modelo_defecto,
-            "prompt": prompt,
-            "stream": False,
-            "keep_alive": keep_alive,
-        }
-        if esquema_json is not None:
-            cuerpo["format"] = esquema_json
-
-        req = urllib.request.Request(
-            f"{self.url_base}/api/generate",
-            data=json.dumps(cuerpo).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            respuesta = json.loads(resp.read().decode("utf-8"))
-        return {
-            "modelo": respuesta.get("model", cuerpo["model"]),
-            "respuesta": respuesta.get("response", ""),
-            "terminado": respuesta.get("done", False),
-        }
-
-
-def _obtener_contexto_gpu():
-    """Obtiene el context manager de GPU para Ollama si esta disponible."""
-    gestor = getattr(cola_gpu, "cola_gpu", None)
-    if gestor is None:
-        return nullcontext()
-    if hasattr(gestor, "activar"):
-        resultado = gestor.activar("ollama")
-        return resultado if hasattr(resultado, "__enter__") else nullcontext()
-    if hasattr(gestor, "turno_gpu"):
-        return gestor.turno_gpu("ollama")
-    return nullcontext()
-
-
-def verificar_salud_ollama(url_base: str = "http://127.0.0.1:11434") -> dict[str, Any]:
+def verificar_salud_ollama(url_base: str = URL_OLLAMA) -> dict[str, Any]:
     """Consulta /api/tags con timeout corto y devuelve disponibilidad y modelos instalados."""
     url = url_base.rstrip("/")
     req = urllib.request.Request(f"{url}/api/tags", method="GET")
@@ -132,7 +68,7 @@ def _llamar_generate_json(
         method="POST",
     )
     try:
-        with _obtener_contexto_gpu():
+        with cola_gpu.cola_gpu.turno_gpu("ollama"):
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 datos_resp = json.loads(resp.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -156,8 +92,8 @@ def generar_copy_pieza(
     tema: str,
     formato: str = "4:5",
     tono: str = "directo",
-    modelo: str = "qwen2.5:7b",
-    url_base: str = "http://127.0.0.1:11434",
+    modelo: str = MODELO_REDACCION_DEFECTO,
+    url_base: str = URL_OLLAMA,
     correccion: str = "",
 ) -> dict[str, Any]:
     """Genera copy estructurado para una pieza grafica usando Ollama."""
@@ -241,8 +177,8 @@ def iterar_copy_con_reglas(
     formato: str = "4:5",
     tono: str = "directo",
     max_intentos: int = 3,
-    modelo: str = "qwen2.5:7b",
-    url_base: str = "http://127.0.0.1:11434",
+    modelo: str = MODELO_REDACCION_DEFECTO,
+    url_base: str = URL_OLLAMA,
 ) -> dict[str, Any]:
     """Genera y valida copy iterando hasta cumplir reglas de marca o agotar intentos."""
     if not tema or not tema.strip():
@@ -288,8 +224,8 @@ def iterar_copy_con_reglas(
 def sintetizar_plantilla_desde_referente(
     nombre_referente: str,
     resumen: dict[str, Any],
-    modelo: str = "qwen2.5:7b",
-    url_base: str = "http://127.0.0.1:11434",
+    modelo: str = MODELO_REDACCION_DEFECTO,
+    url_base: str = URL_OLLAMA,
 ) -> dict[str, Any]:
     """Solicita a Ollama sintetizar una plantilla JSON a partir de tokens extraidos."""
     prompt = (
@@ -308,8 +244,8 @@ def sintetizar_plantilla_desde_referente(
 def ciclo_auto_mejora_estudio(
     plantillas: list[dict[str, Any]],
     referentes: list[dict[str, Any]],
-    modelo: str = "qwen2.5:7b",
-    url_base: str = "http://127.0.0.1:11434",
+    modelo: str = MODELO_REDACCION_DEFECTO,
+    url_base: str = URL_OLLAMA,
 ) -> dict[str, Any]:
     """Evalua plantillas frente a referentes y propone mejoras de copy y variantes A/B."""
     resumen_plantillas = [

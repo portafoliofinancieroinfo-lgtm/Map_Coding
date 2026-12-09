@@ -10,7 +10,7 @@ Flujo unidireccional estricto:
 
 Reglas obligatorias:
 1. `Backend/` contiene rutas unicas, esquema SQL, conexion SQLite y gestion de VRAM. Nunca importa `Modulos/` ni `Api/`.
-2. Los paquetes dentro de `Modulos/` (`Diseno`, `Referentes`, `Redaccion`, `Render`, `Multimedia`, `Flujos`, `Mcp`, `Ia`) nunca se importan entre si. Todo estado o utilidad compartida vive en `Backend/`.
+2. Los paquetes dentro de `Modulos/` (`Diseno`, `Referentes`, `Redaccion`, `Render`, `Multimedia`, `Flujos`, `Mcp`, `Ia`, `Publicacion`) nunca se importan entre si. Todo estado o utilidad compartida vive en `Backend/`.
 3. Identificadores, archivos, funciones, tablas SQL y rutas en espanol sin tildes.
 4. Carpetas principales en `PascalCase`; archivos Python/SQL en `minusculas`.
 
@@ -26,6 +26,18 @@ Reglas obligatorias:
 - **Playwright:** renderizado headless a PNG/WebP segun formato de salida (`4:5`, `9:16`, `16:9`, `landing`).
 - **FFmpeg + Faster-Whisper:** transcodificacion, extraccion de audio y transcripcion local.
 - **Servidor MCP:** exposicion de herramientas del estudio (`Modulos/Mcp/servidor_mcp.py`).
+
+## Convenciones de API y UI
+- Errores: `ValueError` responde 400, `LookupError`/`FileNotFoundError` 404 y `RuntimeError` 503 (p. ej. Playwright ausente u Ollama caido) mediante manejadores globales en `Api/servidor.py`.
+- Constantes compartidas: `Backend/configuracion.py` (modelo de redaccion, URL de Ollama) y `Backend/formatos.py` (formatos de pieza).
+- La interfaz nunca inventa datos: si el backend falla muestra el error. Solo el indicador "API Backend" distingue en linea/offline.
+
+## Arranque
+- **`Abrir Map_Studio.exe`** (codigo en `Abrir_Map_Studio.cs`): levanta la API en `http://127.0.0.1:8765` sin ventana y abre el navegador; la API sirve la interfaz compilada de `Ui/dist`.
+- **`Arrancar.bat`**: modo desarrollo; API con `--reload` en el 8765 y Vite en `Ui/` (CORS permite `localhost:5173`).
+
+## Publicacion (`Modulos/Publicacion`)
+Canales: `facebook`, `instagram`, `whatsapp`, `youtube`, `tiktok` y `n8n` (`GET /api/publicacion/estado`, `POST /api/publicacion/enviar`). Las credenciales van en `.env` (plantilla en `.env.example`). Con `simular` o sin credenciales no se envia nada y se devuelve el `payload_previsto`. **Limitacion:** `ruta_archivo` viaja solo como texto en el JSON; el archivo no se sube, asi que hoy solo el texto funciona de verdad en Facebook, WhatsApp y n8n.
 
 ## Iniciar motores de IA local desde la app
 En el inspector del Lienzo (seccion "Asistente IA") hay un panel con cada motor, su estado (`Activo`, `Detenido`, `No instalado`) y un boton **Iniciar**. Lo atiende `Modulos/Ia/motores.py` (`GET /api/ia/motores`, `POST /api/ia/motores/{id}/iniciar`). El motor se arranca en segundo plano y sigue vivo aunque se cierre el estudio; Ollama tarda unos 15-20 s en responder la primera vez.
@@ -47,7 +59,7 @@ Los comandos salen solo de esta lista, nunca de la peticion HTTP, y `url_salud` 
 | Modelo | Uso | Tamano | Notas |
 |---|---|---|---|
 | `qwen2.5:7b` | Redaccion: copy de piezas, iteracion con reglas de marca, sintesis de plantillas desde referentes y auto-mejora. Es el modelo por defecto del codigo. | 4,4 GB | Mejor espanol y respeta limites de palabras. ~1,8 s por respuesta con el modelo cargado. |
-| `gemma3:4b` | Vision: analisis de imagenes y capturas de referentes. | 3,3 GB | Acepta imagenes. ~1,0 s por respuesta con el modelo cargado; redaccion en espanol algo menos precisa. |
+| `gemma3:4b` | Vision (instalado, **aun sin uso en el codigo**: los referentes se analizan con Playwright y reglas, y el modelo solo redacta). | 3,3 GB | Acepta imagenes. ~1,0 s por respuesta con el modelo cargado; redaccion en espanol algo menos precisa. |
 
 Instalacion:
 ```
@@ -57,7 +69,7 @@ ollama pull gemma3:4b
 
 Los dos modelos no caben a la vez en los 6 GB de VRAM: hay que descargar uno (`keep_alive=0`) antes de cargar el otro.
 
-Transcripcion: Faster-Whisper con modelo `small` (paquete Python `faster-whisper`, no se instala con Ollama; el modelo se descarga en el primer uso).
+Transcripcion: Faster-Whisper con modelo `small` (paquete Python `faster-whisper`, no se instala con Ollama; el modelo se descarga en el primer uso). El audio lo decodifica FFmpeg. En GPU necesita `nvidia-cublas-cu12` y `nvidia-cudnn-cu12` (ya en `requirements.txt` para Windows); `procesador.py` registra sus DLL y, si faltan, repite en CPU. Media Lab envia al backend el modelo (`tiny`/`base`/`small`/`medium`) y el idioma.
 
 ## Modulo Referentes (`Modulos/Referentes`)
 Permite registrar multiples repositorios web locales o URLs de referencia, escanear archivos HTML/CSS reales para extraer tokens de color, fuentes tipograficas y estructura de secciones, y preparar insumos para el agente de tendencias con IA local orientado a generar nuevas plantillas en `Plantillas/`.
@@ -70,4 +82,4 @@ Origenes soportados:
 Al generar una plantilla, `formatos`, `paleta` (fondo = color mas oscuro, texto = mas claro con contraste minimo 4,5, primario/acento = los mas saturados), `tipografia` y `slots` se calculan en codigo; el modelo (`qwen2.5:7b`) solo redacta `nombre` y `descripcion`.
 
 ## Gestion de VRAM (RTX 3050 6GB)
-La GPU local dispone de 6 GB de VRAM compartida entre generacion de texto (`qwen2.5:7b`), vision (`gemma3:4b`) y transcripcion de audio (Faster-Whisper). `Backend/cola_gpu.py` implementa un bloqueo exclusivo (`threading.Lock`) y coordinacion de descarga de modelos (por ejemplo, enviando `keep_alive=0` a Ollama antes de cargar Faster-Whisper) para evitar errores de memoria insuficiente (`OOM`).
+La GPU local dispone de 6 GB de VRAM compartida entre generacion de texto (`qwen2.5:7b`), vision (`gemma3:4b`, aun sin uso) y transcripcion de audio (Faster-Whisper). `Backend/cola_gpu.py` implementa un bloqueo exclusivo (`threading.Lock`) y coordinacion de descarga de modelos (por ejemplo, enviando `keep_alive=0` a Ollama antes de cargar Faster-Whisper) para evitar errores de memoria insuficiente (`OOM`).

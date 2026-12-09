@@ -69,7 +69,7 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
     useState<RespuestaExportarRender | null>(null);
   const [exportaciones, setExportaciones] = useState<ItemExportacion[]>([]);
   const [cargandoExportaciones, setCargandoExportaciones] = useState(false);
-  const [offlineExportaciones, setOfflineExportaciones] = useState(false);
+  const [errorExportaciones, setErrorExportaciones] = useState<string | null>(null);
   const [estadoOllama, setEstadoOllama] = useState<EstadoOllama | null>(null);
   const [temaIA, setTemaIA] = useState("");
   const [generandoCopy, setGenerandoCopy] = useState(false);
@@ -83,14 +83,18 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
   const cargarExportaciones = useCallback(async () => {
     setCargandoExportaciones(true);
     const respuesta = await listarExportaciones();
-    setExportaciones(respuesta.exportaciones);
-    setOfflineExportaciones(respuesta.modo_offline);
+    if (respuesta.ok) setExportaciones(respuesta.datos);
+    setErrorExportaciones(respuesta.ok ? null : respuesta.error);
     setCargandoExportaciones(false);
   }, []);
 
   const cargarEstadoOllama = useCallback(async () => {
-    const estado = await obtenerEstadoOllama();
-    setEstadoOllama(estado);
+    const resultado = await obtenerEstadoOllama();
+    setEstadoOllama(
+      resultado.ok
+        ? resultado.datos
+        : { disponible: false, modelos_instalados: [], error: resultado.error }
+    );
   }, []);
 
   useEffect(() => {
@@ -114,8 +118,8 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
 
     setGenerandoCopy(false);
 
-    if (!resultado.ok || !resultado.datos) {
-      setErrorIA(resultado.error ?? "No se pudo generar copy con Ollama.");
+    if (!resultado.ok) {
+      setErrorIA(resultado.error);
       return;
     }
 
@@ -144,8 +148,8 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
 
     setIterandoIA(false);
 
-    if (!resultado.ok || !resultado.datos) {
-      setErrorIA(resultado.error ?? "No se pudo auto-iterar la pieza con Ollama.");
+    if (!resultado.ok) {
+      setErrorIA(resultado.error);
       return;
     }
 
@@ -172,8 +176,8 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
 
     setValidandoMarca(false);
 
-    if (!resultado.ok || !resultado.datos) {
-      setErrorIA(resultado.error ?? "No se pudo validar las reglas de marca.");
+    if (!resultado.ok) {
+      setErrorIA(resultado.error);
       return;
     }
 
@@ -200,10 +204,8 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
 
     setExportando(false);
 
-    if (!resultado.ok || !resultado.datos) {
-      setErrorExportacion(
-        resultado.error ?? "No se pudo completar la exportacion."
-      );
+    if (!resultado.ok) {
+      setErrorExportacion(resultado.error);
       return;
     }
 
@@ -355,6 +357,7 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
             <img
               src={ultimaExportacion.url_descarga}
               alt={ultimaExportacion.archivo}
+              decoding="async"
               style={{ width: "100%", height: "100%", objectFit: "cover" }}
             />
           </a>
@@ -458,14 +461,17 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
           </button>
         </div>
 
-        {offlineExportaciones ? (
-          <div style={{ fontSize: "12px", color: "var(--color-texto-frio)" }}>
-            Servidor de render desconectado. Enciende el backend para ver las exportaciones guardadas.
+        {errorExportaciones && (
+          <div role="alert" style={{ fontSize: "12px", color: "#F9AFED", marginBottom: "8px" }}>
+            {errorExportaciones}
           </div>
-        ) : exportaciones.length === 0 ? (
-          <div style={{ fontSize: "12px", color: "var(--color-texto-frio)" }}>
-            Aun no hay exportaciones generadas en disco.
-          </div>
+        )}
+        {exportaciones.length === 0 ? (
+          errorExportaciones ? null : (
+            <div style={{ fontSize: "12px", color: "var(--color-texto-frio)" }}>
+              Aun no hay exportaciones generadas en disco.
+            </div>
+          )
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             {exportaciones.slice(0, 8).map((item) => (
@@ -493,6 +499,8 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
                   <img
                     src={item.url_descarga}
                     alt={item.archivo}
+                    loading="lazy"
+                    decoding="async"
                     style={{
                       width: "36px",
                       height: "36px",

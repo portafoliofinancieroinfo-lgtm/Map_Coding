@@ -7,14 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from Backend import colores as colores_backend, rutas
-
-DIMENSIONES_FORMATO: dict[str, tuple[int, int]] = {
-    "4:5": (1080, 1350),
-    "9:16": (1080, 1920),
-    "16:9": (1920, 1080),
-    "landing": (1440, 900),
-}
-
+from Backend.formatos import DIMENSIONES_FORMATO
 
 def compilar_html_pieza(datos_pieza: dict[str, Any], tokens_css: str) -> str:
     """Compila una pieza HTML/CSS autocontenida con estetica M13 + Zero + 101 + Questrade."""
@@ -269,15 +262,8 @@ def exportar_pieza_html(
 
     try:
         from playwright.sync_api import sync_playwright  # type: ignore
-    except ImportError:
-        return {
-            "renderizado": False,
-            "estado": "playwright_no_instalado",
-            "formato": formato,
-            "dimensiones": {"ancho": ancho, "alto": alto},
-            "archivo": ruta_salida.name,
-            "ruta_prevista": str(ruta_salida),
-        }
+    except ImportError as exc:
+        raise RuntimeError("Playwright no esta instalado: no se puede renderizar la pieza.") from exc
 
     with sync_playwright() as p:
         navegador = p.chromium.launch(headless=True)

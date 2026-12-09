@@ -20,7 +20,8 @@ import {
   obtenerSalud,
   obtenerTareasFlujo,
   planificarRepurposing,
-  type ResultadoGenerarPlantillaReferente,
+  type RespuestaGenerarPlantillaReferente,
+  type ResultadoApi,
 } from "./Base/api";
 import type {
   EstadoKanban,
@@ -103,6 +104,9 @@ export function App() {
   const [referentes, setReferentes] = useState<ReferenteWeb[]>([]);
   const [tareas, setTareas] = useState<TareaFlujo[]>([]);
   const [cargandoInicial, setCargandoInicial] = useState(true);
+  const [errorPlantillas, setErrorPlantillas] = useState<string | null>(null);
+  const [errorReferentes, setErrorReferentes] = useState<string | null>(null);
+  const [errorTareas, setErrorTareas] = useState<string | null>(null);
 
   async function cargarDatosEstudio() {
     setCargandoInicial(true);
@@ -114,9 +118,12 @@ export function App() {
         obtenerTareasFlujo(),
       ]);
       setSalud(resSalud);
-      setPlantillas(resPlantillas.plantillas);
-      setReferentes(resReferentes.referentes);
-      setTareas(resTareas.tareas);
+      if (resPlantillas.ok) setPlantillas(resPlantillas.datos.plantillas);
+      if (resReferentes.ok) setReferentes(resReferentes.datos);
+      if (resTareas.ok) setTareas(resTareas.datos.tareas);
+      setErrorPlantillas(resPlantillas.ok ? null : resPlantillas.error);
+      setErrorReferentes(resReferentes.ok ? null : resReferentes.error);
+      setErrorTareas(resTareas.ok ? null : resTareas.error);
     } finally {
       setCargandoInicial(false);
     }
@@ -145,33 +152,35 @@ export function App() {
     setVista("lienzo");
   }
 
+  // Los manejadores devuelven el mensaje de error (o null) para que la vista lo muestre.
   async function manejarAgregarReferente(entrada: {
     nombre: string;
     origen: string;
     tipo: TipoReferente;
-  }) {
-    const { referente } = await crearReferente(entrada);
+  }): Promise<string | null> {
+    const resultado = await crearReferente(entrada);
+    if (!resultado.ok) return resultado.error;
+    const referente = resultado.datos;
     setReferentes((previos) => [referente, ...previos]);
+    return null;
   }
 
-  async function manejarAnalizarReferente(referenteId: number) {
+  async function manejarAnalizarReferente(referenteId: number): Promise<string | null> {
     const resultado = await analizarReferente(referenteId);
-    if (resultado.ok && resultado.referente) {
-      const refActualizado = resultado.referente;
+    if (!resultado.ok) return resultado.error;
+
+    const { referente: refActualizado, resumen, estado } = resultado.datos;
+    if (refActualizado) {
       setReferentes((previos) =>
         previos.map((item) => (item.id === referenteId ? refActualizado : item))
       );
-      return;
-    }
-
-    if (resultado.ok && resultado.resumen) {
-      const resumen = resultado.resumen;
+    } else if (resumen) {
       setReferentes((previos) =>
         previos.map((item) =>
           item.id === referenteId
             ? {
                 ...item,
-                estado: resultado.estado,
+                estado,
                 paleta: resumen.colores,
                 tipografia: resumen.fuentes,
                 patrones: resumen.patrones,
@@ -184,35 +193,23 @@ export function App() {
             : item
         )
       );
-      return;
+    } else {
+      // El servidor no devolvio datos del analisis: se relee la lista real.
+      const lista = await obtenerReferentes();
+      if (!lista.ok) return lista.error;
+      setReferentes(lista.datos);
     }
-
-    setReferentes((previos) =>
-      previos.map((item) =>
-        item.id === referenteId
-          ? {
-              ...item,
-              estado: "analizado",
-              patrones: [
-                "Contraste M13 + Questrade 1px",
-                "Display apretado Zero",
-                "Grilla bento 2+3",
-              ],
-              resumen_ia:
-                "Analisis local completado (fallback): jerarquia clara con acento #206FE3 y #F9AFED.",
-            }
-          : item
-      )
-    );
+    return null;
   }
 
   async function manejarGenerarPlantillaReferente(
     referenteId: number
-  ): Promise<ResultadoGenerarPlantillaReferente> {
+  ): Promise<ResultadoApi<RespuestaGenerarPlantillaReferente>> {
     const resultado = await generarPlantillaDesdeReferente(referenteId);
     if (resultado.ok) {
       const resPlantillas = await obtenerPlantillas();
-      setPlantillas(resPlantillas.plantillas);
+      if (resPlantillas.ok) setPlantillas(resPlantillas.datos.plantillas);
+      setErrorPlantillas(resPlantillas.ok ? null : resPlantillas.error);
     }
     return resultado;
   }
@@ -223,63 +220,50 @@ export function App() {
     estado: EstadoKanban;
     prioridad: number;
     webhook_n8n: string;
-  }) {
-    const { tarea } = await crearTareaFlujo(entrada);
+  }): Promise<string | null> {
+    const resultado = await crearTareaFlujo(entrada);
+    if (!resultado.ok) return resultado.error;
+    const tarea = resultado.datos;
     setTareas((previas) => [tarea, ...previas]);
+    return null;
   }
 
-  async function manejarMoverTarea(tareaId: number, nuevoEstado: EstadoKanban) {
-    const { tarea } = await moverTareaFlujo(tareaId, nuevoEstado, true);
-    setTareas((previas) =>
-      previas.map((item) => {
-        if (item.id !== tareaId) {
-          return item;
-        }
-        return tarea ?? { ...item, estado: nuevoEstado };
-      })
-    );
+  async function manejarMoverTarea(
+    tareaId: number,
+    nuevoEstado: EstadoKanban
+  ): Promise<string | null> {
+    const resultado = await moverTareaFlujo(tareaId, nuevoEstado, true);
+    if (!resultado.ok) return resultado.error;
+    const tarea = resultado.datos;
+    setTareas((previas) => previas.map((item) => (item.id === tareaId ? tarea : item)));
+    return null;
   }
 
-  async function manejarEliminarTarea(tareaId: number) {
+  async function manejarEliminarTarea(tareaId: number): Promise<string | null> {
     const resultado = await eliminarTareaFlujo(tareaId);
-    if (resultado.eliminada) {
+    if (!resultado.ok) return resultado.error;
+    if (resultado.datos.eliminada) {
       setTareas((previas) => previas.filter((item) => item.id !== tareaId));
+      return null;
     }
+    return "El servidor no elimino la tarea.";
   }
 
   async function manejarPlanificarRepurposing(entrada: {
     tema: string;
     canales?: string[];
     webhook_n8n?: string;
-  }): Promise<{
-    ok: boolean;
-    cantidad: number;
-    error: string | null;
-    modo_offline: boolean;
-  }> {
+  }): Promise<{ ok: boolean; cantidad: number; error: string | null }> {
     const resultado = await planificarRepurposing(entrada);
     if (!resultado.ok) {
-      return {
-        ok: false,
-        cantidad: 0,
-        error: resultado.error,
-        modo_offline: resultado.modo_offline,
-      };
+      return { ok: false, cantidad: 0, error: resultado.error };
     }
 
-    if (!resultado.modo_offline) {
-      const resTareas = await obtenerTareasFlujo();
-      setTareas(resTareas.tareas);
-    } else {
-      setTareas((previas) => [...resultado.tareas_creadas, ...previas]);
-    }
+    const resTareas = await obtenerTareasFlujo();
+    if (resTareas.ok) setTareas(resTareas.datos.tareas);
+    setErrorTareas(resTareas.ok ? null : resTareas.error);
 
-    return {
-      ok: true,
-      cantidad: resultado.tareas_creadas.length,
-      error: null,
-      modo_offline: resultado.modo_offline,
-    };
+    return { ok: true, cantidad: resultado.datos.length, error: null };
   }
 
   const vistaActual =
@@ -355,41 +339,45 @@ export function App() {
         </header>
 
         <section className="cuerpo-vista">
-          {vista === "lienzo" && (
+          <div hidden={vista !== "lienzo"}>
             <Lienzo pieza={pieza} onActualizarPieza={actualizarPieza} />
-          )}
+          </div>
 
-          {vista === "plantillas" && (
+          <div hidden={vista !== "plantillas"}>
             <Plantillas
               plantillas={plantillas}
               cargando={cargandoInicial}
+              error={errorPlantillas}
               onCargarEnLienzo={cargarPlantillaEnLienzo}
             />
-          )}
+          </div>
 
-          {vista === "referentes" && (
+          <div hidden={vista !== "referentes"}>
             <Referentes
               referentes={referentes}
               cargando={cargandoInicial}
+              error={errorReferentes}
               onAgregarReferente={manejarAgregarReferente}
               onAnalizarReferente={manejarAnalizarReferente}
               onGenerarPlantilla={manejarGenerarPlantillaReferente}
             />
-          )}
+          </div>
 
-          {vista === "flujos" && (
+          <div hidden={vista !== "flujos"}>
             <Flujos
               tareas={tareas}
-              salud={salud}
               cargando={cargandoInicial}
+              error={errorTareas}
               onCrearTarea={manejarCrearTarea}
               onMoverTarea={manejarMoverTarea}
               onEliminarTarea={manejarEliminarTarea}
               onPlanificarRepurposing={manejarPlanificarRepurposing}
             />
-          )}
+          </div>
 
-          {vista === "medialab" && <MediaLab salud={salud} />}
+          <div hidden={vista !== "medialab"}>
+            <MediaLab salud={salud} />
+          </div>
         </section>
       </main>
     </div>

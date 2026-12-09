@@ -7,11 +7,13 @@ import urllib.error
 import urllib.request
 from typing import Iterator
 
+from Backend.configuracion import URL_OLLAMA
+
 
 class ColaGpu:
     """Coordina el uso exclusivo de la GPU local entre cargas de trabajo pesadas."""
 
-    def __init__(self, url_ollama: str = "http://localhost:11434") -> None:
+    def __init__(self, url_ollama: str = URL_OLLAMA) -> None:
         self._lock = threading.Lock()
         self._motor_activo: str | None = None
         self._url_ollama = url_ollama.rstrip("/")

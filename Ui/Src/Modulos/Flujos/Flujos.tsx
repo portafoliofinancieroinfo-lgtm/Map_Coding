@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import {
   enviarPublicacion,
+  obtenerEstadoOllama,
   obtenerEstadoPublicacion,
 } from "../../Base/api";
 import type {
@@ -23,23 +24,25 @@ import type {
   EstadoKanban,
   MapaCanalesPublicacion,
   RespuestaEnviarPublicacion,
-  SaludServidor,
   TareaFlujo,
 } from "../../Base/tipos";
 
 interface PropsFlujos {
   tareas: TareaFlujo[];
-  salud: SaludServidor;
   cargando: boolean;
+  error: string | null;
   onCrearTarea: (entrada: {
     titulo: string;
     descripcion: string;
     estado: EstadoKanban;
     prioridad: number;
     webhook_n8n: string;
-  }) => Promise<void>;
-  onMoverTarea: (tareaId: number, nuevoEstado: EstadoKanban) => Promise<void>;
-  onEliminarTarea: (tareaId: number) => Promise<void>;
+  }) => Promise<string | null>;
+  onMoverTarea: (
+    tareaId: number,
+    nuevoEstado: EstadoKanban
+  ) => Promise<string | null>;
+  onEliminarTarea: (tareaId: number) => Promise<string | null>;
   onPlanificarRepurposing: (entrada: {
     tema: string;
     canales?: string[];
@@ -48,7 +51,6 @@ interface PropsFlujos {
     ok: boolean;
     cantidad: number;
     error: string | null;
-    modo_offline: boolean;
   }>;
 }
 
@@ -71,8 +73,8 @@ const CANALES_PUBLICACION: Array<{ id: CanalPublicacion; etiqueta: string }> = [
 
 export function Flujos({
   tareas,
-  salud,
   cargando,
+  error,
   onCrearTarea,
   onMoverTarea,
   onEliminarTarea,
@@ -91,6 +93,8 @@ export function Flujos({
     texto: string;
   } | null>(null);
   const [eliminandoId, setEliminandoId] = useState<number | null>(null);
+  const [errorTablero, setErrorTablero] = useState<string | null>(null);
+  const [ollamaDisponible, setOllamaDisponible] = useState<boolean | null>(null);
 
   const [canalesEstado, setCanalesEstado] = useState<MapaCanalesPublicacion>({});
   const [cargandoCanales, setCargandoCanales] = useState(false);
@@ -110,9 +114,14 @@ export function Flujos({
     setCargandoCanales(true);
     setErrorCanales(null);
     try {
-      const res = await obtenerEstadoPublicacion();
-      setCanalesEstado(res.canales);
-      if (res.error) {
+      const [res, ollama] = await Promise.all([
+        obtenerEstadoPublicacion(),
+        obtenerEstadoOllama(),
+      ]);
+      setOllamaDisponible(ollama.ok && ollama.datos.disponible);
+      if (res.ok) {
+        setCanalesEstado(res.datos.canales);
+      } else {
         setErrorCanales(res.error);
       }
     } finally {
@@ -140,10 +149,8 @@ export function Flujos({
         destino: destinoPublicacion.trim() || undefined,
         simular: modoSimulacion,
       });
-      if (!res.ok || !res.datos) {
-        setErrorPublicacion(
-          res.error ?? "No se pudo ejecutar la publicacion multi-canal."
-        );
+      if (!res.ok) {
+        setErrorPublicacion(res.error);
         return;
       }
       setRespuestaPublicacion(res.datos);
@@ -158,14 +165,19 @@ export function Flujos({
       return;
     }
     setCreando(true);
+    setErrorTablero(null);
     try {
-      await onCrearTarea({
+      const fallo = await onCrearTarea({
         titulo: titulo.trim(),
         descripcion: descripcion.trim(),
         estado: "idea",
         prioridad: 2,
         webhook_n8n: webhookN8n.trim(),
       });
+      if (fallo) {
+        setErrorTablero(fallo);
+        return;
+      }
       setTitulo("");
       setDescripcion("");
       setWebhookN8n("");
@@ -206,11 +218,17 @@ export function Flujos({
 
   async function manejarEliminar(tareaId: number) {
     setEliminandoId(tareaId);
+    setErrorTablero(null);
     try {
-      await onEliminarTarea(tareaId);
+      setErrorTablero(await onEliminarTarea(tareaId));
     } finally {
       setEliminandoId(null);
     }
+  }
+
+  async function manejarMover(tareaId: number, nuevoEstado: EstadoKanban) {
+    setErrorTablero(null);
+    setErrorTablero(await onMoverTarea(tareaId, nuevoEstado));
   }
 
   return (
@@ -228,22 +246,30 @@ export function Flujos({
         <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
           <span
             className={`pildora-estado ${
-              salud.modo_offline ? "offline" : "en-linea"
+              canalesEstado.n8n?.configurado ? "en-linea" : "offline"
             }`}
           >
             <Workflow size={13} />
             <span>
-              n8n Webhook: {salud.modo_offline ? "En espera (local)" : "Listo"}
+              n8n:{" "}
+              {errorCanales
+                ? "sin datos"
+                : canalesEstado.n8n?.configurado
+                  ? "configurado"
+                  : "sin configurar"}
             </span>
           </span>
           <span
-            className={`pildora-estado ${
-              salud.modo_offline ? "offline" : "en-linea"
-            }`}
+            className={`pildora-estado ${ollamaDisponible ? "en-linea" : "offline"}`}
           >
             <Bot size={13} />
             <span>
-              Ollama local: {salud.modo_offline ? "Offline fallback" : "Conectado"}
+              Ollama:{" "}
+              {ollamaDisponible === null
+                ? "comprobando..."
+                : ollamaDisponible
+                  ? "conectado"
+                  : "no disponible"}
             </span>
           </span>
         </div>
@@ -659,6 +685,16 @@ export function Flujos({
         )}
       </section>
 
+      {(error || errorTablero) && (
+        <div
+          role="alert"
+          className="panel-oscuro"
+          style={{ fontSize: "12.5px", color: "#F9AFED" }}
+        >
+          {errorTablero ?? error}
+        </div>
+      )}
+
       {cargando ? (
         <div className="panel-oscuro">Cargando tablero Kanban...</div>
       ) : (
@@ -719,7 +755,7 @@ export function Flujos({
                             className="boton-secundario"
                             style={{ padding: "5px 8px" }}
                             title={`Mover a ${anterior}`}
-                            onClick={() => onMoverTarea(tarea.id, anterior)}
+                            onClick={() => void manejarMover(tarea.id, anterior)}
                           >
                             <ArrowLeft size={13} />
                           </button>
@@ -730,7 +766,7 @@ export function Flujos({
                             className="boton-primario"
                             style={{ padding: "5px 8px" }}
                             title={`Avanzar a ${siguiente}`}
-                            onClick={() => onMoverTarea(tarea.id, siguiente)}
+                            onClick={() => void manejarMover(tarea.id, siguiente)}
                           >
                             <ArrowRight size={13} />
                           </button>

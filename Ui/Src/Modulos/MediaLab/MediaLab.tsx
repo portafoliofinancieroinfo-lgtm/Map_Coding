@@ -18,6 +18,7 @@ import {
 } from "../../Base/api";
 import type {
   EstadoMultimedia,
+  ModeloWhisper,
   RespuestaProcesarClipVertical,
   SaludServidor,
 } from "../../Base/tipos";
@@ -29,10 +30,11 @@ interface PropsMediaLab {
 export function MediaLab({ salud }: PropsMediaLab) {
   const [modoRecorte, setModoRecorte] = useState<"centro" | "rostro" | "bento">("rostro");
   const [idiomaWhisper, setIdiomaWhisper] = useState("es");
-  const [modeloWhisper, setModeloWhisper] = useState("medium");
+  const [modeloWhisper, setModeloWhisper] = useState<ModeloWhisper>("small");
 
   const [estadoMedia, setEstadoMedia] = useState<EstadoMultimedia | null>(null);
   const [cargandoEstado, setCargandoEstado] = useState(true);
+  const [errorEstado, setErrorEstado] = useState<string | null>(null);
 
   const [rutaVideo, setRutaVideo] = useState("");
   const [rutaPortada, setRutaPortada] = useState("");
@@ -44,8 +46,9 @@ export function MediaLab({ salud }: PropsMediaLab) {
 
   const cargarEstado = useCallback(async () => {
     setCargandoEstado(true);
-    const datos = await obtenerEstadoMultimedia();
-    setEstadoMedia(datos);
+    const res = await obtenerEstadoMultimedia();
+    setEstadoMedia(res.ok ? res.datos : null);
+    setErrorEstado(res.ok ? null : res.error);
     setCargandoEstado(false);
   }, []);
 
@@ -75,11 +78,13 @@ export function MediaLab({ salud }: PropsMediaLab) {
       ruta_video: rutaVideo,
       quemar_subtitulos: quemarSubtitulos,
       ruta_portada: rutaPortada.trim() ? rutaPortada : undefined,
+      modelo_whisper: modeloWhisper,
+      idioma: idiomaWhisper,
     });
 
     setProcesando(false);
-    if (!res.ok || !res.datos) {
-      setErrorProceso(res.error ?? "No se pudo procesar el clip vertical.");
+    if (!res.ok) {
+      setErrorProceso(res.error);
       return;
     }
 
@@ -145,11 +150,12 @@ export function MediaLab({ salud }: PropsMediaLab) {
                 id="whisper-modelo"
                 className="campo-select"
                 value={modeloWhisper}
-                onChange={(evento) => setModeloWhisper(evento.target.value)}
+                onChange={(evento) => setModeloWhisper(evento.target.value as ModeloWhisper)}
               >
-                <option value="small">small (rapido)</option>
-                <option value="medium">medium (equilibrado)</option>
-                <option value="large-v3">large-v3 (precision)</option>
+                <option value="tiny">tiny (muy rapido)</option>
+                <option value="base">base (rapido)</option>
+                <option value="small">small (equilibrado)</option>
+                <option value="medium">medium (precision)</option>
               </select>
             </div>
             <div className="campo-grupo">
@@ -212,6 +218,12 @@ export function MediaLab({ salud }: PropsMediaLab) {
             </button>
           </div>
 
+          {errorEstado && (
+            <div role="alert" style={{ fontSize: "12px", color: "#B91C1C" }}>
+              {errorEstado}
+            </div>
+          )}
+
           <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px" }}>
               <span>Uso estimado</span>
@@ -246,7 +258,7 @@ export function MediaLab({ salud }: PropsMediaLab) {
                 <AlertCircle size={14} color="#B91C1C" />
               )}
               <span>
-                FFmpeg: {cargandoEstado ? "..." : estadoMedia?.ffmpeg_disponible ? "Listo" : "No detectado"}
+                FFmpeg: {cargandoEstado ? "..." : !estadoMedia ? "Sin datos" : estadoMedia.ffmpeg_disponible ? "Listo" : "No detectado"}
               </span>
             </div>
 
@@ -271,9 +283,11 @@ export function MediaLab({ salud }: PropsMediaLab) {
                 Faster-Whisper:{" "}
                 {cargandoEstado
                   ? "..."
-                  : estadoMedia?.faster_whisper_disponible
-                    ? "Listo"
-                    : "No detectado"}
+                  : !estadoMedia
+                    ? "Sin datos"
+                    : estadoMedia.faster_whisper_disponible
+                      ? "Listo"
+                      : "No detectado"}
               </span>
             </div>
           </div>
