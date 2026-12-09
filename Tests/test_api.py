@@ -2060,3 +2060,75 @@ def test_correcciones_auditoria_ia_local(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError):
         ingestor.extraer_template_web("http://127.0.0.1:8765/")
+
+
+def test_refinar_prompt_y_verificacion_cruzada(tmp_path: Path, monkeypatch) -> None:
+    """Valida /api/chat/refinar (riesgo + plan seco) y /api/chat/verificar (cruzado en nube)."""
+    from Modulos.Codigo import proveedores_ia
+
+    db_temporal = tmp_path / "test_refinar.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    monkeypatch.setattr(
+        proveedores_ia,
+        "detectar_proveedores",
+        lambda: {
+            "ollama": {"disponible": True, "modo": "local", "detalle": "ok"},
+            "gemini": {"disponible": True, "modo": "api", "detalle": "ok"},
+            "claude": {"disponible": False, "modo": "no_configurado", "detalle": "no"},
+        },
+    )
+
+    def _mock_ia(prov, prompt, modelo=None, sistema=None):
+        if "refinador" in (sistema or "").lower():
+            return {
+                "ok": True,
+                "proveedor": prov,
+                "modelo": "gemini-2.0-flash",
+                "respuesta": json.dumps(
+                    {
+                        "prompt_refinado": "Auditar autenticacion y endpoints criticos en Api/servidor.py.",
+                        "preguntas": ["Incluye pruebas de regresion?"],
+                        "plan_seco": ["1. Revisar endpoints", "2. Proponer diff"],
+                        "redundancias_detectadas": ["Se repitio el objetivo dos veces."],
+                    }
+                ),
+            }
+        return {
+            "ok": True,
+            "proveedor": prov,
+            "modelo": "gemini-2.0-flash",
+            "respuesta": "[APROBADO] La respuesta cubre el borde sin inventar APIs.",
+        }
+
+    from Api import servidor as servidor_modulo
+
+    monkeypatch.setattr(servidor_modulo, "_consultar_ia", _mock_ia)
+
+    with TestClient(app) as cliente:
+        r_ref = cliente.post(
+            "/api/chat/refinar",
+            json={"prompt": "Revisa la seguridad y autenticacion de Api/servidor.py"},
+        )
+        assert r_ref.status_code == 200
+        d = r_ref.json()
+        assert d["origen_ia"] is True
+        assert d["enrutamiento"]["nivel_riesgo"] == "alto"
+        assert d["enrutamiento"]["proveedor_recomendado"] == "gemini"
+        assert len(d["plan_seco"]) == 2
+        assert len(d["preguntas"]) == 1
+
+        r_ver = cliente.post(
+            "/api/chat/verificar",
+            json={
+                "prompt": "Revisa el endpoint",
+                "respuesta": "El endpoint valida rutas correctamente.",
+                "proveedor_origen": "ollama",
+            },
+        )
+        assert r_ver.status_code == 200
+        v = r_ver.json()
+        assert v["ok"] is True
+        assert v["verificador"] == "gemini"
+        assert v["veredicto"] == "aprobado"

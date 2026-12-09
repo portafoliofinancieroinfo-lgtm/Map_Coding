@@ -36,8 +36,10 @@ import {
   listarConversacionesChat,
   listarModelosOllama,
   obtenerConversacionChat,
+  refinarPromptChat,
   responderConfirmacionChat,
   validarCarpetaSistema,
+  verificarRespuestaChat,
 } from "../../Base/api";
 import {
   guardarModeloOllama,
@@ -54,6 +56,8 @@ import type {
   ModeloOllamaInfo,
   ModoAsistente,
   ProveedorCodigo,
+  RespuestaRefinarPrompt,
+  RespuestaVerificarCruzada,
 } from "../../Base/tipos";
 import { MarkdownChat } from "./-markdown";
 import { MotoresMcp } from "./MotoresMcp";
@@ -77,6 +81,7 @@ interface MensajeChat {
   sugerencias?: string[];
   error?: boolean;
   herramientas?: Array<{ nombre: string; argumentos: Record<string, unknown>; resultado: Record<string, unknown> }>;
+  verificacion?: RespuestaVerificarCruzada | null;
 }
 
 const ACCIONES_RAPIDAS: Array<{
@@ -1013,6 +1018,10 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
   const [mostrarAjustes, setMostrarAjustes] = useState(false);
   const [adjunto, setAdjunto] = useState<{ nombre: string; contenido: string } | null>(null);
   const [confirmacionPendiente, setConfirmacionPendiente] = useState<ConfirmacionPendienteUI | null>(null);
+  const [refinando, setRefinando] = useState(false);
+  const [planRefinado, setPlanRefinado] = useState<RespuestaRefinarPrompt | null>(null);
+  const [promptEditado, setPromptEditado] = useState("");
+  const [verificandoId, setVerificandoId] = useState<string | null>(null);
 
   const finHiloRef = useRef<HTMLDivElement | null>(null);
   const inputArchivoRef = useRef<HTMLInputElement | null>(null);
@@ -1368,6 +1377,56 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
     setMensajes([crearMensajeBienvenida()]);
     setEntrada("");
     setAdjunto(null);
+    setPlanRefinado(null);
+  }
+
+  async function manejarRefinarPrompt() {
+    const limpio = entrada.trim();
+    if (!limpio || enviando || refinando) return;
+    setRefinando(true);
+    setErrorRuta(null);
+    try {
+      const res = await refinarPromptChat({
+        prompt: limpio,
+        ruta_app: rutaApp.trim() || undefined,
+      });
+      if (!res.ok) {
+        setErrorRuta(res.error);
+        return;
+      }
+      setPlanRefinado(res.datos);
+      setPromptEditado(res.datos.prompt_refinado);
+    } finally {
+      setRefinando(false);
+    }
+  }
+
+  async function manejarVerificarMensaje(msgId: string, respuestaTexto: string) {
+    if (verificandoId || !respuestaTexto.trim()) return;
+    const idx = mensajes.findIndex((m) => m.id === msgId);
+    let promptPrevio = "Consulta en chat";
+    for (let i = idx - 1; i >= 0; i -= 1) {
+      if (mensajes[i].autor === "usuario") {
+        promptPrevio = mensajes[i].texto;
+        break;
+      }
+    }
+    setVerificandoId(msgId);
+    try {
+      const res = await verificarRespuestaChat({
+        prompt: promptPrevio,
+        respuesta: respuestaTexto,
+        proveedor_origen: proveedor,
+      });
+      const verificacion: RespuestaVerificarCruzada = res.ok
+        ? res.datos
+        : { ok: false, verificador: "nube", veredicto: "error", error: res.error };
+      setMensajes((prev) =>
+        prev.map((m) => (m.id === msgId ? { ...m, verificacion } : m))
+      );
+    } finally {
+      setVerificandoId(null);
+    }
   }
 
   return (
@@ -1677,6 +1736,38 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
                     ))}
                   </div>
                 )}
+
+                {!esUsuario && msg.accion !== "bienvenida" && msg.texto.trim() && (
+                  <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
+                    <div>
+                      <button
+                        type="button"
+                        className="boton-secundario"
+                        style={{ padding: "4px 8px", fontSize: 12 }}
+                        disabled={verificandoId !== null}
+                        onClick={() => void manejarVerificarMensaje(msg.id, msg.texto)}
+                      >
+                        <ShieldCheck size={12} />
+                        <span>
+                          {verificandoId === msg.id ? "Verificando en nube…" : "Verificar en nube"}
+                        </span>
+                      </button>
+                    </div>
+                    {msg.verificacion && (
+                      <div
+                        className={`aviso ${msg.verificacion.ok ? "aviso-info" : "aviso-alerta"}`}
+                        style={{ fontSize: 12 }}
+                      >
+                        <strong>
+                          Verificación ({msg.verificacion.verificador} · {msg.verificacion.veredicto}):
+                        </strong>{" "}
+                        {msg.verificacion.ok
+                          ? msg.verificacion.analisis
+                          : msg.verificacion.error}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </article>
           );
@@ -1775,6 +1866,94 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       </div>
 
       <div className="chat-pie">
+        {planRefinado && (
+          <div
+            className="ref-tarjeta"
+            style={{ marginBottom: 10, padding: 12, borderColor: "var(--acento, #206FE3)" }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <strong>Prompt refinado y Plan a secas</strong>
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <span className="etiqueta-item">
+                  Riesgo {planRefinado.enrutamiento.nivel_riesgo} · Recomendado: {planRefinado.enrutamiento.proveedor_recomendado}
+                </span>
+                <button
+                  type="button"
+                  className="boton-secundario"
+                  style={{ padding: "3px 6px" }}
+                  aria-label="Cerrar plan refinado"
+                  onClick={() => setPlanRefinado(null)}
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            </div>
+            <p className="ayuda-campo" style={{ margin: "4px 0" }}>
+              {planRefinado.enrutamiento.motivo}
+            </p>
+            <textarea
+              className="campo-area"
+              rows={3}
+              value={promptEditado}
+              onChange={(e) => setPromptEditado(e.target.value)}
+            />
+            {planRefinado.redundancias_detectadas.length > 0 && (
+              <div style={{ fontSize: 12 }}>
+                <strong>Repeticiones / sobrante:</strong> {planRefinado.redundancias_detectadas.join(" · ")}
+              </div>
+            )}
+            {planRefinado.preguntas.length > 0 && (
+              <div style={{ fontSize: 12 }}>
+                <strong>Preguntas antes de ejecutar:</strong>
+                <ul style={{ margin: "4px 0 0 18px", padding: 0 }}>
+                  {planRefinado.preguntas.map((q, i) => (
+                    <li key={i}>{q}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {planRefinado.plan_seco.length > 0 && (
+              <div style={{ fontSize: 12 }}>
+                <strong>Plan a secas (sin ejecutar):</strong>
+                <ol style={{ margin: "4px 0 0 18px", padding: 0 }}>
+                  {planRefinado.plan_seco.map((p, i) => (
+                    <li key={i}>{p}</li>
+                  ))}
+                </ol>
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
+              <button
+                type="button"
+                className="boton-primario"
+                disabled={enviando || !promptEditado.trim()}
+                onClick={() => {
+                  const provRec = planRefinado.enrutamiento.proveedor_recomendado;
+                  if (provRec === "ollama" || provRec === "gemini" || provRec === "claude") {
+                    cambiarProveedor(provRec);
+                  }
+                  const texto = promptEditado;
+                  setPlanRefinado(null);
+                  void enviarMensaje(texto);
+                }}
+              >
+                <Play size={14} />
+                <span>Ejecutar con {planRefinado.enrutamiento.proveedor_recomendado}</span>
+              </button>
+              <button
+                type="button"
+                className="boton-secundario"
+                onClick={() => {
+                  setEntrada(promptEditado);
+                  setPlanRefinado(null);
+                }}
+              >
+                <span>Copiar al cuadro de texto</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="chat-chips-rapidos" aria-label="Acciones rápidas de 1 clic">
           {ACCIONES_RAPIDAS.map((accion) => {
             const Icono = accion.icono;
@@ -1839,6 +2018,15 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
             onChange={(e) => setEntrada(e.target.value)}
             onKeyDown={manejarTeclaCaja}
           />
+          <button
+            type="button"
+            className="boton-secundario"
+            disabled={enviando || refinando || !entrada.trim()}
+            onClick={() => void manejarRefinarPrompt()}
+          >
+            {refinando ? <Loader2 size={15} className="icono-girando" /> : <ClipboardList size={15} />}
+            <span>{refinando ? "Refinando…" : "Refinar y planear"}</span>
+          </button>
           <button
             type="submit"
             className="boton-primario chat-boton-enviar"

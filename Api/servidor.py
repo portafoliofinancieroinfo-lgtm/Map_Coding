@@ -27,6 +27,7 @@ from Modulos.Codigo import (
     inspector_app,
     orquestador_swarm,
     proveedores_ia,
+    refinador_prompts,
     referentes_arquitectura,
 )
 from Modulos.Diseno import gestor_plantillas, marcas_piezas, tendencias_redes, tokens
@@ -1095,6 +1096,42 @@ _CONFIRMACIONES_PENDIENTES: dict[str, asyncio.Future[bool]] = {}
 
 class ConfirmarAccionEntrada(BaseModel):
     aprobar: bool
+
+
+class RefinarPromptEntrada(BaseModel):
+    prompt: str = Field(..., min_length=1)
+    ruta_app: str | None = Field(default=None)
+    proveedor: str | None = Field(default=None)
+
+
+class VerificarRespuestaEntrada(BaseModel):
+    prompt: str = Field(..., min_length=1)
+    respuesta: str = Field(..., min_length=1)
+    proveedor_origen: str = Field(default="ollama")
+    proveedor_verificador: str | None = Field(default=None)
+
+
+@app.post("/api/chat/refinar")
+def refinar_prompt_chat_endpoint(datos: RefinarPromptEntrada) -> dict[str, Any]:
+    """Reescribe el prompt, detecta repeticiones, hace preguntas y arma un plan seco."""
+    return refinador_prompts.refinar_prompt_y_plan(
+        prompt=datos.prompt,
+        ruta_app=datos.ruta_app,
+        proveedor_preferido=datos.proveedor,
+        funcion_ia=_consultar_ia,
+    )
+
+
+@app.post("/api/chat/verificar")
+def verificar_respuesta_chat_endpoint(datos: VerificarRespuestaEntrada) -> dict[str, Any]:
+    """Verifica una respuesta previa con un proveedor en la nube (Claude o Gemini)."""
+    return refinador_prompts.verificar_respuesta_cruzada(
+        prompt_original=datos.prompt,
+        respuesta_previa=datos.respuesta,
+        proveedor_origen=datos.proveedor_origen,
+        proveedor_verificador=datos.proveedor_verificador,
+        funcion_ia=_consultar_ia,
+    )
 
 
 class ChatStreamEntrada(BaseModel):

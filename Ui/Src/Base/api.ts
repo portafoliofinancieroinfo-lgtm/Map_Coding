@@ -39,9 +39,11 @@ import type {
   RespuestaPlantillas,
   RespuestaProcesarClipVertical,
   RespuestaProveedoresCodigo,
+  RespuestaRefinarPrompt,
   RespuestaRepurposing,
   RespuestaTareas,
   RespuestaTendencias,
+  RespuestaVerificarCruzada,
   ResultadoContrasteWcag,
   ResultadoElegirCarpeta,
   ResultadoExportarFramework,
@@ -451,6 +453,27 @@ export function eliminarReferenteArquitectura(
     `/api/codigo/referentes-arquitectura/${refId}`,
     { method: "DELETE" }
   );
+}
+
+export function refinarPromptChat(entrada: {
+  prompt: string;
+  ruta_app?: string;
+  proveedor?: string;
+}): Promise<ResultadoApi<RespuestaRefinarPrompt>> {
+  return enviarJson<RespuestaRefinarPrompt>("/api/chat/refinar", {
+    prompt: entrada.prompt.trim(),
+    ...(entrada.ruta_app?.trim() ? { ruta_app: entrada.ruta_app.trim() } : {}),
+    ...(entrada.proveedor ? { proveedor: entrada.proveedor } : {}),
+  });
+}
+
+export function verificarRespuestaChat(entrada: {
+  prompt: string;
+  respuesta: string;
+  proveedor_origen: string;
+  proveedor_verificador?: string;
+}): Promise<ResultadoApi<RespuestaVerificarCruzada>> {
+  return enviarJson<RespuestaVerificarCruzada>("/api/chat/verificar", entrada);
 }
 
 interface RespuestaAnalizarReferente {

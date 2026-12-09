@@ -231,6 +231,34 @@ export interface RespuestaCompararArquitecturas {
   opciones: ReferenteArquitectura[];
 }
 
+export interface EnrutamientoPrompt {
+  nivel_riesgo: "alto" | "medio" | "bajo" | string;
+  proveedor_recomendado: ProveedorCodigo | string;
+  verificador_recomendado: ProveedorCodigo | string | null;
+  usar_nube: boolean;
+  motivo: string;
+}
+
+export interface RespuestaRefinarPrompt {
+  ok: boolean;
+  origen_ia: boolean;
+  proveedor_usado: string;
+  prompt_original: string;
+  prompt_refinado: string;
+  preguntas: string[];
+  plan_seco: string[];
+  redundancias_detectadas: string[];
+  enrutamiento: EnrutamientoPrompt;
+}
+
+export interface RespuestaVerificarCruzada {
+  ok: boolean;
+  verificador: string;
+  veredicto: string;
+  analisis?: string;
+  error?: string;
+}
+
 export interface TareaFlujo {
   id: number;
   titulo: string;
