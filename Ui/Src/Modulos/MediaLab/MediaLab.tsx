@@ -1,49 +1,47 @@
-import { useCallback, useEffect, useState } from "react";
-import {
-  AlertCircle,
-  Captions,
-  CheckCircle2,
-  Cpu,
-  Film,
-  Gauge,
-  Loader2,
-  Play,
-  RefreshCw,
-  Scissors,
-  Terminal,
-} from "lucide-react";
-import {
-  obtenerEstadoMultimedia,
-  procesarClipVertical,
-} from "../../Base/api";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Loader2, RefreshCw, Scissors } from "lucide-react";
+import { obtenerEstadoMultimedia, procesarClipVertical } from "../../Base/api";
+import { Avanzado, Aviso, Ayuda, Paso } from "../../Base/componentes";
 import type {
-  EstadoMultimedia,
   EncuadreClip,
+  EstadoMultimedia,
   ModeloWhisper,
   RespuestaProcesarClipVertical,
   SaludServidor,
 } from "../../Base/tipos";
+import "./medialab.css";
 
 interface PropsMediaLab {
   salud: SaludServidor;
 }
 
-export function MediaLab({ salud }: PropsMediaLab) {
-  const [idiomaWhisper, setIdiomaWhisper] = useState("es");
-  const [encuadre, setEncuadre] = useState<EncuadreClip>("rostro");
-  const [modeloWhisper, setModeloWhisper] = useState<ModeloWhisper>("small");
+const IDIOMAS: { codigo: string; nombre: string }[] = [
+  { codigo: "es", nombre: "Español" },
+  { codigo: "en", nombre: "Inglés" },
+  { codigo: "pt", nombre: "Portugués" },
+  { codigo: "fr", nombre: "Francés" },
+  { codigo: "it", nombre: "Italiano" },
+  { codigo: "de", nombre: "Alemán" },
+];
 
+const NOMBRE_ENCUADRE: Record<EncuadreClip, string> = {
+  rostro: "siguiendo la cara",
+  centro: "centrado",
+};
+
+export function MediaLab({ salud }: PropsMediaLab) {
+  const [idioma, setIdioma] = useState("es");
+  const [encuadre, setEncuadre] = useState<EncuadreClip>("rostro");
+  const [modelo, setModelo] = useState<ModeloWhisper>("small");
   const [estadoMedia, setEstadoMedia] = useState<EstadoMultimedia | null>(null);
   const [cargandoEstado, setCargandoEstado] = useState(true);
   const [errorEstado, setErrorEstado] = useState<string | null>(null);
-
   const [rutaVideo, setRutaVideo] = useState("");
   const [rutaPortada, setRutaPortada] = useState("");
-  const [quemarSubtitulos, setQuemarSubtitulos] = useState(true);
+  const [subtitulos, setSubtitulos] = useState(true);
   const [procesando, setProcesando] = useState(false);
   const [errorProceso, setErrorProceso] = useState<string | null>(null);
-  const [resultadoProceso, setResultadoProceso] =
-    useState<RespuestaProcesarClipVertical | null>(null);
+  const [resultado, setResultado] = useState<RespuestaProcesarClipVertical | null>(null);
 
   const cargarEstado = useCallback(async () => {
     setCargandoEstado(true);
@@ -57,424 +55,215 @@ export function MediaLab({ salud }: PropsMediaLab) {
     void cargarEstado();
   }, [cargarEstado]);
 
-  const motorGpuReal =
-    estadoMedia?.motor_gpu_activo ?? salud.motor_gpu_activo ?? null;
-  const motorActivoTexto = motorGpuReal ?? "Ninguno (cola libre)";
+  const motorGpu = estadoMedia?.motor_gpu_activo ?? salud.motor_gpu_activo ?? null;
+  const faltaVideo = estadoMedia ? !estadoMedia.ffmpeg_disponible : false;
+  const faltaSubtitulos = estadoMedia ? !estadoMedia.faster_whisper_disponible : false;
+  const sinVideo = !rutaVideo.trim();
+  const bloqueado = procesando || sinVideo || faltaVideo;
+  const motivo = sinVideo
+    ? "Primero elige tu vídeo en el paso 1."
+    : faltaVideo
+      ? "Falta el programa de vídeo en este equipo (mira el aviso de abajo)."
+      : null;
 
-  async function manejarProcesar(evento: React.FormEvent<HTMLFormElement>) {
+  async function crear(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (!rutaVideo.trim()) {
-      setErrorProceso("Indica la ruta local del video antes de procesar.");
-      return;
-    }
-
+    if (bloqueado) return;
     setProcesando(true);
     setErrorProceso(null);
-    setResultadoProceso(null);
-
+    setResultado(null);
     const res = await procesarClipVertical({
-      ruta_video: rutaVideo,
-      quemar_subtitulos: quemarSubtitulos,
-      ruta_portada: rutaPortada.trim() ? rutaPortada : undefined,
-      modelo_whisper: modeloWhisper,
-      idioma: idiomaWhisper,
+      ruta_video: rutaVideo.trim(),
+      quemar_subtitulos: subtitulos,
+      ruta_portada: rutaPortada.trim() ? rutaPortada.trim() : undefined,
+      modelo_whisper: modelo,
+      idioma,
       encuadre,
     });
-
     setProcesando(false);
     if (!res.ok) {
       setErrorProceso(res.error);
       return;
     }
-
-    setResultadoProceso(res.datos);
+    setResultado(res.datos);
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-      <div className="bento-medialab">
-        <article className="panel-oscuro" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Scissors size={18} color="#F9AFED" />
-            <h3 style={{ margin: 0, fontSize: "16px" }}>Recorte vertical 9:16</h3>
-          </div>
-          <p style={{ margin: 0, fontSize: "13px", color: "var(--color-texto-frio)", lineHeight: 1.5 }}>
-            Reencuadre automatico de clips 16:9 hacia formato TikTok y Reels con seguimiento de sujeto.
+    <form
+      onSubmit={(e) => void crear(e)}
+      style={{ display: "flex", flexDirection: "column", gap: "16px" }}
+    >
+      <Paso numero={1} titulo="Elige tu vídeo" ayuda="Es el vídeo horizontal del que sacaremos un clip vertical para TikTok o Reels.">
+        <div className="campo-grupo">
+          <label className="campo-etiqueta" htmlFor="media-ruta-video">
+            Ruta del archivo de vídeo
+          </label>
+          <input
+            id="media-ruta-video"
+            className="campo-entrada"
+            placeholder="C:\Videos\mi-clip.mp4"
+            value={rutaVideo}
+            onChange={(e) => setRutaVideo(e.target.value)}
+            aria-describedby="media-ruta-ayuda"
+          />
+          <p id="media-ruta-ayuda" className="ayuda-campo">
+            Escribe o pega la ruta del archivo, por ejemplo C:\Videos\mi-clip.mp4
           </p>
+        </div>
+      </Paso>
+
+      <Paso numero={2} titulo="¿Cómo quieres recortarlo?" ayuda="El clip vertical es más estrecho que el vídeo original, así que hay que elegir qué parte se queda.">
+        <div className="opciones-grandes" role="radiogroup" aria-label="Forma de recortar">
+          <label className="opcion-grande">
+            <input type="radio" name="encuadre" checked={encuadre === "rostro"} onChange={() => setEncuadre("rostro")} />
+            <strong>Seguir la cara</strong>
+            <span>El recorte se mueve para mantener a la persona siempre en pantalla.</span>
+          </label>
+          <label className="opcion-grande">
+            <input type="radio" name="encuadre" checked={encuadre === "centro"} onChange={() => setEncuadre("centro")} />
+            <strong>Centrado</strong>
+            <span>Se queda con la parte central del vídeo, sin moverse.</span>
+          </label>
+        </div>
+      </Paso>
+
+      <Paso numero={3} titulo="¿Quieres subtítulos?" ayuda="Se escriben solos a partir de lo que se dice en el vídeo y se pegan sobre la imagen.">
+        <label className="medialab-casilla" htmlFor="media-subtitulos">
+          <input id="media-subtitulos" type="checkbox" checked={subtitulos} onChange={(e) => setSubtitulos(e.target.checked)} />
+          <span>Sí, añadir subtítulos al clip</span>
+        </label>
+        {subtitulos && (
+          <>
+            <div className="campo-grupo">
+              <label className="campo-etiqueta" htmlFor="media-idioma">
+                ¿En qué idioma se habla en el vídeo?
+              </label>
+              <select id="media-idioma" className="campo-select" value={idioma} onChange={(e) => setIdioma(e.target.value)}>
+                {IDIOMAS.map((i) => (
+                  <option key={i.codigo} value={i.codigo}>
+                    {i.nombre}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Avanzado resumen="Calidad de la transcripción">
+              <div className="campo-grupo">
+                <label className="campo-etiqueta" htmlFor="media-modelo">
+                  Tamaño del transcriptor
+                </label>
+                <select id="media-modelo" className="campo-select" value={modelo} onChange={(e) => setModelo(e.target.value as ModeloWhisper)}>
+                  <option value="tiny">Mínimo (muy rápido)</option>
+                  <option value="base">Pequeño (rápido)</option>
+                  <option value="small">Mediano (equilibrado)</option>
+                  <option value="medium">Grande (más preciso)</option>
+                </select>
+                <Ayuda>Más grande = más preciso pero más lento. Si dudas, deja «Mediano».</Ayuda>
+              </div>
+            </Avanzado>
+            {faltaSubtitulos && (
+              <Aviso tipo="alerta">
+                Este equipo no tiene el programa que escribe los subtítulos. Puedes crear el clip sin subtítulos
+                (desmarca la casilla) o pedir a quien instaló Map Studio que lo añada.
+              </Aviso>
+            )}
+          </>
+        )}
+        <Avanzado resumen="Portada del clip (opcional)">
           <div className="campo-grupo">
-            <label className="campo-etiqueta" htmlFor="media-encuadre">
-              Estrategia de encuadre
+            <label className="campo-etiqueta" htmlFor="media-ruta-portada">
+              Ruta de la imagen de portada
             </label>
-            <select
-              id="media-encuadre"
-              className="campo-select"
-              value={encuadre}
-              onChange={(evento) => setEncuadre(evento.target.value as EncuadreClip)}
-            >
-              <option value="rostro">Seguimiento de rostro</option>
-              <option value="centro">Centro geometrico</option>
-            </select>
+            <input
+              id="media-ruta-portada"
+              className="campo-entrada"
+              placeholder="C:\Imagenes\portada.png"
+              value={rutaPortada}
+              onChange={(e) => setRutaPortada(e.target.value)}
+            />
+            <Ayuda>Si la dejas vacía, el clip se crea sin portada.</Ayuda>
           </div>
-          <div
-            style={{
-              padding: "10px 12px",
-              borderRadius: "var(--radio-control)",
-              border: "var(--borde-oscuro)",
-              fontSize: "12px",
-              fontFamily: "var(--fuente-mono)",
-              color: "var(--color-acento-suave)",
-            }}
-          >
-            Salida: 1080x1920 ({encuadre === "rostro" ? "sigue al rostro" : "recorte centrado"})
-          </div>
-        </article>
+        </Avanzado>
+      </Paso>
 
-        <article className="panel-oscuro" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Captions size={18} color="#7090E8" />
-            <h3 style={{ margin: 0, fontSize: "16px" }}>Subtitulos Faster-Whisper</h3>
-          </div>
-          <p style={{ margin: 0, fontSize: "13px", color: "var(--color-texto-frio)", lineHeight: 1.5 }}>
-            Transcripcion local palabra por palabra optimizada para INT8/FP16 en GPU.
-          </p>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-            <div className="campo-grupo">
-              <label className="campo-etiqueta" htmlFor="whisper-modelo">
-                Modelo
-              </label>
-              <select
-                id="whisper-modelo"
-                className="campo-select"
-                value={modeloWhisper}
-                onChange={(evento) => setModeloWhisper(evento.target.value as ModeloWhisper)}
-              >
-                <option value="tiny">tiny (muy rapido)</option>
-                <option value="base">base (rapido)</option>
-                <option value="small">small (equilibrado)</option>
-                <option value="medium">medium (precision)</option>
-              </select>
-            </div>
-            <div className="campo-grupo">
-              <label className="campo-etiqueta" htmlFor="whisper-idioma">
-                Idioma
-              </label>
-              <select
-                id="whisper-idioma"
-                className="campo-select"
-                value={idiomaWhisper}
-                onChange={(evento) => setIdiomaWhisper(evento.target.value)}
-              >
-                <option value="es">Espanol</option>
-                <option value="en">Ingles</option>
-              </select>
-            </div>
-          </div>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              fontSize: "12px",
-              color: "var(--color-texto-frio)",
-            }}
-          >
-            <Film size={14} color="#F9AFED" />
-            <span>Estilo activo: M13 Alto Contraste (.ass / .srt)</span>
-          </div>
-        </article>
-
-        <article className="panel-claro" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <Gauge size={18} color="#206FE3" />
-              <h3 style={{ margin: 0, fontSize: "16px" }}>Estado de motores y VRAM</h3>
-            </div>
-            <button
-              type="button"
-              onClick={() => void cargarEstado()}
-              disabled={cargandoEstado}
-              title="Actualizar estado multimedia"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "5px",
-                padding: "4px 8px",
-                borderRadius: "var(--radio-control)",
-                border: "var(--borde-claro)",
-                background: "transparent",
-                color: "#032787",
-                fontSize: "11px",
-                fontFamily: "var(--fuente-mono)",
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
-            >
-              <RefreshCw size={12} />
-              <span>{cargandoEstado ? "..." : "RTX 3050 6GB"}</span>
-            </button>
-          </div>
-
-          {errorEstado && (
-            <div role="alert" style={{ fontSize: "12px", color: "#B91C1C" }}>
-              {errorEstado}
-            </div>
+      <Paso numero={4} titulo="Crea tu clip" ayuda="Puede tardar unos minutos según la duración del vídeo. No cierres esta ventana.">
+        <div>
+          <button type="submit" className="boton-primario" disabled={bloqueado} aria-describedby="media-motivo">
+            {procesando ? <Loader2 size={15} /> : <Scissors size={15} />}
+            <span>{procesando ? "Creando tu clip…" : "Crear mi clip vertical"}</span>
+          </button>
+          {motivo && (
+            <p id="media-motivo" className="ayuda-campo">
+              {motivo}
+            </p>
           )}
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
-            <div
-              style={{
-                padding: "8px 10px",
-                borderRadius: "var(--radio-control)",
-                border: "var(--borde-claro)",
-                background: "var(--color-superficie-tenue)",
-                display: "flex",
-                alignItems: "center",
-                gap: "6px",
-                fontSize: "12px",
-              }}
-            >
-              {estadoMedia?.ffmpeg_disponible ? (
-                <CheckCircle2 size={14} color="#15803D" />
-              ) : (
-                <AlertCircle size={14} color="#B91C1C" />
-              )}
-              <span>
-                FFmpeg: {cargandoEstado ? "..." : !estadoMedia ? "Sin datos" : estadoMedia.ffmpeg_disponible ? "Listo" : "No detectado"}
-              </span>
-            </div>
-
-            <div
-              style={{
-                padding: "8px 10px",
-                borderRadius: "var(--radio-control)",
-                border: "var(--borde-claro)",
-                background: "var(--color-superficie-tenue)",
-                display: "flex",
-                alignItems: "center",
-                gap: "6px",
-                fontSize: "12px",
-              }}
-            >
-              {estadoMedia?.faster_whisper_disponible ? (
-                <CheckCircle2 size={14} color="#15803D" />
-              ) : (
-                <AlertCircle size={14} color="#B91C1C" />
-              )}
-              <span>
-                Faster-Whisper:{" "}
-                {cargandoEstado
-                  ? "..."
-                  : !estadoMedia
-                    ? "Sin datos"
-                    : estadoMedia.faster_whisper_disponible
-                      ? "Listo"
-                      : "No detectado"}
-              </span>
-            </div>
-          </div>
-
-          <div
-            style={{
-              padding: "10px 12px",
-              borderRadius: "var(--radio-control)",
-              border: "var(--borde-claro)",
-              background: "var(--color-superficie-tenue)",
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              fontSize: "12.5px",
-            }}
-          >
-            <Cpu size={15} color="#206FE3" />
-            <span>Motor GPU activo: {motorActivoTexto}</span>
-          </div>
-        </article>
-      </div>
-
-      <article className="panel-oscuro" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Play size={18} color="#F9AFED" />
-            <h3 style={{ margin: 0, fontSize: "16px" }}>Procesador de clips verticales 9:16</h3>
-          </div>
-          <span
-            style={{
-              fontFamily: "var(--fuente-mono)",
-              fontSize: "11px",
-              color: "var(--color-acento-suave)",
-            }}
-          >
-            POST /api/multimedia/procesar
-          </span>
         </div>
 
-        <form
-          onSubmit={(evento) => void manejarProcesar(evento)}
-          style={{ display: "flex", flexDirection: "column", gap: "12px" }}
-        >
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "12px" }}>
-            <div className="campo-grupo">
-              <label className="campo-etiqueta" htmlFor="media-ruta-video">
-                Ruta local del video
-              </label>
-              <input
-                id="media-ruta-video"
-                type="text"
-                className="campo-entrada"
-                placeholder="C:\Videos\clip_original.mp4"
-                value={rutaVideo}
-                onChange={(evento) => setRutaVideo(evento.target.value)}
-              />
-            </div>
+        {procesando && <Aviso tipo="info">Creando tu clip… puede tardar unos minutos.</Aviso>}
 
-            <div className="campo-grupo">
-              <label className="campo-etiqueta" htmlFor="media-ruta-portada">
-                Ruta de portada (opcional)
-              </label>
-              <input
-                id="media-ruta-portada"
-                type="text"
-                className="campo-entrada"
-                placeholder="C:\Proyectos\Map_Studio\Exportaciones\portada.png"
-                value={rutaPortada}
-                onChange={(evento) => setRutaPortada(evento.target.value)}
-              />
-            </div>
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              flexWrap: "wrap",
-              gap: "12px",
-            }}
-          >
-            <label
-              htmlFor="media-quemar-subtitulos"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "8px",
-                fontSize: "13px",
-                color: "var(--color-texto-frio)",
-                cursor: "pointer",
-              }}
-            >
-              <input
-                id="media-quemar-subtitulos"
-                type="checkbox"
-                checked={quemarSubtitulos}
-                onChange={(evento) => setQuemarSubtitulos(evento.target.checked)}
-              />
-              <span>Quemar subtitulos M13 automaticamente (Faster-Whisper)</span>
-            </label>
-
-            <button
-              type="submit"
-              className="boton-primario"
-              disabled={procesando}
-            >
-              {procesando ? <Loader2 size={15} /> : <Scissors size={15} />}
-              <span>{procesando ? "Procesando..." : "Procesar 9:16"}</span>
-            </button>
-          </div>
-        </form>
+        {faltaVideo && (
+          <Aviso tipo="alerta">
+            Falta el programa de vídeo que necesita Map Studio para recortar. Instálalo (o pide ayuda a quien instaló
+            Map Studio), reinicia la aplicación y vuelve a abrir esta pantalla.
+          </Aviso>
+        )}
 
         {errorProceso && (
-          <div
-            role="alert"
-            style={{
-              padding: "10px 12px",
-              borderRadius: "var(--radio-control)",
-              border: "1px solid rgba(248, 113, 113, 0.45)",
-              background: "rgba(185, 28, 28, 0.16)",
-              color: "#FECACA",
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              fontSize: "12.5px",
-            }}
-          >
-            <AlertCircle size={15} />
-            <span>{errorProceso}</span>
+          <div className="aviso aviso-alerta" role="alert">
+            No se pudo crear el clip: {errorProceso}
+            <br />
+            Revisa que la ruta del vídeo esté bien escrita y que el archivo exista; luego inténtalo de nuevo.
           </div>
         )}
 
-        {resultadoProceso && (
-          <div
-            style={{
-              padding: "12px",
-              borderRadius: "var(--radio-control)",
-              border: "var(--borde-oscuro)",
-              background: "rgba(3, 39, 135, 0.25)",
-              display: "flex",
-              flexDirection: "column",
-              gap: "8px",
-              fontSize: "12.5px",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#86EFAC" }}>
-              <CheckCircle2 size={15} />
-              <strong>
-                Estado: {resultadoProceso.estado ?? (resultadoProceso.procesado ? "completado" : "generado")}
-              </strong>
-            </div>
-
-            {resultadoProceso.ruta_salida && (
-              <div style={{ fontFamily: "var(--fuente-mono)", color: "var(--color-texto-frio)" }}>
-                Salida: {resultadoProceso.ruta_salida}
-              </div>
+        {resultado && (
+          <Aviso tipo="exito">
+            <strong>Tu clip está listo</strong>
+            {resultado.ruta_salida && (
+              <p style={{ margin: "6px 0 0" }}>
+                Lo encontrarás aquí: <code>{resultado.ruta_salida}</code>
+              </p>
             )}
-
-            {resultadoProceso.encuadre && (
-              <div style={{ color: "var(--color-texto-frio)" }}>
-                Encuadre aplicado: <strong>{resultadoProceso.encuadre}</strong>
-                {resultadoProceso.nota_encuadre ? ` - ${resultadoProceso.nota_encuadre}` : ""}
-              </div>
+            {resultado.encuadre && (
+              <p style={{ margin: "6px 0 0" }}>
+                Recorte aplicado: {NOMBRE_ENCUADRE[resultado.encuadre] ?? resultado.encuadre}
+                {resultado.nota_encuadre ? `. ${resultado.nota_encuadre}` : ""}
+              </p>
             )}
+          </Aviso>
+        )}
 
-            {resultadoProceso.comando_ffmpeg && (
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "4px",
-                  padding: "8px 10px",
-                  borderRadius: "var(--radio-control)",
-                  background: "rgba(13, 4, 58, 0.72)",
-                  border: "var(--borde-oscuro)",
-                  fontFamily: "var(--fuente-mono)",
-                  fontSize: "11.5px",
-                  color: "var(--color-acento-suave)",
-                  overflowX: "auto",
-                }}
-              >
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", color: "#F9AFED" }}>
-                  <Terminal size={12} />
-                  <span>Comando FFmpeg generado</span>
-                </span>
-                <code>{resultadoProceso.comando_ffmpeg}</code>
-              </div>
-            )}
+        {resultado && (
+          <Avanzado resumen="Detalles técnicos">
+            {resultado.comando_ffmpeg && <pre className="medialab-codigo">{resultado.comando_ffmpeg}</pre>}
+            <pre className="medialab-codigo">{JSON.stringify(resultado, null, 2)}</pre>
+          </Avanzado>
+        )}
+      </Paso>
 
-            {!resultadoProceso.ruta_salida && !resultadoProceso.comando_ffmpeg && (
-              <pre
-                style={{
-                  margin: 0,
-                  fontFamily: "var(--fuente-mono)",
-                  fontSize: "11.5px",
-                  color: "var(--color-texto-frio)",
-                  whiteSpace: "pre-wrap",
-                }}
-              >
-                {JSON.stringify(resultadoProceso, null, 2)}
-              </pre>
-            )}
+      <Avanzado resumen="Estado del equipo">
+        <button
+          type="button"
+          className="boton-secundario"
+          style={{ alignSelf: "flex-start" }}
+          onClick={() => void cargarEstado()}
+          disabled={cargandoEstado}
+        >
+          <RefreshCw size={14} />
+          <span>{cargandoEstado ? "Comprobando…" : "Volver a comprobar"}</span>
+        </button>
+        {errorEstado && (
+          <div className="aviso aviso-alerta" role="alert">
+            No se pudo comprobar el equipo: {errorEstado}
           </div>
         )}
-      </article>
-    </div>
+        {estadoMedia && (
+          <ul className="medialab-lista">
+            <li>La tarjeta gráfica está {motorGpu ? `ocupada con ${motorGpu}` : "libre"}.</li>
+            <li>Programa de vídeo: {estadoMedia.ffmpeg_disponible ? "listo" : "falta"}.</li>
+            <li>Programa de subtítulos: {estadoMedia.faster_whisper_disponible ? "listo" : "falta"}.</li>
+          </ul>
+        )}
+      </Avanzado>
+    </form>
   );
 }

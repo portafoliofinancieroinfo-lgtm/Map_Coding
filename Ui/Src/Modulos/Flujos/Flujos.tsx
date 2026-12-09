@@ -1,17 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  AlertCircle,
-  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Bot,
-  CheckCircle2,
   Layers,
   Loader2,
   Plus,
   RefreshCw,
   Send,
-  Share2,
   Trash2,
   Workflow,
 } from "lucide-react";
@@ -27,6 +23,8 @@ import type {
   RespuestaEnviarPublicacion,
   TareaFlujo,
 } from "../../Base/tipos";
+import { Avanzado, Aviso, Ayuda, Paso } from "../../Base/componentes";
+import "./flujos.css";
 
 interface PropsFlujos {
   tareas: TareaFlujo[];
@@ -56,9 +54,9 @@ interface PropsFlujos {
 }
 
 const COLUMNAS: Array<{ id: EstadoKanban; titulo: string }> = [
-  { id: "idea", titulo: "Idea" },
-  { id: "guion_ia", titulo: "Guion IA" },
-  { id: "diseno", titulo: "Diseno" },
+  { id: "idea", titulo: "Ideas" },
+  { id: "guion_ia", titulo: "Escribiendo con IA" },
+  { id: "diseno", titulo: "Diseño" },
   { id: "aprobado", titulo: "Aprobado" },
   { id: "publicado", titulo: "Publicado" },
 ];
@@ -69,7 +67,7 @@ const CANALES_PUBLICACION: Array<{ id: CanalPublicacion; etiqueta: string }> = [
   { id: "whatsapp", etiqueta: "WhatsApp" },
   { id: "youtube", etiqueta: "YouTube" },
   { id: "tiktok", etiqueta: "TikTok" },
-  { id: "n8n", etiqueta: "n8n" },
+  { id: "n8n", etiqueta: "Automatización" },
 ];
 
 export function Flujos({
@@ -85,15 +83,17 @@ export function Flujos({
   const [descripcion, setDescripcion] = useState("");
   const [webhookN8n, setWebhookN8n] = useState("");
   const [creando, setCreando] = useState(false);
+  const [exitoCrear, setExitoCrear] = useState<string | null>(null);
 
   const [temaRepurposing, setTemaRepurposing] = useState("");
   const [webhookRepurposing, setWebhookRepurposing] = useState("");
   const [planificandoRepurposing, setPlanificandoRepurposing] = useState(false);
   const [mensajeRepurposing, setMensajeRepurposing] = useState<{
-    tipo: "ok" | "error";
+    tipo: "exito" | "alerta";
     texto: string;
   } | null>(null);
   const [eliminandoId, setEliminandoId] = useState<number | null>(null);
+  const [confirmandoId, setConfirmandoId] = useState<number | null>(null);
   const [errorTablero, setErrorTablero] = useState<string | null>(null);
   const [ollamaDisponible, setOllamaDisponible] = useState<boolean | null>(null);
 
@@ -106,11 +106,27 @@ export function Flujos({
   const [copyPublicacion, setCopyPublicacion] = useState("");
   const [destinoPublicacion, setDestinoPublicacion] = useState("");
   const [archivoPublicacion, setArchivoPublicacion] = useState("");
-  const [modoSimulacion, setModoSimulacion] = useState(true);
+  const [publicarDeVerdad, setPublicarDeVerdad] = useState(false);
+  const [entiendePublicar, setEntiendePublicar] = useState(false);
   const [enviandoPublicacion, setEnviandoPublicacion] = useState(false);
   const [respuestaPublicacion, setRespuestaPublicacion] =
     useState<RespuestaEnviarPublicacion | null>(null);
   const [errorPublicacion, setErrorPublicacion] = useState<string | null>(null);
+
+  const nombreCanal = (id: string) =>
+    CANALES_PUBLICACION.find((c) => c.id === id)?.etiqueta ?? id;
+  const canalConectado = Boolean(canalesEstado[canalPublicacion]?.configurado);
+  const simular = !publicarDeVerdad;
+  const faltaTexto = !tituloPublicacion.trim() || !copyPublicacion.trim();
+  const motivoBloqueo = enviandoPublicacion
+    ? null
+    : faltaTexto
+      ? "Escribe el título y el texto del mensaje (paso 2)."
+      : publicarDeVerdad && !canalConectado
+        ? `Falta conectar ${nombreCanal(canalPublicacion)}.`
+        : publicarDeVerdad && !entiendePublicar
+          ? "Marca la casilla de confirmación para publicar."
+          : null;
 
   async function cargarEstadoCanales() {
     setCargandoCanales(true);
@@ -137,7 +153,7 @@ export function Flujos({
 
   async function manejarEnviarPublicacion(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (!tituloPublicacion.trim() || !copyPublicacion.trim()) {
+    if (motivoBloqueo || enviandoPublicacion) {
       return;
     }
     setEnviandoPublicacion(true);
@@ -150,13 +166,14 @@ export function Flujos({
         copy: copyPublicacion,
         destino: destinoPublicacion.trim() || undefined,
         ruta_archivo: archivoPublicacion.trim() || undefined,
-        simular: modoSimulacion,
+        simular,
       });
       if (!res.ok) {
         setErrorPublicacion(res.error);
         return;
       }
       setRespuestaPublicacion(res.datos);
+      setEntiendePublicar(false);
     } finally {
       setEnviandoPublicacion(false);
     }
@@ -169,6 +186,7 @@ export function Flujos({
     }
     setCreando(true);
     setErrorTablero(null);
+    setExitoCrear(null);
     try {
       const fallo = await onCrearTarea({
         titulo: titulo.trim(),
@@ -181,6 +199,7 @@ export function Flujos({
         setErrorTablero(fallo);
         return;
       }
+      setExitoCrear(`Se creó «${titulo.trim()}» en la columna Ideas.`);
       setTitulo("");
       setDescripcion("");
       setWebhookN8n("");
@@ -203,16 +222,18 @@ export function Flujos({
       });
       if (!resultado.ok) {
         setMensajeRepurposing({
-          tipo: "error",
-          texto: resultado.error ?? "No se pudo planificar el repurposing.",
+          tipo: "alerta",
+          texto:
+            (resultado.error ?? "No se pudo preparar la pieza.") +
+            " Revisa el tema e inténtalo de nuevo.",
         });
         return;
       }
       setTemaRepurposing("");
       setWebhookRepurposing("");
       setMensajeRepurposing({
-        tipo: "ok",
-        texto: `Repurposing completado: ${resultado.cantidad} tarjetas creadas en el Kanban.`,
+        tipo: "exito",
+        texto: `Listo: se crearon ${resultado.cantidad} tarjetas, una por cada red, en la columna Ideas.`,
       });
     } finally {
       setPlanificandoRepurposing(false);
@@ -226,6 +247,7 @@ export function Flujos({
       setErrorTablero(await onEliminarTarea(tareaId));
     } finally {
       setEliminandoId(null);
+      setConfirmandoId(null);
     }
   }
 
@@ -234,603 +256,550 @@ export function Flujos({
     setErrorTablero(await onMoverTarea(tareaId, nuevoEstado));
   }
 
+  const n8nConectado = Boolean(canalesEstado.n8n?.configurado);
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-      <div
-        className="panel-oscuro"
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "14px",
-        }}
-      >
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
-          <span
-            className={`pildora-estado ${
-              canalesEstado.n8n?.configurado ? "en-linea" : "offline"
-            }`}
-          >
-            <Workflow size={13} />
-            <span>
-              n8n:{" "}
-              {errorCanales
-                ? "sin datos"
-                : canalesEstado.n8n?.configurado
-                  ? "configurado"
-                  : "sin configurar"}
-            </span>
-          </span>
-          <span
-            className={`pildora-estado ${ollamaDisponible ? "en-linea" : "offline"}`}
-          >
-            <Bot size={13} />
-            <span>
-              Ollama:{" "}
-              {ollamaDisponible === null
-                ? "comprobando..."
-                : ollamaDisponible
-                  ? "conectado"
-                  : "no disponible"}
-            </span>
-          </span>
-        </div>
-
-        <form
-          onSubmit={manejarCrear}
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: "8px",
-            flex: "1 1 420px",
-            justifyContent: "flex-end",
-          }}
+      <div className="flujos-fila">
+        <span
+          className={`pildora-estado ${n8nConectado ? "en-linea" : "offline"}`}
         >
-          <input
-            className="campo-entrada"
-            style={{ maxWidth: "220px" }}
-            aria-label="Nueva pieza o tarea"
-            placeholder="Nueva pieza o tarea..."
-            value={titulo}
-            onChange={(evento) => setTitulo(evento.target.value)}
-            required
-          />
-          <input
-            className="campo-entrada"
-            style={{ maxWidth: "210px" }}
-            aria-label="Descripcion corta"
-            placeholder="Descripcion corta"
-            value={descripcion}
-            onChange={(evento) => setDescripcion(evento.target.value)}
-          />
-          <input
-            className="campo-entrada"
-            style={{ maxWidth: "180px" }}
-            aria-label="Webhook n8n (opcional)"
-            placeholder="Webhook n8n (opcional)"
-            value={webhookN8n}
-            onChange={(evento) => setWebhookN8n(evento.target.value)}
-          />
-          <button type="submit" className="boton-primario" disabled={creando}>
-            <Plus size={15} />
-            <span>{creando ? "Creando..." : "Crear tarjeta"}</span>
-          </button>
-        </form>
+          <Workflow size={13} />
+          <span>
+            Automatizaciones:{" "}
+            {errorCanales
+              ? "no se pudo comprobar"
+              : n8nConectado
+                ? "conectadas"
+                : "sin conectar"}
+          </span>
+        </span>
+        <span
+          className={`pildora-estado ${ollamaDisponible ? "en-linea" : "offline"}`}
+        >
+          <Bot size={13} />
+          <span>
+            Asistente de IA:{" "}
+            {ollamaDisponible === null
+              ? "comprobando…"
+              : ollamaDisponible
+                ? "disponible"
+                : "se enciende solo cuando lo necesitas"}
+          </span>
+        </span>
       </div>
 
-      <section
-        className="panel-oscuro"
-        aria-label="Repurposing 1 pieza a 3 canales"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "12px",
-          borderColor: "rgba(112, 144, 232, 0.35)",
-        }}
+      <Paso
+        numero={1}
+        titulo="Apunta una idea"
+        ayuda="Escribe un título y se añadirá a la columna «Ideas». Luego podrás avanzarla paso a paso."
       >
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "10px",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Layers size={16} color="#F9AFED" />
-            <strong style={{ fontSize: "14px" }}>
-              Repurposing (1 pieza -&gt; 3 canales)
-            </strong>
-          </div>
-          <span
-            style={{
-              fontFamily: "var(--fuente-mono)",
-              fontSize: "11px",
-              color: "var(--color-texto-frio)",
-            }}
-          >
-            Genera 3 tarjetas automaticas en el tablero
-          </span>
-        </div>
-
         <form
-          onSubmit={manejarRepurposing}
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: "8px",
-          }}
+          onSubmit={manejarCrear}
+          style={{ display: "flex", flexDirection: "column", gap: "10px" }}
         >
-          <input
-            className="campo-entrada"
-            style={{ flex: "2 1 260px" }}
-            aria-label="Tema central de la pieza"
-            placeholder="Tema central de la pieza (ej. Lanzamiento Map_Studio Fase 3)"
-            value={temaRepurposing}
-            disabled={planificandoRepurposing}
-            onChange={(evento) => setTemaRepurposing(evento.target.value)}
-            required
-          />
-          <input
-            className="campo-entrada"
-            style={{ flex: "1 1 200px" }}
-            aria-label="Webhook n8n (opcional)"
-            placeholder="Webhook n8n (opcional)"
-            value={webhookRepurposing}
-            disabled={planificandoRepurposing}
-            onChange={(evento) => setWebhookRepurposing(evento.target.value)}
-          />
-          <button
-            type="submit"
-            className="boton-primario"
-            disabled={planificandoRepurposing || !temaRepurposing.trim()}
-          >
-            {planificandoRepurposing ? (
-              <Loader2 size={15} />
-            ) : (
-              <Layers size={15} />
-            )}
-            <span>
-              {planificandoRepurposing
-                ? "Planificando..."
-                : "Planificar 3 canales"}
-            </span>
-          </button>
-        </form>
-
-        {mensajeRepurposing && (
-          <div
-            role={mensajeRepurposing.tipo === "error" ? "alert" : "status"}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              padding: "8px 10px",
-              borderRadius: "var(--radio-control)",
-              border:
-                mensajeRepurposing.tipo === "error"
-                  ? "1px solid rgba(249, 175, 237, 0.45)"
-                  : "1px solid rgba(112, 232, 168, 0.4)",
-              background:
-                mensajeRepurposing.tipo === "error"
-                  ? "rgba(249, 175, 237, 0.12)"
-                  : "rgba(32, 111, 227, 0.14)",
-              fontSize: "12px",
-              color:
-                mensajeRepurposing.tipo === "error"
-                  ? "#F9AFED"
-                  : "var(--color-texto-claro)",
-            }}
-          >
-            {mensajeRepurposing.tipo === "error" ? (
-              <AlertCircle size={14} color="#F9AFED" />
-            ) : (
-              <CheckCircle2 size={14} color="#70E8A8" />
-            )}
-            <span>{mensajeRepurposing.texto}</span>
-          </div>
-        )}
-      </section>
-
-      <section
-        className="panel-oscuro"
-        aria-label="Publicacion Multi-Canal"
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "12px",
-          borderColor: "rgba(32, 111, 227, 0.4)",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "10px",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Share2 size={16} color="#7090E8" />
-            <strong style={{ fontSize: "14px" }}>
-              Publicacion Multi-Canal (Meta / YouTube / TikTok / n8n)
-            </strong>
-          </div>
-          <button
-            type="button"
-            className="boton-secundario"
-            style={{ padding: "5px 10px", fontSize: "12px" }}
-            disabled={cargandoCanales}
-            onClick={() => {
-              void cargarEstadoCanales();
-            }}
-          >
-            {cargandoCanales ? <Loader2 size={13} /> : <RefreshCw size={13} />}
-            <span>Actualizar estado</span>
-          </button>
-        </div>
-
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-          {CANALES_PUBLICACION.map((canal) => {
-            const info = canalesEstado[canal.id];
-            const configurado = Boolean(info?.configurado);
-            return (
-              <span
-                key={canal.id}
-                className={`pildora-estado ${
-                  configurado ? "en-linea" : "offline"
-                }`}
-                title={
-                  info?.metodo
-                    ? `${canal.etiqueta} (${info.metodo})`
-                    : `${canal.etiqueta}: revisar credenciales en .env`
-                }
-              >
-                {configurado ? (
-                  <CheckCircle2 size={12} />
-                ) : (
-                  <AlertCircle size={12} />
-                )}
-                <span>
-                  {canal.etiqueta}:{" "}
-                  {configurado ? "Configurado" : "Sin credenciales (.env)"}
-                </span>
-              </span>
-            );
-          })}
-        </div>
-
-        {errorCanales && (
-          <div
-            role="alert"
-            style={{
-              fontSize: "12px",
-              color: "#F9AFED",
-            }}
-          >
-            {errorCanales}
-          </div>
-        )}
-
-        <form
-          onSubmit={manejarEnviarPublicacion}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "8px",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: "8px",
-            }}
-          >
-            <select
-              className="campo-entrada"
-              style={{ flex: "0 1 160px" }}
-              aria-label="Canal de publicacion"
-              value={canalPublicacion}
-              disabled={enviandoPublicacion}
-              onChange={(evento) =>
-                setCanalPublicacion(evento.target.value as CanalPublicacion)
-              }
-            >
-              {CANALES_PUBLICACION.map((canal) => (
-                <option key={canal.id} value={canal.id}>
-                  {canal.etiqueta}
-                </option>
-              ))}
-            </select>
-            <input
-              className="campo-entrada"
-              style={{ flex: "2 1 220px" }}
-              aria-label="Titulo de la publicacion"
-              placeholder="Titulo de la publicacion"
-              value={tituloPublicacion}
-              disabled={enviandoPublicacion}
-              onChange={(evento) => setTituloPublicacion(evento.target.value)}
-              required
-            />
-            <input
-              className="campo-entrada"
-              style={{ flex: "1 1 200px" }}
-              aria-label="Destino opcional"
-              placeholder="Destino opcional (ej. telefono WhatsApp)"
-              value={destinoPublicacion}
-              disabled={enviandoPublicacion}
-              onChange={(evento) => setDestinoPublicacion(evento.target.value)}
-            />
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: "10px",
-            }}
-          >
-            <input
-              className="campo-entrada"
-              style={{ flex: "3 1 320px" }}
-              aria-label="Copy o descripcion para el canal"
-              placeholder="Copy o descripcion para el canal..."
-              value={copyPublicacion}
-              disabled={enviandoPublicacion}
-              onChange={(evento) => setCopyPublicacion(evento.target.value)}
-              required
-            />
-            <label
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "6px",
-                fontSize: "12px",
-                color: "var(--color-texto-claro)",
-                cursor: "pointer",
-                userSelect: "none",
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={modoSimulacion}
-                disabled={enviandoPublicacion}
-                onChange={(evento) => setModoSimulacion(evento.target.checked)}
-              />
-              <span>Modo Simulacion</span>
+          <div className="campo-grupo">
+            <label className="campo-etiqueta" htmlFor="flujos-titulo">
+              Título de la tarjeta
             </label>
+            <input
+              id="flujos-titulo"
+              className="campo-entrada"
+              placeholder="Ej.: Anuncio de la promoción de verano"
+              value={titulo}
+              onChange={(evento) => setTitulo(evento.target.value)}
+              required
+            />
+          </div>
+          <Avanzado resumen="Automatizaciones (opcional)">
+            <div className="campo-grupo">
+              <label className="campo-etiqueta" htmlFor="flujos-descripcion">
+                Descripción corta
+              </label>
+              <input
+                id="flujos-descripcion"
+                className="campo-entrada"
+                value={descripcion}
+                onChange={(evento) => setDescripcion(evento.target.value)}
+              />
+            </div>
+            <div className="campo-grupo">
+              <label className="campo-etiqueta" htmlFor="flujos-aviso-web">
+                Dirección a la que avisar cuando la tarjeta cambie
+              </label>
+              <input
+                id="flujos-aviso-web"
+                className="campo-entrada"
+                placeholder="https://…"
+                value={webhookN8n}
+                onChange={(evento) => setWebhookN8n(evento.target.value)}
+              />
+              <Ayuda>
+                Déjala vacía si no usas automatizaciones. Si la rellenas, se
+                enviará un aviso a esa dirección cada vez que la tarjeta cambie
+                de columna.
+              </Ayuda>
+            </div>
+          </Avanzado>
+          <div className="flujos-fila">
             <button
               type="submit"
               className="boton-primario"
-              disabled={
-                enviandoPublicacion ||
-                !tituloPublicacion.trim() ||
-                !copyPublicacion.trim()
-              }
+              disabled={creando || !titulo.trim()}
             >
-              {enviandoPublicacion ? (
+              {creando ? <Loader2 size={15} /> : <Plus size={15} />}
+              <span>{creando ? "Creando…" : "Crear tarjeta"}</span>
+            </button>
+            {!titulo.trim() && !creando && (
+              <Ayuda>Escribe un título para poder crearla.</Ayuda>
+            )}
+          </div>
+          {exitoCrear && <Aviso tipo="exito">{exitoCrear}</Aviso>}
+        </form>
+      </Paso>
+
+      <section
+        className="panel-oscuro"
+        aria-label="Preparar una pieza para varias redes"
+        style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <Layers size={16} color="#F9AFED" />
+          <strong style={{ fontSize: "14px" }}>
+            Preparar una pieza para varias redes
+          </strong>
+        </div>
+        <Ayuda>
+          Escribe un tema y se crearán 3 tarjetas, una por cada red, para que
+          adaptes el mismo contenido a cada una.
+        </Ayuda>
+        <form
+          onSubmit={manejarRepurposing}
+          style={{ display: "flex", flexDirection: "column", gap: "10px" }}
+        >
+          <div className="campo-grupo">
+            <label className="campo-etiqueta" htmlFor="flujos-tema">
+              Tema de la pieza
+            </label>
+            <input
+              id="flujos-tema"
+              className="campo-entrada"
+              placeholder="Ej.: Lanzamiento de nuestra nueva colección"
+              value={temaRepurposing}
+              disabled={planificandoRepurposing}
+              onChange={(evento) => setTemaRepurposing(evento.target.value)}
+              required
+            />
+          </div>
+          <Avanzado resumen="Automatizaciones (opcional)">
+            <div className="campo-grupo">
+              <label className="campo-etiqueta" htmlFor="flujos-tema-aviso">
+                Dirección a la que avisar cuando las tarjetas cambien
+              </label>
+              <input
+                id="flujos-tema-aviso"
+                className="campo-entrada"
+                placeholder="https://…"
+                value={webhookRepurposing}
+                disabled={planificandoRepurposing}
+                onChange={(evento) => setWebhookRepurposing(evento.target.value)}
+              />
+            </div>
+          </Avanzado>
+          <div className="flujos-fila">
+            <button
+              type="submit"
+              className="boton-primario"
+              disabled={planificandoRepurposing || !temaRepurposing.trim()}
+            >
+              {planificandoRepurposing ? (
                 <Loader2 size={15} />
               ) : (
-                <Send size={15} />
+                <Layers size={15} />
               )}
               <span>
-                {enviandoPublicacion ? "Enviando..." : "Enviar / Probar"}
+                {planificandoRepurposing ? "Preparando…" : "Preparar 3 tarjetas"}
               </span>
             </button>
+            {!temaRepurposing.trim() && !planificandoRepurposing && (
+              <Ayuda>Escribe el tema para poder prepararlas.</Ayuda>
+            )}
           </div>
-
-          <input
-            className="campo-entrada"
-            aria-label="Archivo a subir (ruta en Exportaciones)"
-            placeholder="Archivo a subir (ruta en Exportaciones, opcional)"
-            value={archivoPublicacion}
-            disabled={enviandoPublicacion}
-            onChange={(evento) => setArchivoPublicacion(evento.target.value)}
-          />
-          <span style={{ fontSize: "11px", color: "var(--color-texto-frio)" }}>
-            El archivo debe estar en la carpeta de exportaciones de Map_Studio (png/jpg para imagen, mp4/mov para video)
-          </span>
         </form>
-
-        {errorPublicacion && (
-          <div
-            role="alert"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              padding: "8px 10px",
-              borderRadius: "var(--radio-control)",
-              border: "1px solid rgba(249, 175, 237, 0.45)",
-              background: "rgba(249, 175, 237, 0.12)",
-              fontSize: "12px",
-              color: "#F9AFED",
-            }}
-          >
-            <AlertCircle size={14} color="#F9AFED" />
-            <span>{errorPublicacion}</span>
-          </div>
-        )}
-
-        {respuestaPublicacion && (
-          <div
-            role="status"
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "6px",
-              padding: "10px",
-              borderRadius: "var(--radio-control)",
-              border: respuestaPublicacion.enviado
-                ? "1px solid rgba(112, 232, 168, 0.4)"
-                : "1px solid rgba(232, 184, 70, 0.5)",
-              background: respuestaPublicacion.enviado
-                ? "rgba(32, 111, 227, 0.14)"
-                : "rgba(232, 184, 70, 0.12)",
-              fontSize: "12px",
-              color: "var(--color-texto-claro)",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              {respuestaPublicacion.enviado ? (
-                <CheckCircle2 size={14} color="#70E8A8" />
-              ) : (
-                <AlertTriangle size={14} color="#E8B846" />
-              )}
-              <span>
-                {!respuestaPublicacion.enviado &&
-                  (respuestaPublicacion.estado === "simulado"
-                    ? "Fue una simulacion: no se publico nada. "
-                    : "No se publico. ")}
-                Canal: <strong>{respuestaPublicacion.canal}</strong> | Estado:{" "}
-                <strong>{respuestaPublicacion.estado}</strong> | Enviado:{" "}
-                <strong>{respuestaPublicacion.enviado ? "Si" : "No"}</strong>
-              </span>
-            </div>
-            {respuestaPublicacion.detalle && (
-              <div style={{ color: "var(--color-texto-frio)" }}>
-                {respuestaPublicacion.detalle}
-              </div>
-            )}
-            {respuestaPublicacion.payload_previsto && (
-              <pre
-                style={{
-                  margin: 0,
-                  padding: "8px",
-                  borderRadius: "6px",
-                  background: "rgba(13, 4, 58, 0.75)",
-                  border: "var(--borde-oscuro)",
-                  fontFamily: "var(--fuente-mono)",
-                  fontSize: "11px",
-                  overflowX: "auto",
-                }}
-              >
-                {JSON.stringify(respuestaPublicacion.payload_previsto, null, 2)}
-              </pre>
-            )}
-          </div>
+        {mensajeRepurposing && (
+          <Aviso tipo={mensajeRepurposing.tipo}>{mensajeRepurposing.texto}</Aviso>
         )}
       </section>
 
-      {(error || errorTablero) && (
-        <div
-          role="alert"
-          className="panel-oscuro"
-          style={{ fontSize: "12.5px", color: "#F9AFED" }}
+      <section
+        aria-label="Publicar"
+        style={{ display: "flex", flexDirection: "column", gap: "14px" }}
+      >
+        <form
+          onSubmit={manejarEnviarPublicacion}
+          style={{ display: "flex", flexDirection: "column", gap: "14px" }}
         >
-          {errorTablero ?? error}
-        </div>
+          <Paso
+            numero={2}
+            titulo="¿Dónde quieres publicar?"
+            ayuda="Elige una red. Las marcadas como conectadas están listas para publicar de verdad."
+          >
+            <div className="flujos-canales" role="radiogroup" aria-label="Red">
+              {CANALES_PUBLICACION.map((canal) => {
+                const conectado = Boolean(canalesEstado[canal.id]?.configurado);
+                return (
+                  <label
+                    key={canal.id}
+                    className="flujos-canal"
+                    data-activo={canalPublicacion === canal.id}
+                  >
+                    <input
+                      type="radio"
+                      name="canal-publicacion"
+                      value={canal.id}
+                      checked={canalPublicacion === canal.id}
+                      disabled={enviandoPublicacion}
+                      onChange={() => setCanalPublicacion(canal.id)}
+                    />
+                    <span>{canal.etiqueta}</span>
+                    <span
+                      className={`pildora-estado ${conectado ? "en-linea" : "offline"}`}
+                    >
+                      {conectado ? "Conectada" : "Sin conectar"}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <div className="flujos-fila">
+              <button
+                type="button"
+                className="boton-secundario"
+                disabled={cargandoCanales}
+                onClick={() => {
+                  void cargarEstadoCanales();
+                }}
+              >
+                {cargandoCanales ? <Loader2 size={13} /> : <RefreshCw size={13} />}
+                <span>
+                  {cargandoCanales ? "Comprobando…" : "Volver a comprobar conexiones"}
+                </span>
+              </button>
+            </div>
+            {errorCanales && (
+              <Aviso tipo="alerta">
+                No se pudo comprobar qué redes están conectadas: {errorCanales}{" "}
+                Pulsa «Volver a comprobar conexiones» o revisa que la aplicación
+                esté en marcha.
+              </Aviso>
+            )}
+            {!errorCanales && !cargandoCanales && !canalConectado && (
+              <Aviso tipo="info">
+                {nombreCanal(canalPublicacion)} aún no está conectada, así que
+                solo podrás hacer pruebas. Para publicar de verdad hay que
+                conectar la cuenta en la configuración de la aplicación.
+              </Aviso>
+            )}
+          </Paso>
+
+          <Paso numero={3} titulo="Escribe el mensaje">
+            <div className="campo-grupo">
+              <label className="campo-etiqueta" htmlFor="flujos-pub-titulo">
+                Título
+              </label>
+              <input
+                id="flujos-pub-titulo"
+                className="campo-entrada"
+                value={tituloPublicacion}
+                disabled={enviandoPublicacion}
+                onChange={(evento) => setTituloPublicacion(evento.target.value)}
+                required
+              />
+            </div>
+            <div className="campo-grupo">
+              <label className="campo-etiqueta" htmlFor="flujos-pub-texto">
+                Texto del mensaje
+              </label>
+              <textarea
+                id="flujos-pub-texto"
+                className="campo-entrada"
+                rows={4}
+                value={copyPublicacion}
+                disabled={enviandoPublicacion}
+                onChange={(evento) => setCopyPublicacion(evento.target.value)}
+                required
+              />
+            </div>
+            {canalPublicacion === "whatsapp" && (
+              <div className="campo-grupo">
+                <label className="campo-etiqueta" htmlFor="flujos-pub-destino">
+                  Número de teléfono del destinatario
+                </label>
+                <input
+                  id="flujos-pub-destino"
+                  className="campo-entrada"
+                  placeholder="Ej.: +34 600 000 000"
+                  value={destinoPublicacion}
+                  disabled={enviandoPublicacion}
+                  onChange={(evento) => setDestinoPublicacion(evento.target.value)}
+                />
+              </div>
+            )}
+            <div className="campo-grupo">
+              <label className="campo-etiqueta" htmlFor="flujos-pub-archivo">
+                Archivo para acompañar el mensaje (opcional)
+              </label>
+              <input
+                id="flujos-pub-archivo"
+                className="campo-entrada"
+                value={archivoPublicacion}
+                disabled={enviandoPublicacion}
+                onChange={(evento) => setArchivoPublicacion(evento.target.value)}
+              />
+              <Ayuda>
+                El archivo debe estar en la carpeta de exportaciones de
+                Map_Studio (png/jpg para imagen, mp4/mov para video).
+              </Ayuda>
+            </div>
+          </Paso>
+
+          <Paso
+            numero={4}
+            titulo="Revisa y envía"
+            ayuda="Por defecto solo se hace una prueba: no se publica nada."
+          >
+            <label
+              style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "13px" }}
+              htmlFor="flujos-modo-real"
+            >
+              <input
+                id="flujos-modo-real"
+                type="checkbox"
+                checked={publicarDeVerdad}
+                disabled={enviandoPublicacion}
+                onChange={(evento) => {
+                  setPublicarDeVerdad(evento.target.checked);
+                  setEntiendePublicar(false);
+                }}
+              />
+              <span>Quiero publicar de verdad (en vez de probar)</span>
+            </label>
+            {publicarDeVerdad && (
+              <label
+                style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "13px" }}
+                htmlFor="flujos-entiendo"
+              >
+                <input
+                  id="flujos-entiendo"
+                  type="checkbox"
+                  checked={entiendePublicar}
+                  disabled={enviandoPublicacion}
+                  onChange={(evento) => setEntiendePublicar(evento.target.checked)}
+                />
+                <span>Entiendo que esto se publicará de verdad</span>
+              </label>
+            )}
+            <div className="flujos-fila">
+              <button
+                type="submit"
+                className="boton-primario"
+                disabled={enviandoPublicacion || motivoBloqueo !== null}
+              >
+                {enviandoPublicacion ? <Loader2 size={15} /> : <Send size={15} />}
+                <span>
+                  {enviandoPublicacion
+                    ? simular
+                      ? "Probando…"
+                      : "Publicando…"
+                    : simular
+                      ? "Probar"
+                      : "Publicar ahora"}
+                </span>
+              </button>
+              {motivoBloqueo && <Ayuda>{motivoBloqueo}</Ayuda>}
+            </div>
+
+            {errorPublicacion && (
+              <Aviso tipo="alerta">
+                No se pudo completar: {errorPublicacion} No se ha publicado
+                nada. Revisa los datos e inténtalo de nuevo.
+              </Aviso>
+            )}
+
+            {respuestaPublicacion && (
+              <>
+                {respuestaPublicacion.enviado ? (
+                  <Aviso tipo="exito">
+                    Se publicó en {nombreCanal(respuestaPublicacion.canal)}.
+                    {respuestaPublicacion.detalle
+                      ? ` ${respuestaPublicacion.detalle}`
+                      : ""}
+                  </Aviso>
+                ) : respuestaPublicacion.estado === "simulado" ? (
+                  <Aviso tipo="exito">
+                    Prueba correcta: así se vería en{" "}
+                    {nombreCanal(respuestaPublicacion.canal)}. No se publicó
+                    nada.
+                    <pre className="flujos-vista">
+                      {tituloPublicacion}
+                      {"\n\n"}
+                      {copyPublicacion}
+                    </pre>
+                  </Aviso>
+                ) : (
+                  <Aviso tipo="alerta">
+                    No se envió porque falta conectar{" "}
+                    {nombreCanal(respuestaPublicacion.canal)} o algo falló.
+                    {respuestaPublicacion.detalle
+                      ? ` ${respuestaPublicacion.detalle}`
+                      : ""}
+                  </Aviso>
+                )}
+                <Avanzado resumen="Ver detalles técnicos">
+                  <pre className="flujos-json">
+                    {JSON.stringify(respuestaPublicacion, null, 2)}
+                  </pre>
+                </Avanzado>
+              </>
+            )}
+          </Paso>
+        </form>
+      </section>
+
+      {(error || errorTablero) && (
+        <Aviso tipo="alerta">
+          {errorTablero ?? error} Inténtalo de nuevo; si sigue fallando,
+          recarga la página.
+        </Aviso>
       )}
 
       {cargando ? (
-        <div className="panel-oscuro">Cargando tablero Kanban...</div>
+        <Aviso tipo="info">
+          <Loader2 size={14} /> Cargando tus tarjetas…
+        </Aviso>
       ) : (
-        <div className="tablero-kanban">
-          {COLUMNAS.map((columna, indiceColumna) => {
-            const tarjetas = tareas.filter((t) => t.estado === columna.id);
-            const anterior = indiceColumna > 0 ? COLUMNAS[indiceColumna - 1].id : null;
-            const siguiente =
-              indiceColumna < COLUMNAS.length - 1
-                ? COLUMNAS[indiceColumna + 1].id
-                : null;
+        <>
+          {tareas.length === 0 && (
+            <Aviso tipo="info">
+              Aún no tienes tarjetas. Escribe un título en el paso 1 y pulsa
+              «Crear tarjeta».
+            </Aviso>
+          )}
+          <div className="tablero-kanban">
+            {COLUMNAS.map((columna, indiceColumna) => {
+              const tarjetas = tareas.filter((t) => t.estado === columna.id);
+              const anterior =
+                indiceColumna > 0 ? COLUMNAS[indiceColumna - 1] : null;
+              const siguiente =
+                indiceColumna < COLUMNAS.length - 1
+                  ? COLUMNAS[indiceColumna + 1]
+                  : null;
 
-            return (
-              <section key={columna.id} className="columna-kanban">
-                <header className="cabecera-columna">
-                  <span>{columna.titulo}</span>
-                  <span
-                    style={{
-                      fontFamily: "var(--fuente-mono)",
-                      color: "var(--color-acento-creativo)",
-                    }}
-                  >
-                    {tarjetas.length}
-                  </span>
-                </header>
-
-                {tarjetas.map((tarea) => (
-                  <article key={tarea.id} className="tarjeta-kanban">
-                    <h4 className="tarjeta-kanban-titulo">{tarea.titulo}</h4>
-                    {tarea.descripcion && (
-                      <p className="tarjeta-kanban-desc">{tarea.descripcion}</p>
-                    )}
-
-                    <div
+              return (
+                <section key={columna.id} className="columna-kanban">
+                  <header className="cabecera-columna">
+                    <span>{columna.titulo}</span>
+                    <span
                       style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: "6px",
-                        paddingTop: "6px",
-                        borderTop: "var(--borde-oscuro)",
+                        fontFamily: "var(--fuente-mono)",
+                        color: "var(--color-acento-creativo)",
                       }}
                     >
-                      <span
-                        style={{
-                          fontFamily: "var(--fuente-mono)",
-                          fontSize: "11px",
-                          color: "var(--color-acento-suave)",
-                        }}
-                      >
-                        P{tarea.prioridad}
-                      </span>
+                      {tarjetas.length}
+                    </span>
+                  </header>
 
-                      <div style={{ display: "flex", gap: "4px" }}>
-                        {anterior && (
+                  {tarjetas.map((tarea) => (
+                    <article key={tarea.id} className="tarjeta-kanban">
+                      <h4 className="tarjeta-kanban-titulo">{tarea.titulo}</h4>
+                      {tarea.descripcion && (
+                        <p className="tarjeta-kanban-desc">{tarea.descripcion}</p>
+                      )}
+
+                      {confirmandoId === tarea.id ? (
+                        <div className="flujos-confirmar" role="alertdialog" aria-label="Confirmar borrado">
+                          <span>
+                            ¿Borrar «{tarea.titulo}»? No se puede deshacer.
+                          </span>
+                          <div className="flujos-fila">
+                            <button
+                              type="button"
+                              className="boton-primario"
+                              disabled={eliminandoId === tarea.id}
+                              onClick={() => void manejarEliminar(tarea.id)}
+                            >
+                              {eliminandoId === tarea.id ? (
+                                <Loader2 size={13} />
+                              ) : (
+                                <Trash2 size={13} />
+                              )}
+                              <span>
+                                {eliminandoId === tarea.id ? "Borrando…" : "Sí, borrar"}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              className="boton-secundario"
+                              disabled={eliminandoId === tarea.id}
+                              onClick={() => setConfirmandoId(null)}
+                            >
+                              <span>No, conservar</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div
+                          style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            gap: "4px",
+                            paddingTop: "6px",
+                            borderTop: "var(--borde-oscuro)",
+                          }}
+                        >
+                          {anterior && (
+                            <button
+                              type="button"
+                              className="boton-secundario"
+                              style={{ padding: "5px 8px" }}
+                              title={`Devolver a ${anterior.titulo}`}
+                              aria-label={`Devolver «${tarea.titulo}» a ${anterior.titulo}`}
+                              onClick={() => void manejarMover(tarea.id, anterior.id)}
+                            >
+                              <ArrowLeft size={13} />
+                            </button>
+                          )}
+                          {siguiente && (
+                            <button
+                              type="button"
+                              className="boton-primario"
+                              style={{ padding: "5px 8px" }}
+                              title={`Pasar a ${siguiente.titulo}`}
+                              aria-label={`Pasar «${tarea.titulo}» a ${siguiente.titulo}`}
+                              onClick={() => void manejarMover(tarea.id, siguiente.id)}
+                            >
+                              <ArrowRight size={13} />
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="boton-secundario"
                             style={{ padding: "5px 8px" }}
-                            title={`Mover a ${anterior}`}
-                            onClick={() => void manejarMover(tarea.id, anterior)}
+                            title="Borrar tarjeta"
+                            aria-label={`Borrar «${tarea.titulo}»`}
+                            onClick={() => setConfirmandoId(tarea.id)}
                           >
-                            <ArrowLeft size={13} />
-                          </button>
-                        )}
-                        {siguiente && (
-                          <button
-                            type="button"
-                            className="boton-primario"
-                            style={{ padding: "5px 8px" }}
-                            title={`Avanzar a ${siguiente}`}
-                            onClick={() => void manejarMover(tarea.id, siguiente)}
-                          >
-                            <ArrowRight size={13} />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="boton-secundario"
-                          style={{ padding: "5px 8px" }}
-                          title="Eliminar tarjeta"
-                          aria-label={`Eliminar ${tarea.titulo}`}
-                          disabled={eliminandoId === tarea.id}
-                          onClick={() => {
-                            void manejarEliminar(tarea.id);
-                          }}
-                        >
-                          {eliminandoId === tarea.id ? (
-                            <Loader2 size={13} />
-                          ) : (
                             <Trash2 size={13} />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </section>
-            );
-          })}
-        </div>
+                          </button>
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </section>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );

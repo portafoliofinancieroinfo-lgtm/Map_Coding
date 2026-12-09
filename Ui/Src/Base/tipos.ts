@@ -1,4 +1,5 @@
 export type VistaEstudio =
+  | "inicio"
   | "lienzo"
   | "plantillas"
   | "referentes"

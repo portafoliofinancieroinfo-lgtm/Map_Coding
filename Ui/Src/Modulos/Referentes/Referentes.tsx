@@ -1,21 +1,12 @@
 import { useState, type FormEvent } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  Cpu,
-  FolderOpen,
-  GitBranch,
-  Globe,
-  LayoutTemplate,
-  Loader2,
-  Plus,
-  Sparkles,
-} from "lucide-react";
+import { LayoutTemplate, Loader2, Plus, Sparkles } from "lucide-react";
 import type {
   RespuestaGenerarPlantillaReferente,
   ResultadoApi,
 } from "../../Base/api";
+import { Avanzado, Aviso, Ayuda, Paso } from "../../Base/componentes";
 import type { ReferenteWeb, TipoReferente } from "../../Base/tipos";
+import "./referentes.css";
 
 interface PropsReferentes {
   referentes: ReferenteWeb[];
@@ -37,6 +28,23 @@ interface EstadoPlantillaTarjeta {
   mensaje: string;
 }
 
+/** Deduce el tipo de origen para que la persona no tenga que elegirlo. */
+function deducirTipo(origen: string): TipoReferente {
+  if (!/^https?:\/\//i.test(origen)) return "local";
+  return /\.git$|github\.com|gitlab\.com|bitbucket\.org/i.test(origen) ? "git" : "web";
+}
+
+/** Nombre por defecto: el dominio de la web o el último tramo de la carpeta. */
+function nombreDesdeOrigen(origen: string): string {
+  try {
+    if (/^https?:\/\//i.test(origen)) return new URL(origen).hostname.replace(/^www\./, "");
+  } catch {
+    /* se usa el texto tal cual */
+  }
+  const partes = origen.split(/[\\/]+/).filter(Boolean);
+  return partes[partes.length - 1] ?? origen;
+}
+
 export function Referentes({
   referentes,
   cargando,
@@ -47,10 +55,10 @@ export function Referentes({
 }: PropsReferentes) {
   const [nombre, setNombre] = useState("");
   const [origen, setOrigen] = useState("");
-  const [tipo, setTipo] = useState<TipoReferente>("web");
   const [enviando, setEnviando] = useState(false);
   const [errorRegistro, setErrorRegistro] = useState<string | null>(null);
   const [analizandoId, setAnalizandoId] = useState<number | null>(null);
+  const [errorAnalisisPorId, setErrorAnalisisPorId] = useState<Record<number, string>>({});
   const [creandoPlantillaId, setCreandoPlantillaId] = useState<number | null>(null);
   const [estadoPlantillaPorId, setEstadoPlantillaPorId] = useState<
     Record<number, EstadoPlantillaTarjeta>
@@ -58,16 +66,15 @@ export function Referentes({
 
   async function manejarEnvio(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (!nombre.trim() || !origen.trim()) {
-      return;
-    }
+    const origenLimpio = origen.trim();
+    if (!origenLimpio) return;
     setEnviando(true);
     setErrorRegistro(null);
     try {
       const fallo = await onAgregarReferente({
-        nombre: nombre.trim(),
-        origen: origen.trim(),
-        tipo,
+        nombre: nombre.trim() || nombreDesdeOrigen(origenLimpio),
+        origen: origenLimpio,
+        tipo: deducirTipo(origenLimpio),
       });
       if (fallo) {
         setErrorRegistro(fallo);
@@ -82,12 +89,13 @@ export function Referentes({
 
   async function manejarAnalisis(id: number) {
     setAnalizandoId(id);
+    setErrorAnalisisPorId((previo) => {
+      const { [id]: _anterior, ...resto } = previo;
+      return resto;
+    });
     try {
       const fallo = await onAnalizarReferente(id);
-      setEstadoPlantillaPorId((previo) => {
-        const { [id]: _anterior, ...resto } = previo;
-        return fallo ? { ...resto, [id]: { ok: false, mensaje: fallo } } : resto;
-      });
+      if (fallo) setErrorAnalisisPorId((previo) => ({ ...previo, [id]: fallo }));
     } finally {
       setAnalizandoId(null);
     }
@@ -95,6 +103,10 @@ export function Referentes({
 
   async function manejarCrearPlantilla(id: number) {
     setCreandoPlantillaId(id);
+    setEstadoPlantillaPorId((previo) => {
+      const { [id]: _anterior, ...resto } = previo;
+      return resto;
+    });
     try {
       const resultado = await onGenerarPlantilla(id);
       if (resultado.ok) {
@@ -102,14 +114,11 @@ export function Referentes({
           typeof resultado.datos.plantilla.codigo === "string"
             ? resultado.datos.plantilla.codigo
             : `ref-${id}`;
-        const motor = resultado.datos.origen_ia
-          ? "IA (Ollama)"
-          : "base determinista";
         setEstadoPlantillaPorId((previo) => ({
           ...previo,
           [id]: {
             ok: true,
-            mensaje: `Plantilla "${codigo}" guardada en Plantillas/ usando ${motor}.`,
+            mensaje: `Listo: guardamos la plantilla «${codigo}». La encontrarás en la sección de plantillas.`,
           },
         }));
       } else {
@@ -117,7 +126,7 @@ export function Referentes({
           ...previo,
           [id]: {
             ok: false,
-            mensaje: resultado.error,
+            mensaje: `No se pudo crear la plantilla: ${resultado.error}. Comprueba que el asistente de IA esté abierto e inténtalo de nuevo.`,
           },
         }));
       }
@@ -126,343 +135,239 @@ export function Referentes({
     }
   }
 
-  function placeholderOrigen(tipoActual: TipoReferente): string {
-    if (tipoActual === "local") return "C:\\Proyectos\\Referente";
-    if (tipoActual === "git") return "https://github.com/usuario/repo.git";
-    return "https://ejemplo.com";
-  }
-
-  function etiquetaOrigen(tipoActual: TipoReferente): string {
-    if (tipoActual === "local") return "Ruta local";
-    if (tipoActual === "git") return "URL repositorio (.git)";
-    return "Direccion URL web";
-  }
-
   return (
-    <div className="rejilla-dos">
-      <form className="panel-oscuro" onSubmit={manejarEnvio}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            paddingBottom: "12px",
-            borderBottom: "var(--borde-oscuro)",
-            marginBottom: "16px",
-          }}
-        >
-          <Plus size={16} color="#F9AFED" />
-          <strong style={{ fontSize: "14px" }}>Registrar referente web</strong>
-        </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-          <div className="campo-grupo">
-            <label className="campo-etiqueta" htmlFor="ref-nombre">
-              Nombre del referente
-            </label>
-            <input
-              id="ref-nombre"
-              className="campo-entrada"
-              placeholder="Ej. Linear Design System"
-              value={nombre}
-              onChange={(evento) => setNombre(evento.target.value)}
-              required
-            />
-          </div>
-
-          <div className="campo-grupo">
-            <label className="campo-etiqueta" htmlFor="ref-tipo">
-              Tipo de origen
-            </label>
-            <select
-              id="ref-tipo"
-              className="campo-select"
-              value={tipo}
-              onChange={(evento) => setTipo(evento.target.value as TipoReferente)}
-            >
-              <option value="web">Web (URL)</option>
-              <option value="git">Git (.git)</option>
-              <option value="local">Local (carpeta)</option>
-            </select>
-          </div>
-
+    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      <Paso
+        numero={1}
+        titulo="Pega un enlace"
+        ayuda="Indica una web, un repositorio o una carpeta de tu equipo con un diseño que te guste. Aprenderemos sus colores y tipografías."
+      >
+        <form onSubmit={manejarEnvio} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           <div className="campo-grupo">
             <label className="campo-etiqueta" htmlFor="ref-origen">
-              {etiquetaOrigen(tipo)}
+              Enlace o carpeta
             </label>
             <input
               id="ref-origen"
               className="campo-entrada"
-              placeholder={placeholderOrigen(tipo)}
+              placeholder="https://ejemplo.com"
               value={origen}
               onChange={(evento) => setOrigen(evento.target.value)}
-              required
+              aria-describedby="ref-origen-ayuda"
+            />
+            <p id="ref-origen-ayuda" className="ayuda-campo">
+              Ejemplos: https://linear.app (una web), https://github.com/usuario/proyecto (un repositorio) o
+              C:\Proyectos\MiDiseño (una carpeta de tu equipo).
+            </p>
+          </div>
+          <div className="campo-grupo">
+            <label className="campo-etiqueta" htmlFor="ref-nombre">
+              Nombre (opcional)
+            </label>
+            <input
+              id="ref-nombre"
+              className="campo-entrada"
+              placeholder="Si lo dejas vacío, usaremos el nombre de la web"
+              value={nombre}
+              onChange={(evento) => setNombre(evento.target.value)}
             />
           </div>
-
-          <button type="submit" className="boton-primario" disabled={enviando}>
-            <Plus size={15} />
-            <span>{enviando ? "Guardando..." : "Agregar referente"}</span>
-          </button>
-
+          <div>
+            <button type="submit" className="boton-primario" disabled={enviando || !origen.trim()}>
+              <Plus size={15} />
+              <span>{enviando ? "Guardando…" : "Añadir este enlace"}</span>
+            </button>
+            {!origen.trim() && !enviando && (
+              <Ayuda>Pega primero un enlace o una carpeta para poder añadirlo.</Ayuda>
+            )}
+          </div>
+          {enviando && <Aviso tipo="info">Guardando… un momento.</Aviso>}
           {errorRegistro && (
-            <div role="alert" style={{ fontSize: "12px", color: "#F9AFED" }}>
-              {errorRegistro}
+            <div className="aviso aviso-alerta" role="alert">
+              No se pudo añadir: {errorRegistro}. Revisa que el enlace o la carpeta estén bien escritos.
             </div>
           )}
+        </form>
+      </Paso>
 
-          <div
-            style={{
-              padding: "10px 12px",
-              borderRadius: "var(--radio-control)",
-              border: "var(--borde-oscuro)",
-              background: "rgba(3, 39, 135, 0.22)",
-              fontSize: "12px",
-              color: "var(--color-texto-frio)",
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-            }}
-          >
-            <Cpu size={15} color="#7090E8" />
-            <span>
-              Extraccion de ADN visual (colores, fuentes y patrones) y generacion de
-              plantillas locales.
-            </span>
-          </div>
-        </div>
-      </form>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+      <Paso
+        numero={2}
+        titulo="Mira lo que encontramos"
+        ayuda="Para cada enlace, pulsa «Analizar» y verás sus colores y tipografías."
+      >
         {error && (
-          <div role="alert" className="panel-oscuro" style={{ fontSize: "12.5px", color: "#F9AFED" }}>
-            {error}
+          <div className="aviso aviso-alerta" role="alert">
+            No se pudieron cargar tus enlaces: {error}. Recarga la página e inténtalo de nuevo.
           </div>
         )}
         {cargando ? (
-          <div className="panel-oscuro">Cargando referentes...</div>
+          <Aviso tipo="info">Cargando tus enlaces… un momento.</Aviso>
         ) : referentes.length === 0 ? (
-          <div className="panel-oscuro">No hay referentes registrados todavia.</div>
+          <Aviso tipo="info">
+            Todavía no has añadido ningún enlace. Pega una web, un repositorio o una carpeta en el paso 1 y pulsa
+            «Añadir este enlace».
+          </Aviso>
         ) : (
-          <div className="lista-tarjetas">
-            {referentes.map((ref) => {
-              const colores = ref.resumen?.colores ?? ref.paleta ?? [];
-              const fuentes = ref.resumen?.fuentes ?? ref.tipografia ?? [];
-              const patrones = ref.resumen?.patrones ?? ref.patrones ?? [];
-              const estadoPlantilla = estadoPlantillaPorId[ref.id];
+          referentes.map((ref) => {
+            const colores = ref.resumen?.colores ?? ref.paleta ?? [];
+            const fuentes = ref.resumen?.fuentes ?? ref.tipografia ?? [];
+            const patrones = ref.resumen?.patrones ?? ref.patrones ?? [];
+            const falloAnalisis = errorAnalisisPorId[ref.id];
+            const estadoTexto = (ref.estado ?? "").toLowerCase();
+            const hayError = Boolean(falloAnalisis) || /error|fall/.test(estadoTexto);
+            const analizado = !hayError && (estadoTexto === "analizado" || colores.length > 0);
+            const analizando = analizandoId === ref.id;
+            const creando = creandoPlantillaId === ref.id;
+            const ocupado = analizando || creando;
+            const resumen = analizado
+              ? `Encontramos ${colores.length} ${colores.length === 1 ? "color" : "colores"} y ${fuentes.length} ${
+                  fuentes.length === 1 ? "tipografía" : "tipografías"
+                }.`
+              : "";
 
-              return (
-                <article
-                  key={ref.id}
-                  className="panel-oscuro"
-                  style={{ display: "flex", flexDirection: "column", gap: "12px" }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "flex-start",
-                      justifyContent: "space-between",
-                      gap: "10px",
-                    }}
-                  >
+            return (
+              <article key={ref.id} className="ref-tarjeta">
+                <div>
+                  <h3 style={{ margin: 0, fontSize: "16px" }}>{ref.nombre}</h3>
+                  <p className="ayuda-campo" style={{ wordBreak: "break-all" }}>
+                    {ref.origen}
+                  </p>
+                </div>
+
+                {analizando ? (
+                  <Aviso tipo="info">Analizando… puede tardar unos segundos.</Aviso>
+                ) : hayError ? (
+                  <div className="aviso aviso-alerta" role="alert">
+                    No se pudo leer: {falloAnalisis ?? ref.estado}. Comprueba que el enlace funcione o que la
+                    carpeta exista y pulsa «Analizar de nuevo».
+                  </div>
+                ) : analizado ? (
+                  <Aviso tipo="exito">Analizado. {resumen}</Aviso>
+                ) : (
+                  <Aviso tipo="info">Pendiente de analizar. Pulsa «Analizar» para ver sus colores.</Aviso>
+                )}
+
+                {analizado && (
+                  <>
                     <div>
-                      <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>
-                        {ref.nombre}
-                      </h3>
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "6px",
-                          marginTop: "4px",
-                          fontSize: "12px",
-                          color: "var(--color-texto-frio)",
-                          wordBreak: "break-all",
-                        }}
-                      >
-                        {ref.tipo === "local" ? (
-                          <FolderOpen size={13} />
-                        ) : ref.tipo === "git" ? (
-                          <GitBranch size={13} />
+                      <span className="campo-etiqueta">Colores</span>
+                      <div className="ref-muestras" style={{ marginTop: "6px" }}>
+                        {colores.length === 0 ? (
+                          <Ayuda>No se encontraron colores.</Ayuda>
                         ) : (
-                          <Globe size={13} />
+                          colores.map((hex, indice) => (
+                            <span key={`${indice}-${hex}`} className="ref-muestra">
+                              <span className="muestra-color" style={{ backgroundColor: hex }} title={hex} />
+                              <span>{hex}</span>
+                            </span>
+                          ))
                         )}
-                        <span>{ref.origen}</span>
                       </div>
                     </div>
-
-                    {ref.estado && (
-                      <span
-                        className={`pildora-estado ${
-                          ref.estado === "analizado" ? "en-linea" : "offline"
-                        }`}
-                      >
-                        {ref.estado}
-                      </span>
-                    )}
-                  </div>
-
-                  <div>
-                    <span className="campo-etiqueta">Colores hex extraidos</span>
-                    <div
-                      className="paleta-muestras"
-                      style={{ marginTop: "6px", flexWrap: "wrap", gap: "8px" }}
-                    >
-                      {colores.length === 0 ? (
-                        <span style={{ fontSize: "12px", color: "var(--color-texto-frio)" }}>
-                          Sin colores analizados
-                        </span>
-                      ) : (
-                        colores.map((hex, indice) => (
-                          <span
-                            key={`${indice}-${hex}`}
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: "6px",
-                              padding: "3px 8px",
-                              borderRadius: "var(--radio-control)",
-                              border: "var(--borde-oscuro)",
-                              background: "rgba(13, 4, 58, 0.45)",
-                              fontFamily: "var(--fuente-mono)",
-                              fontSize: "11px",
-                            }}
-                          >
-                            <span
-                              className="muestra-color"
-                              style={{ backgroundColor: hex }}
-                              title={hex}
-                            />
-                            <span>{hex}</span>
-                          </span>
-                        ))
-                      )}
+                    <div>
+                      <span className="campo-etiqueta">Tipografías</span>
+                      <div className="etiqueta-lista" style={{ marginTop: "6px" }}>
+                        {fuentes.length === 0 ? (
+                          <Ayuda>No se encontraron tipografías.</Ayuda>
+                        ) : (
+                          fuentes.map((tip, indice) => (
+                            <span key={`${indice}-${tip}`} className="etiqueta-item">
+                              {tip}
+                            </span>
+                          ))
+                        )}
+                      </div>
                     </div>
-                  </div>
-
-                  <div>
-                    <span className="campo-etiqueta">Fuentes detectadas</span>
-                    <div className="etiqueta-lista" style={{ marginTop: "6px" }}>
-                      {fuentes.length === 0 ? (
-                        <span style={{ fontSize: "12px", color: "var(--color-texto-frio)" }}>
-                          Sin fuentes analizadas
-                        </span>
-                      ) : (
-                        fuentes.map((tip, indice) => (
-                          <span key={`${indice}-${tip}`} className="etiqueta-item">
-                            {tip}
-                          </span>
-                        ))
+                    {ref.resumen_ia && <p className="paso-ayuda">{ref.resumen_ia}</p>}
+                    <Avanzado resumen="Ver detalles técnicos">
+                      <span className="campo-etiqueta">Patrones</span>
+                      <div className="etiqueta-lista">
+                        {patrones.length === 0 ? (
+                          <Ayuda>Sin patrones.</Ayuda>
+                        ) : (
+                          patrones.map((pat, indice) => (
+                            <span key={`${indice}-${pat}`} className="etiqueta-item">
+                              {pat}
+                            </span>
+                          ))
+                        )}
+                      </div>
+                      {ref.resumen?.variables_css && ref.resumen.variables_css.length > 0 && (
+                        <>
+                          <span className="campo-etiqueta">Variables de estilo</span>
+                          <div className="etiqueta-lista">
+                            {ref.resumen.variables_css.map((v, i) => (
+                              <span key={`${i}-${v}`} className="etiqueta-item">
+                                {v}
+                              </span>
+                            ))}
+                          </div>
+                        </>
                       )}
-                    </div>
-                  </div>
+                    </Avanzado>
+                  </>
+                )}
 
-                  <div>
-                    <span className="campo-etiqueta">Patrones</span>
-                    <div className="etiqueta-lista" style={{ marginTop: "6px" }}>
-                      {patrones.length === 0 ? (
-                        <span style={{ fontSize: "12px", color: "var(--color-texto-frio)" }}>
-                          Sin patrones analizados
-                        </span>
-                      ) : (
-                        patrones.map((pat, indice) => (
-                          <span key={`${indice}-${pat}`} className="etiqueta-item">
-                            {pat}
-                          </span>
-                        ))
-                      )}
-                    </div>
-                  </div>
-
-                  {ref.resumen_ia && (
-                    <p
-                      style={{
-                        margin: 0,
-                        fontSize: "12.5px",
-                        lineHeight: 1.45,
-                        color: "var(--color-texto-frio)",
-                      }}
-                    >
-                      {ref.resumen_ia}
-                    </p>
-                  )}
-
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                    <button
-                      type="button"
-                      className="boton-secundario"
-                      disabled={analizandoId === ref.id || creandoPlantillaId === ref.id}
-                      onClick={() => manejarAnalisis(ref.id)}
-                    >
-                      {analizandoId === ref.id ? (
-                        <Loader2 size={14} />
-                      ) : (
-                        <Sparkles size={14} color="#F9AFED" />
-                      )}
-                      <span>
-                        {analizandoId === ref.id ? "Analizando ADN..." : "Analizar ADN"}
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="boton-primario"
-                      disabled={creandoPlantillaId === ref.id || analizandoId === ref.id}
-                      onClick={() => manejarCrearPlantilla(ref.id)}
-                    >
-                      {creandoPlantillaId === ref.id ? (
-                        <Loader2 size={14} />
-                      ) : (
-                        <LayoutTemplate size={14} />
-                      )}
-                      <span>
-                        {creandoPlantillaId === ref.id
-                          ? "Creando plantilla..."
-                          : "Crear Plantilla"}
-                      </span>
-                    </button>
-                  </div>
-
-                  {estadoPlantilla && (
-                    <div
-                      role={estadoPlantilla.ok ? "status" : "alert"}
-                      style={{
-                        padding: "8px 10px",
-                        borderRadius: "var(--radio-control)",
-                        border: estadoPlantilla.ok
-                          ? "1px solid rgba(112, 232, 168, 0.4)"
-                          : "1px solid rgba(249, 175, 237, 0.45)",
-                        background: estadoPlantilla.ok
-                          ? "rgba(32, 111, 227, 0.14)"
-                          : "rgba(249, 175, 237, 0.12)",
-                        display: "flex",
-                        alignItems: "flex-start",
-                        gap: "8px",
-                        fontSize: "12px",
-                        color: estadoPlantilla.ok ? "inherit" : "#F9AFED",
-                      }}
-                    >
-                      {estadoPlantilla.ok ? (
-                        <CheckCircle2
-                          size={14}
-                          color="#70E8A8"
-                          style={{ flexShrink: 0, marginTop: "1px" }}
-                        />
-                      ) : (
-                        <AlertCircle
-                          size={14}
-                          style={{ flexShrink: 0, marginTop: "1px" }}
-                        />
-                      )}
-                      <span>{estadoPlantilla.mensaje}</span>
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
+                <div className="ref-acciones">
+                  <button type="button" className="boton-secundario" disabled={ocupado} onClick={() => void manejarAnalisis(ref.id)}>
+                    {analizando ? <Loader2 size={14} /> : <Sparkles size={14} color="#F9AFED" />}
+                    <span>{analizando ? "Analizando…" : analizado ? "Analizar de nuevo" : hayError ? "Analizar de nuevo" : "Analizar"}</span>
+                  </button>
+                </div>
+              </article>
+            );
+          })
         )}
-      </div>
+      </Paso>
+
+      <Paso
+        numero={3}
+        titulo="Crea un diseño parecido"
+        ayuda="Con los colores y tipografías encontrados guardamos una plantilla tuya para usarla en tus propios diseños."
+      >
+        <Aviso tipo="info">
+          Usaremos el asistente de IA para ponerle nombre a la plantilla y puede tardar un poco. Mientras tanto no
+          cierres esta pantalla.
+        </Aviso>
+        {referentes.length === 0 && <Ayuda>Primero añade y analiza un enlace (pasos 1 y 2).</Ayuda>}
+        {referentes.map((ref) => {
+          const colores = ref.resumen?.colores ?? ref.paleta ?? [];
+          const estadoTexto = (ref.estado ?? "").toLowerCase();
+          const listo = !errorAnalisisPorId[ref.id] && !/error|fall/.test(estadoTexto) && (estadoTexto === "analizado" || colores.length > 0);
+          const creando = creandoPlantillaId === ref.id;
+          const estadoPlantilla = estadoPlantillaPorId[ref.id];
+          return (
+            <div key={ref.id} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              <div>
+                <button
+                  type="button"
+                  className="boton-primario"
+                  disabled={!listo || creandoPlantillaId !== null || analizandoId !== null}
+                  onClick={() => void manejarCrearPlantilla(ref.id)}
+                  aria-describedby={`ref-plantilla-ayuda-${ref.id}`}
+                >
+                  {creando ? <Loader2 size={14} /> : <LayoutTemplate size={14} />}
+                  <span>{creando ? "Creando plantilla…" : `Crear plantilla con estos colores (${ref.nombre})`}</span>
+                </button>
+                {!listo && (
+                  <p id={`ref-plantilla-ayuda-${ref.id}`} className="ayuda-campo">
+                    Primero analiza «{ref.nombre}» en el paso 2.
+                  </p>
+                )}
+              </div>
+              {creando && <Aviso tipo="info">Creando la plantilla… puede tardar unos segundos.</Aviso>}
+              {estadoPlantilla &&
+                (estadoPlantilla.ok ? (
+                  <Aviso tipo="exito">{estadoPlantilla.mensaje}</Aviso>
+                ) : (
+                  <div className="aviso aviso-alerta" role="alert">
+                    {estadoPlantilla.mensaje}
+                  </div>
+                ))}
+            </div>
+          );
+        })}
+      </Paso>
     </div>
   );
 }

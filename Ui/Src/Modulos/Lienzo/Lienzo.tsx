@@ -1,13 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  ArrowUpRight,
-  CheckCircle2,
-  Download,
-  ExternalLink,
-  FolderOutput,
-  Image as ImageIcon,
-  RefreshCw,
-} from "lucide-react";
+import { ArrowUpRight, Download, ExternalLink, RefreshCw } from "lucide-react";
 import {
   exportarRender,
   generarCopyIA,
@@ -25,7 +17,9 @@ import {
 } from "../../Base/api";
 import type { PiezaActiva } from "../../Base/tipos";
 import { clasesColores, variablesColores } from "../../Base/colores";
-import { BarraFormatos } from "./-barra-formatos";
+import { Avanzado, Aviso } from "../../Base/componentes";
+import { nombreDestino } from "./-barra-formatos";
+import "./lienzo.css";
 import { InspectorLienzo } from "./-inspector";
 
 interface PropsLienzo {
@@ -230,39 +224,13 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
     enlace.download = `pieza-${pieza.codigo}-${pieza.formato.replace(":", "x")}-${pieza.variante}.json`;
     enlace.click();
     URL.revokeObjectURL(url);
-    setMensajeExportacion(`Pieza ${pieza.codigo} (${pieza.formato}) exportada en JSON.`);
+    setMensajeExportacion(`Pieza ${pieza.codigo} guardada como archivo de datos.`);
   }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-      <BarraFormatos
-        formato={pieza.formato}
-        variante={pieza.variante}
-        onCambiarFormato={(formato) => onActualizarPieza({ formato })}
-        onCambiarVariante={(variante) => onActualizarPieza({ variante })}
-        onExportar={exportarPieza}
-      />
-
-      {mensajeExportacion && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            padding: "10px 14px",
-            borderRadius: "var(--radio-control)",
-            border: "var(--borde-acento)",
-            background: "rgba(32, 111, 227, 0.16)",
-            fontSize: "13px",
-          }}
-        >
-          <CheckCircle2 size={16} color="#F9AFED" />
-          <span>{mensajeExportacion}</span>
-        </div>
-      )}
-
       <div className="lienzo-distribucion">
-        <div className="escenario-lienzo">
+        <div className="escenario-lienzo" aria-label="Vista previa de tu publicación">
           <article
             className={`pieza-preview ${claseFormato(pieza.formato)} ${
               pieza.contraste_claro ? "pieza-tema-claro" : "pieza-tema-oscuro"
@@ -276,15 +244,7 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
             </div>
 
             <div className="pieza-pie">
-              <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                <span style={{ fontSize: "11px", opacity: 0.72, fontFamily: "var(--fuente-mono)" }}>
-                  {pieza.arquetipo.toUpperCase()}
-                </span>
-                <span style={{ fontSize: "12px", fontWeight: 600 }}>
-                  Formato {pieza.formato} / Var {pieza.variante}
-                </span>
-              </div>
-
+              <span style={{ fontSize: "12px", fontWeight: 600 }}>{nombreDestino(pieza.formato)}</span>
               <span className="pieza-cta">
                 <span>{pieza.cta || "Explorar"}</span>
                 <ArrowUpRight size={14} />
@@ -305,6 +265,9 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
             void manejarExportarRender();
           }}
           errorExportacion={errorExportacion}
+          ultimaExportacion={ultimaExportacion}
+          onExportarArchivoPieza={exportarPieza}
+          mensajeExportacion={mensajeExportacion}
           estadoOllama={estadoOllama}
           onRefrescarEstadoIA={() => void cargarEstadoOllama()}
           temaIA={temaIA}
@@ -327,239 +290,50 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
         />
       </div>
 
-      {ultimaExportacion && (
-        <section
-          className="panel-oscuro"
-          aria-label="Resultado de exportacion reciente"
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: "16px",
-            borderColor: "rgba(249, 175, 237, 0.35)",
-          }}
-        >
-          <a
-            href={ultimaExportacion.url_descarga}
-            target="_blank"
-            rel="noreferrer"
-            style={{
-              display: "block",
-              width: "96px",
-              height: "96px",
-              borderRadius: "var(--radio-control)",
-              overflow: "hidden",
-              border: "var(--borde-oscuro)",
-              background: "rgba(13, 4, 58, 0.7)",
-              flexShrink: 0,
-            }}
-          >
-            <img
-              src={ultimaExportacion.url_descarga}
-              alt={ultimaExportacion.archivo}
-              decoding="async"
-              style={{ width: "100%", height: "100%", objectFit: "cover" }}
-            />
-          </a>
-
-          <div
-            style={{
-              flex: 1,
-              minWidth: "220px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "6px",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <CheckCircle2 size={16} color="#F9AFED" />
-              <strong style={{ fontSize: "14px" }}>{ultimaExportacion.archivo}</strong>
-              <span
-                style={{
-                  fontFamily: "var(--fuente-mono)",
-                  fontSize: "11px",
-                  color: "var(--color-texto-frio)",
-                }}
-              >
-                {ultimaExportacion.formato} / {ultimaExportacion.dimensiones.ancho}x
-                {ultimaExportacion.dimensiones.alto}px ({ultimaExportacion.estado})
-              </span>
-            </div>
-
-            <div
-              style={{
-                fontFamily: "var(--fuente-mono)",
-                fontSize: "11px",
-                color: "var(--color-texto-frio)",
-                wordBreak: "break-all",
-              }}
-            >
-              {ultimaExportacion.ruta_salida}
-            </div>
-
-            <div style={{ display: "flex", gap: "10px", marginTop: "4px" }}>
-              <a
-                href={ultimaExportacion.url_descarga}
-                download={ultimaExportacion.archivo}
-                className="boton-primario"
-                style={{ textDecoration: "none", fontSize: "12px", padding: "6px 12px" }}
-              >
-                <Download size={14} />
-                <span>Descargar</span>
-              </a>
-              <a
-                href={ultimaExportacion.url_descarga}
-                target="_blank"
-                rel="noreferrer"
-                className="boton-secundario"
-                style={{ textDecoration: "none", fontSize: "12px", padding: "6px 12px" }}
-              >
-                <ExternalLink size={14} />
-                <span>Abrir imagen</span>
-              </a>
-            </div>
-          </div>
-        </section>
-      )}
-
-      <section className="panel-oscuro" aria-label="Ultimas exportaciones">
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            paddingBottom: "10px",
-            borderBottom: "var(--borde-oscuro)",
-            marginBottom: "12px",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <FolderOutput size={16} color="#7090E8" />
-            <strong style={{ fontSize: "14px" }}>Ultimas exportaciones</strong>
-            <span
-              style={{
-                fontFamily: "var(--fuente-mono)",
-                fontSize: "11px",
-                color: "var(--color-texto-frio)",
-              }}
-            >
-              ({exportaciones.length})
-            </span>
-          </div>
-
-          <button
-            type="button"
-            className="boton-secundario"
-            disabled={cargandoExportaciones}
-            onClick={() => {
-              void cargarExportaciones();
-            }}
-            style={{ padding: "5px 10px", fontSize: "12px" }}
-          >
-            <RefreshCw size={13} />
-            <span>{cargandoExportaciones ? "Actualizando..." : "Actualizar"}</span>
+      <Avanzado resumen="Mis imágenes anteriores">
+        <div className="lienzo-acciones">
+          <button type="button" className="boton-secundario" disabled={cargandoExportaciones} onClick={() => void cargarExportaciones()}>
+            <RefreshCw size={14} />
+            <span>{cargandoExportaciones ? "Actualizando…" : "Actualizar lista"}</span>
           </button>
         </div>
-
         {errorExportaciones && (
-          <div role="alert" style={{ fontSize: "12px", color: "#F9AFED", marginBottom: "8px" }}>
-            {errorExportaciones}
-          </div>
+          <Aviso tipo="alerta">
+            No se pudo cargar tu lista de imágenes ({errorExportaciones}). Revisa que Map Studio esté funcionando e inténtalo de nuevo.
+          </Aviso>
         )}
         {exportaciones.length === 0 ? (
-          errorExportaciones ? null : (
-            <div style={{ fontSize: "12px", color: "var(--color-texto-frio)" }}>
-              Aun no hay exportaciones generadas en disco.
-            </div>
+          !errorExportaciones && (
+            <Aviso tipo="info">Todavía no has creado ninguna imagen. Cuando termines el paso 4, aparecerá aquí.</Aviso>
           )
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <div className="lienzo-lista">
             {exportaciones.slice(0, 8).map((item) => (
-              <div
-                key={item.archivo}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: "12px",
-                  padding: "8px 10px",
-                  borderRadius: "var(--radio-control)",
-                  border: "var(--borde-oscuro)",
-                  background: "rgba(32, 111, 227, 0.06)",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "10px",
-                    minWidth: 0,
-                  }}
-                >
-                  <img
-                    src={item.url_descarga}
-                    alt={item.archivo}
-                    loading="lazy"
-                    decoding="async"
-                    style={{
-                      width: "36px",
-                      height: "36px",
-                      objectFit: "cover",
-                      borderRadius: "6px",
-                      border: "var(--borde-oscuro)",
-                      flexShrink: 0,
-                    }}
-                  />
+              <div key={item.archivo} className="lienzo-fila">
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+                  <img src={item.url_descarga} alt="" loading="lazy" decoding="async" />
                   <div style={{ minWidth: 0 }}>
-                    <div
-                      style={{
-                        fontSize: "13px",
-                        fontWeight: 500,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {item.archivo}
-                    </div>
-                    <div
-                      style={{
-                        fontFamily: "var(--fuente-mono)",
-                        fontSize: "11px",
-                        color: "var(--color-texto-frio)",
-                      }}
-                    >
-                      {formatearTamano(item.tamano_bytes)} / {formatearFecha(item.modificado_en)}
+                    <div style={{ fontSize: "13px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.archivo}</div>
+                    <div style={{ fontSize: "12px", color: "#D6DCF5" }}>
+                      {formatearTamano(item.tamano_bytes)} · {formatearFecha(item.modificado_en)}
                     </div>
                   </div>
                 </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
-                  <a
-                    href={item.url_descarga}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="boton-secundario"
-                    aria-label={`Ver ${item.archivo}`}
-                    style={{ textDecoration: "none", padding: "5px 8px", fontSize: "12px" }}
-                  >
-                    <ImageIcon size={13} />
+                <div style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
+                  <a href={item.url_descarga} target="_blank" rel="noreferrer" className="boton-secundario"
+                    aria-label={`Abrir ${item.archivo}`} style={{ textDecoration: "none" }}>
+                    <ExternalLink size={14} /><span>Abrir</span>
                   </a>
-                  <a
-                    href={item.url_descarga}
-                    download={item.archivo}
-                    className="boton-secundario"
-                    aria-label={`Descargar ${item.archivo}`}
-                    style={{ textDecoration: "none", padding: "5px 8px", fontSize: "12px" }}
-                  >
-                    <Download size={13} />
+                  <a href={item.url_descarga} download={item.archivo} className="boton-secundario"
+                    aria-label={`Descargar ${item.archivo}`} style={{ textDecoration: "none" }}>
+                    <Download size={14} /><span>Descargar</span>
                   </a>
                 </div>
               </div>
             ))}
           </div>
         )}
-      </section>
+      </Avanzado>
     </div>
   );
 }

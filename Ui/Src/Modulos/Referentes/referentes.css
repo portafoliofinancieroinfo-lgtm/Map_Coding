@@ -1,0 +1,4 @@
+.ref-muestras { display: flex; flex-wrap: wrap; gap: 8px; }
+.ref-muestra { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: var(--radio-control); border: var(--borde-oscuro); font-family: var(--fuente-mono); font-size: 11px; }
+.ref-tarjeta { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--radio-control); border: var(--borde-oscuro); background: rgba(13, 4, 58, 0.4); }
+.ref-acciones { display: flex; flex-wrap: wrap; gap: 8px; }

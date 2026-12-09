@@ -1,15 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  AlertCircle,
-  ArrowRight,
-  CheckCircle2,
-  FolderOutput,
-  LayoutGrid,
-  Loader2,
-  Palette,
-  Sparkles,
-  Wrench,
-} from "lucide-react";
+import { ArrowRight, FolderOutput, Loader2, Sparkles } from "lucide-react";
 import {
   autoIterarEstudio,
   exportarKitWeb,
@@ -22,6 +12,8 @@ import type {
   RespuestaAutoIterarEstudio,
   RespuestaExportarKitWeb,
 } from "../../Base/tipos";
+import { Avanzado, Aviso, Ayuda } from "../../Base/componentes";
+import "./plantillas.css";
 
 interface PropsPlantillas {
   plantillas: PlantillaEstudio[];
@@ -78,7 +70,7 @@ export function Plantillas({
   async function manejarExportarWeb(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     if (!rutaDestino.trim()) {
-      setErrorExportarWeb("Indica una ruta de destino valida.");
+      setErrorExportarWeb("Indica la carpeta de destino.");
       return;
     }
 
@@ -114,204 +106,55 @@ export function Plantillas({
   }
 
   if (cargando) {
-    return (
-      <div className="panel-oscuro">
-        <p style={{ margin: 0, color: "var(--color-texto-frio)" }}>
-          Cargando arquetipos de estudio...
-        </p>
-      </div>
-    );
+    return <Aviso tipo="info">Cargando tus diseños…</Aviso>;
   }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-      {error && <div
-        role="alert"
-        className="panel-oscuro"
-        style={{ fontSize: "12.5px", color: "#F9AFED" }}
-      >
-        {error}
-      </div>}
-      <div
-        className="panel-oscuro"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: "12px",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <LayoutGrid size={18} color="#F9AFED" />
-          <span style={{ fontSize: "13.5px", color: "var(--color-texto-frio)" }}>
-            Sistema bento 2+3 con alternancia de contraste Questrade y acentos M13.
-          </span>
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-          <span
-            style={{
-              fontFamily: "var(--fuente-mono)",
-              fontSize: "12px",
-              color: "var(--color-acento-suave)",
-            }}
-          >
-            {plantillas.length} arquetipos listos
-          </span>
-          <button
-            type="button"
-            className="boton-primario"
-            onClick={() => void manejarAutoIterar()}
-            disabled={autoIterando}
-          >
-            {autoIterando ? <Loader2 size={14} /> : <Sparkles size={14} />}
-            <span>
-              {autoIterando ? "Analizando..." : "Auto-iterar Estudio (IA)"}
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {errorAutoIterar && (
-        <div
-          role="alert"
-          className="panel-oscuro"
-          style={{
-            borderColor: "rgba(248, 113, 113, 0.45)",
-            background: "rgba(185, 28, 28, 0.16)",
-            color: "#FECACA",
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            fontSize: "13px",
-          }}
-        >
-          <AlertCircle size={16} />
-          <span>{errorAutoIterar}</span>
-        </div>
+      {error && (
+        <Aviso tipo="alerta">
+          No se pudieron cargar tus diseños: {error} Recarga la página para
+          intentarlo de nuevo.
+        </Aviso>
       )}
 
-      {resultadoAutoIterar && (
-        <article
-          className="panel-oscuro"
-          style={{ display: "flex", flexDirection: "column", gap: "10px" }}
-        >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <Sparkles size={16} color="#F9AFED" />
-              <h3 style={{ margin: 0, fontSize: "15px" }}>
-                Propuestas de auto-iteracion del estudio
-              </h3>
-            </div>
-            {resultadoAutoIterar.modelo && (
-              <span
-                style={{
-                  fontFamily: "var(--fuente-mono)",
-                  fontSize: "11px",
-                  color: "var(--color-acento-suave)",
-                }}
-              >
-                Modelo: {resultadoAutoIterar.modelo}
-              </span>
-            )}
-          </div>
-
-          {resultadoAutoIterar.resumen && (
-            <p style={{ margin: 0, fontSize: "13px", color: "var(--color-texto-frio)", lineHeight: 1.5 }}>
-              {resultadoAutoIterar.resumen}
-            </p>
-          )}
-
-          {Array.isArray(resultadoAutoIterar.propuestas) &&
-          resultadoAutoIterar.propuestas.length > 0 ? (
-            <ul
-              style={{
-                margin: 0,
-                paddingLeft: "18px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "6px",
-                fontSize: "13px",
-                color: "var(--color-texto-frio)",
-              }}
-            >
-              {resultadoAutoIterar.propuestas.map((item, idx) => (
-                <li key={idx}>{renderizarTextoPropuesta(item)}</li>
-              ))}
-            </ul>
-          ) : (
-            !resultadoAutoIterar.resumen && (
-              <pre
-                style={{
-                  margin: 0,
-                  fontFamily: "var(--fuente-mono)",
-                  fontSize: "11.5px",
-                  color: "var(--color-texto-frio)",
-                  whiteSpace: "pre-wrap",
-                }}
-              >
-                {JSON.stringify(resultadoAutoIterar, null, 2)}
-              </pre>
-            )
-          )}
-        </article>
+      {!error && plantillas.length === 0 && (
+        <Aviso tipo="info">
+          Aún no tienes diseños: crea uno en «Aprender de una web».
+        </Aviso>
       )}
 
       <div className="bento-2-3">
         {plantillas.map((plantilla, indice) => {
-          const esTercio = indice >= 2;
           const esClaro = plantilla.contraste_claro;
           return (
             <article
               key={plantilla.codigo}
               className={`bento-arquetipo ${esClaro ? "panel-claro" : "panel-oscuro"} ${
-                esTercio ? "ancho-tercio" : ""
+                indice >= 2 ? "ancho-tercio" : ""
               }`}
             >
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "8px",
-                  }}
+                  className="disenos-vista"
+                  role="img"
+                  aria-label={`Vista previa de los colores de ${plantilla.nombre}`}
                 >
-                  <span
-                    style={{
-                      fontFamily: "var(--fuente-mono)",
-                      fontSize: "11px",
-                      fontWeight: 700,
-                      letterSpacing: "0.04em",
-                      color: esClaro ? "var(--color-azul-oscuro)" : "var(--color-acento-creativo)",
-                    }}
-                  >
-                    {plantilla.etiqueta}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: "11px",
-                      fontFamily: "var(--fuente-mono)",
-                      opacity: 0.72,
-                    }}
-                  >
-                    {plantilla.formato_base.toUpperCase()} / {plantilla.metrica_bento}
-                  </span>
+                  {plantilla.paleta.map((hex, i) => (
+                    <span key={`${i}-${hex}`} style={{ backgroundColor: hex }} />
+                  ))}
                 </div>
-
                 <h3
                   style={{
                     margin: 0,
-                    fontSize: "24px",
+                    fontSize: "22px",
                     fontWeight: 800,
-                    letterSpacing: "-0.04em",
-                    lineHeight: 1,
+                    letterSpacing: "-0.03em",
+                    lineHeight: 1.1,
                   }}
                 >
                   {plantilla.nombre}
                 </h3>
-
                 <p
                   className="texto-tenue"
                   style={{ margin: 0, fontSize: "13.5px", lineHeight: 1.5 }}
@@ -320,34 +163,13 @@ export function Plantillas({
                 </p>
               </div>
 
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: "12px",
-                  paddingTop: "14px",
-                  borderTop: esClaro ? "var(--borde-claro)" : "var(--borde-oscuro)",
-                }}
-              >
-                <div className="paleta-muestras" title="Paleta del arquetipo">
-                  <Palette size={14} style={{ opacity: 0.7 }} />
-                  {plantilla.paleta.map((hex, indice) => (
-                    <span
-                      key={`${indice}-${hex}`}
-                      className="muestra-color"
-                      style={{ backgroundColor: hex }}
-                      title={hex}
-                    />
-                  ))}
-                </div>
-
+              <div style={{ paddingTop: "14px" }}>
                 <button
                   type="button"
                   className={esClaro ? "boton-claro" : "boton-primario"}
                   onClick={() => onCargarEnLienzo(plantilla)}
                 >
-                  <span>Cargar en Lienzo</span>
+                  <span>Usar este diseño</span>
                   <ArrowRight size={14} />
                 </button>
               </div>
@@ -356,46 +178,95 @@ export function Plantillas({
         })}
       </div>
 
-      <article
-        className="panel-oscuro"
-        style={{ display: "flex", flexDirection: "column", gap: "14px" }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: "10px",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <FolderOutput size={18} color="#7090E8" />
-            <h3 style={{ margin: 0, fontSize: "16px" }}>Puente Web y MCP</h3>
+      <Avanzado resumen="Para quien trabaja con código">
+        <p className="paso-ayuda">
+          Todo lo de aquí es opcional: sirve para llevar tus diseños a una web
+          o conectarlos con otros programas.
+        </p>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+          <strong style={{ fontSize: "13px" }}>Datos técnicos de cada diseño</strong>
+          <Ayuda>
+            Código interno, formato original y métrica con los que se identifica
+            cada diseño.
+          </Ayuda>
+          <ul className="disenos-lista">
+            {plantillas.map((p) => (
+              <li key={p.codigo}>
+                {p.nombre}: {p.etiqueta} · {p.formato_base.toUpperCase()} ·{" "}
+                {p.metrica_bento}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <strong style={{ fontSize: "13px" }}>Pedir ideas de mejora a la IA</strong>
+          <Ayuda>
+            La IA revisa tus diseños y propone mejoras. Puede tardar un par de
+            minutos y el asistente se enciende solo; no cierres esta pantalla.
+          </Ayuda>
+          <div>
+            <button
+              type="button"
+              className="boton-primario"
+              onClick={() => void manejarAutoIterar()}
+              disabled={autoIterando}
+            >
+              {autoIterando ? <Loader2 size={14} /> : <Sparkles size={14} />}
+              <span>
+                {autoIterando ? "Pensando ideas…" : "Pedir ideas de mejora"}
+              </span>
+            </button>
           </div>
-          <span
-            style={{
-              fontFamily: "var(--fuente-mono)",
-              fontSize: "11px",
-              color: "var(--color-acento-suave)",
-            }}
-          >
-            {herramientasMcp.length} herramientas MCP
-          </span>
+          {autoIterando && (
+            <Aviso tipo="info">
+              Esto puede tardar. Estamos esperando la respuesta de la IA.
+            </Aviso>
+          )}
+          {errorAutoIterar && (
+            <Aviso tipo="alerta">
+              No se pudieron obtener ideas: {errorAutoIterar} Vuelve a
+              intentarlo en unos minutos.
+            </Aviso>
+          )}
+          {resultadoAutoIterar && (
+            <Aviso tipo="exito">
+              <strong>Ideas de mejora</strong>
+              {resultadoAutoIterar.modelo && (
+                <span> (modelo: {resultadoAutoIterar.modelo})</span>
+              )}
+              {resultadoAutoIterar.resumen && <p>{resultadoAutoIterar.resumen}</p>}
+              {Array.isArray(resultadoAutoIterar.propuestas) &&
+              resultadoAutoIterar.propuestas.length > 0 ? (
+                <ul className="disenos-lista">
+                  {resultadoAutoIterar.propuestas.map((item, idx) => (
+                    <li key={idx}>{renderizarTextoPropuesta(item)}</li>
+                  ))}
+                </ul>
+              ) : (
+                !resultadoAutoIterar.resumen && (
+                  <pre className="disenos-lista" style={{ whiteSpace: "pre-wrap" }}>
+                    {JSON.stringify(resultadoAutoIterar, null, 2)}
+                  </pre>
+                )
+              )}
+            </Aviso>
+          )}
         </div>
 
         <form
           onSubmit={(evento) => void manejarExportarWeb(evento)}
-          style={{
-            display: "flex",
-            alignItems: "flex-end",
-            gap: "12px",
-            flexWrap: "wrap",
-          }}
+          style={{ display: "flex", flexDirection: "column", gap: "8px" }}
         >
-          <div className="campo-grupo" style={{ flex: "1 1 300px" }}>
+          <strong style={{ fontSize: "13px" }}>Exportar kit para web</strong>
+          <Ayuda>
+            Copia los colores y estilos de tus diseños a la carpeta de un
+            proyecto web para que un programador los use.
+          </Ayuda>
+          <div className="campo-grupo">
             <label className="campo-etiqueta" htmlFor="puente-ruta-destino">
-              Ruta destino para kit de tokens web
+              Carpeta de destino
             </label>
             <input
               id="puente-ruta-destino"
@@ -406,138 +277,64 @@ export function Plantillas({
               onChange={(evento) => setRutaDestino(evento.target.value)}
             />
           </div>
-
-          <button
-            type="submit"
-            className="boton-primario"
-            disabled={exportandoWeb}
-          >
-            {exportandoWeb ? <Loader2 size={14} /> : <FolderOutput size={14} />}
-            <span>
-              {exportandoWeb ? "Exportando..." : "Exportar Tokens Web"}
-            </span>
-          </button>
+          <div>
+            <button type="submit" className="boton-primario" disabled={exportandoWeb}>
+              {exportandoWeb ? <Loader2 size={14} /> : <FolderOutput size={14} />}
+              <span>{exportandoWeb ? "Exportando…" : "Exportar kit para web"}</span>
+            </button>
+          </div>
+          {errorExportarWeb && (
+            <Aviso tipo="alerta">
+              No se pudo exportar: {errorExportarWeb} Revisa que la carpeta
+              exista e inténtalo de nuevo.
+            </Aviso>
+          )}
+          {resultadoWeb && (
+            <Aviso tipo="exito">
+              {resultadoWeb.ok
+                ? `Exportado en ${resultadoWeb.carpeta_salida}.`
+                : "La exportación terminó."}
+              {resultadoWeb.archivos.length > 0 &&
+                ` Archivos: ${resultadoWeb.archivos.join(", ")}.`}
+            </Aviso>
+          )}
         </form>
 
-        {errorExportarWeb && (
-          <div
-            role="alert"
-            style={{
-              padding: "10px 12px",
-              borderRadius: "var(--radio-control)",
-              border: "1px solid rgba(248, 113, 113, 0.45)",
-              background: "rgba(185, 28, 28, 0.16)",
-              color: "#FECACA",
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              fontSize: "12.5px",
-            }}
-          >
-            <AlertCircle size={15} />
-            <span>{errorExportarWeb}</span>
-          </div>
-        )}
-
-        {resultadoWeb && (
-          <div
-            style={{
-              padding: "10px 12px",
-              borderRadius: "var(--radio-control)",
-              border: "var(--borde-oscuro)",
-              background: "rgba(3, 39, 135, 0.25)",
-              display: "flex",
-              flexDirection: "column",
-              gap: "6px",
-              fontSize: "12.5px",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#86EFAC" }}>
-              <CheckCircle2 size={15} />
-              <strong>
-                {resultadoWeb.ok
-                  ? `Exportado en ${resultadoWeb.carpeta_salida}`
-                  : "Exportacion finalizada"}
-              </strong>
-            </div>
-            {resultadoWeb.archivos.length > 0 && (
-              <div
-                style={{
-                  fontFamily: "var(--fuente-mono)",
-                  fontSize: "11.5px",
-                  color: "var(--color-texto-frio)",
-                }}
-              >
-                Archivos: {resultadoWeb.archivos.join(", ")}
-              </div>
-            )}
-          </div>
-        )}
-
-        <div
-          style={{
-            paddingTop: "12px",
-            borderTop: "var(--borde-oscuro)",
-            display: "flex",
-            flexDirection: "column",
-            gap: "8px",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", color: "var(--color-texto-frio)" }}>
-            <Wrench size={14} color="#F9AFED" />
-            <span>Herramientas MCP disponibles</span>
-          </div>
-
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <strong style={{ fontSize: "13px" }}>
+            Puente Web y MCP ({herramientasMcp.length} herramientas)
+          </strong>
+          <Ayuda>
+            Lista de acciones que otros programas de IA pueden pedirle a Map_Studio.
+          </Ayuda>
           {cargandoMcp ? (
-            <span style={{ fontSize: "12px", color: "var(--color-texto-frio)" }}>
-              Consultando servidor MCP...
-            </span>
+            <Aviso tipo="info">Consultando las herramientas disponibles…</Aviso>
           ) : errorMcp ? (
-            <span role="alert" style={{ fontSize: "12px", color: "#FCA5A5" }}>{errorMcp}</span>
+            <Aviso tipo="alerta">
+              No se pudo consultar la lista: {errorMcp} Recarga la página para
+              intentarlo de nuevo.
+            </Aviso>
           ) : herramientasMcp.length === 0 ? (
-            <span style={{ fontSize: "12px", color: "var(--color-texto-frio)" }}>
-              No hay herramientas MCP registradas.
-            </span>
+            <Ayuda>No hay herramientas registradas.</Ayuda>
           ) : (
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                gap: "8px",
-              }}
-            >
-              {herramientasMcp.map((herramienta) => (
-                <div
-                  key={herramienta.nombre}
-                  style={{
-                    padding: "8px 10px",
-                    borderRadius: "var(--radio-control)",
-                    border: "var(--borde-oscuro)",
-                    background: "rgba(13, 4, 58, 0.45)",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "3px",
-                  }}
-                >
-                  <span
-                    style={{
-                      fontFamily: "var(--fuente-mono)",
-                      fontSize: "11.5px",
-                      fontWeight: 700,
-                      color: "var(--color-acento-suave)",
-                    }}
-                  >
-                    {herramienta.nombre}
-                  </span>
-                  <span style={{ fontSize: "12px", color: "var(--color-texto-frio)", lineHeight: 1.4 }}>
-                    {herramienta.descripcion}
-                  </span>
-                </div>
+            <ul className="disenos-lista">
+              {herramientasMcp.map((h) => (
+                <li key={h.nombre}>
+                  <code>{h.nombre}</code>: {h.descripcion}
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </div>
-      </article>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+          <strong style={{ fontSize: "13px" }}>Plantilla n8n_flujo_base</strong>
+          <Ayuda>
+            Punto de partida para crear automatizaciones en n8n que reaccionen
+            a los cambios de tus tarjetas de Planificar.
+          </Ayuda>
+        </div>
+      </Avanzado>
     </div>
   );
 }

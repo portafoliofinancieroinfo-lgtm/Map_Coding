@@ -1,6 +1,7 @@
 import { Loader2, Play } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { iniciarMotorIA, obtenerMotoresIA, type MotorIA } from "../../Base/api";
+import { Ayuda, Aviso } from "../../Base/componentes";
 
 interface PropsPanelMotoresIA {
   /** Se llama cuando un motor termina de iniciarse para refrescar el estado de la IA. */
@@ -32,35 +33,31 @@ export function PanelMotoresIA({ onMotorIniciado }: PropsPanelMotoresIA) {
     setAviso(null);
     const resultado = await iniciarMotorIA(motor.id);
     if (!resultado.ok) {
-      setAviso(resultado.error ?? "No se pudo iniciar.");
+      setAviso(resultado.error ?? "No se pudo encender. Inténtalo de nuevo en un momento.");
     } else if (resultado.resultado === "iniciando") {
-      setAviso(`${motor.nombre} sigue arrancando; vuelve a comprobar en unos segundos.`);
+      setAviso(`${motor.nombre} se está encendiendo. Espera unos segundos y vuelve a intentarlo.`);
     }
     await cargar();
     onMotorIniciado();
     setIniciando(null);
   }
 
-  if (errorCarga) {
-    return (
-      <span role="alert" style={{ fontSize: "11px", color: "#F9AFED" }}>
-        No se pudo consultar los motores de IA: {errorCarga}
-      </span>
-    );
-  }
-  if (motores.length === 0) return null;
-
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+    <div className="lienzo-lista">
+      <strong style={{ fontSize: "13px" }}>Asistente de IA</strong>
+      <Ayuda>Se enciende solo cuando lo necesitas; aquí puedes encenderlo ya.</Ayuda>
+      {errorCarga && (
+        <Aviso tipo="alerta">
+          No se pudo comprobar el asistente de IA ({errorCarga}). Revisa que Map Studio esté funcionando e inténtalo de nuevo.
+        </Aviso>
+      )}
+      {!errorCarga && motores.length === 0 && <Ayuda>No hay ningún asistente instalado todavía.</Ayuda>}
       {motores.map((motor) => (
-        <div
-          key={motor.id}
-          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}
-        >
-          <span style={{ fontSize: "12px" }}>{motor.nombre}</span>
-          <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+        <div key={motor.id} className="lienzo-fila">
+          <span style={{ fontSize: "13px" }}>{motor.nombre}</span>
+          <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
             <span className={`pildora-estado ${motor.activo ? "en-linea" : "offline"}`}>
-              {motor.activo ? "Activo" : motor.instalado ? "Detenido" : "No instalado"}
+              {motor.activo ? "Encendido" : motor.instalado ? "Apagado" : "No instalado"}
             </span>
             {!motor.activo && motor.instalado && (
               <button
@@ -68,20 +65,15 @@ export function PanelMotoresIA({ onMotorIniciado }: PropsPanelMotoresIA) {
                 className="boton-secundario"
                 disabled={iniciando !== null}
                 onClick={() => void iniciar(motor)}
-                style={{ fontSize: "11px", padding: "3px 8px" }}
               >
-                {iniciando === motor.id ? <Loader2 size={12} /> : <Play size={12} />}
-                <span>{iniciando === motor.id ? "Iniciando..." : "Iniciar"}</span>
+                {iniciando === motor.id ? <Loader2 size={14} /> : <Play size={14} />}
+                <span>{iniciando === motor.id ? "Encendiendo…" : "Encender ahora"}</span>
               </button>
             )}
           </span>
         </div>
       ))}
-      {aviso && (
-        <span role="alert" style={{ fontSize: "11px", color: "var(--color-texto-frio)" }}>
-          {aviso}
-        </span>
-      )}
+      {aviso && <Aviso tipo="info">{aviso}</Aviso>}
     </div>
   );
 }

@@ -1,26 +1,17 @@
-import {
-  AlertCircle,
-  AlertTriangle,
-  Bot,
-  CheckCircle2,
-  Contrast,
-  ImageDown,
-  Layers,
-  Loader2,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { ExternalLink, FileJson, ImageDown, Loader2, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { elegirModeloRedaccion } from "../../Base/api";
 import type {
   EscalaDispositivoExportacion,
   EstadoOllama,
+  RespuestaExportarRender,
   RespuestaValidarMarca,
   TipoImagenExportacion,
 } from "../../Base/api";
+import { Avanzado, Aviso, Ayuda, Paso } from "../../Base/componentes";
 import { CLAVES_COLOR, coloresPorDefecto } from "../../Base/colores";
 import { PanelMotoresIA } from "./PanelMotoresIA";
-import type { ArquetipoEstetico, PiezaActiva } from "../../Base/tipos";
+import { BarraFormatos, nombreDestino } from "./-barra-formatos";
+import type { ArquetipoEstetico, FormatoPieza, PiezaActiva, VariantePieza } from "../../Base/tipos";
 
 interface PropsInspector {
   pieza: PiezaActiva;
@@ -32,6 +23,9 @@ interface PropsInspector {
   exportando: boolean;
   onExportarRender: () => void;
   errorExportacion: string | null;
+  ultimaExportacion: RespuestaExportarRender | null;
+  onExportarArchivoPieza: () => void;
+  mensajeExportacion: string | null;
   estadoOllama: EstadoOllama | null;
   temaIA: string;
   onCambiarTemaIA: (tema: string) => void;
@@ -47,468 +41,206 @@ interface PropsInspector {
   onRefrescarEstadoIA: () => void;
 }
 
-const ARQUETIPOS: Array<{ id: ArquetipoEstetico; nombre: string }> = [
-  { id: "m13-fusion", nombre: "M13 Fusion" },
-  { id: "questrade-editorial", nombre: "Questrade Editorial" },
-  { id: "zero-bento", nombre: "Zero Bento" },
-  { id: "kit-101-redes", nombre: "101 Kit Redes" },
+const ESTILOS: Array<{ id: ArquetipoEstetico; nombre: string }> = [
+  { id: "m13-fusion", nombre: "Fusión oscura" },
+  { id: "questrade-editorial", nombre: "Editorial clara" },
+  { id: "zero-bento", nombre: "Bloques modernos" },
+  { id: "kit-101-redes", nombre: "Kit para redes" },
 ];
 
-export function InspectorLienzo({
-  pieza,
-  onActualizar,
-  tipoImagen,
-  onCambiarTipoImagen,
-  escala,
-  onCambiarEscala,
-  exportando,
-  onExportarRender,
-  errorExportacion,
-  estadoOllama,
-  temaIA,
-  onCambiarTemaIA,
-  generandoCopy,
-  onGenerarCopyIA,
-  iterandoIA,
-  onIterarPiezaIA,
-  intentosIteracion,
-  validandoMarca,
-  onValidarMarca,
-  validacionMarca,
-  errorIA,
-  onRefrescarEstadoIA,
-}: PropsInspector) {
-  const ollamaConectado = Boolean(estadoOllama?.disponible);
-  const modelosDetectados = estadoOllama?.modelos_instalados ?? [];
+export function InspectorLienzo(p: PropsInspector) {
+  const { pieza, onActualizar } = p;
+  const ocupadoIA = p.generandoCopy || p.iterandoIA || p.validandoMarca;
+  const hayTema = p.temaIA.trim().length > 0;
+  const modelos = p.estadoOllama?.modelos_instalados ?? [];
+  const personalizados = pieza.colores && Object.keys(pieza.colores).length > 0;
+
+  function conConfirmacion(accion: () => void) {
+    // La IA reemplaza el texto escrito: se pide confirmación para no perderlo sin querer.
+    if (window.confirm("La IA reemplazará el mensaje que tienes ahora. ¿Quieres continuar?")) accion();
+  }
 
   return (
-    <aside className="panel-oscuro" aria-label="Inspector de pieza">
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          paddingBottom: "12px",
-          borderBottom: "var(--borde-oscuro)",
-          marginBottom: "16px",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <Layers size={16} color="#7090E8" />
-          <strong style={{ fontSize: "14px" }}>Inspector de pieza</strong>
-        </div>
-        <span
-          style={{
-            fontFamily: "var(--fuente-mono)",
-            fontSize: "11px",
-            color: "var(--color-acento-creativo)",
-          }}
-        >
-          {pieza.formato.toUpperCase()} / {pieza.variante}
-        </span>
-      </div>
+    <aside className="lienzo-pasos" aria-label="Pasos para crear tu publicación">
+      <BarraFormatos
+        formato={pieza.formato}
+        onCambiarFormato={(formato: FormatoPieza) => onActualizar({ formato })}
+      />
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+      <Paso numero={2} titulo="Escribe tu mensaje" ayuda="Lo que escribas aparece al instante en la vista previa.">
         <div className="campo-grupo">
-          <label className="campo-etiqueta" htmlFor="inspector-arquetipo">
-            Arquetipo estetico
-          </label>
-          <select
-            id="inspector-arquetipo"
-            className="campo-select"
-            value={pieza.arquetipo}
-            onChange={(evento) =>
-              onActualizar({ arquetipo: evento.target.value as ArquetipoEstetico })
-            }
-          >
-            {ARQUETIPOS.map((arq) => (
-              <option key={arq.id} value={arq.id}>
-                {arq.nombre}
-              </option>
-            ))}
-          </select>
+          <label className="campo-etiqueta" htmlFor="inspector-titular">Titular</label>
+          <textarea id="inspector-titular" className="campo-area" rows={2} value={pieza.titular}
+            onChange={(e) => onActualizar({ titular: e.target.value })} />
+          <Ayuda>La frase grande. Lo mejor es que sea corta y clara.</Ayuda>
+        </div>
+        <div className="campo-grupo">
+          <label className="campo-etiqueta" htmlFor="inspector-subtitulo">Subtítulo</label>
+          <textarea id="inspector-subtitulo" className="campo-area" rows={2} value={pieza.subtitulo}
+            onChange={(e) => onActualizar({ subtitulo: e.target.value })} />
+          <Ayuda>Una explicación breve debajo del titular.</Ayuda>
+        </div>
+        <div className="campo-grupo">
+          <label className="campo-etiqueta" htmlFor="inspector-cta">Texto del botón</label>
+          <input id="inspector-cta" className="campo-entrada" value={pieza.cta}
+            onChange={(e) => onActualizar({ cta: e.target.value })} />
+          <Ayuda>Lo que quieres que haga la gente. Por ejemplo: «Escríbenos».</Ayuda>
         </div>
 
         <div className="campo-grupo">
-          <label className="campo-etiqueta" htmlFor="inspector-etiqueta">
-            Etiqueta superior
-          </label>
-          <input
-            id="inspector-etiqueta"
-            className="campo-entrada"
-            value={pieza.etiqueta}
-            onChange={(evento) => onActualizar({ etiqueta: evento.target.value })}
-          />
+          <label className="campo-etiqueta" htmlFor="inspector-tema-ia">¿De qué trata tu publicación?</label>
+          <input id="inspector-tema-ia" className="campo-entrada" value={p.temaIA}
+            placeholder="Ej.: Descuento de verano en mi tienda" disabled={ocupadoIA}
+            onChange={(e) => p.onCambiarTemaIA(e.target.value)} />
+          <Ayuda>Cuéntalo con tus palabras y la IA escribirá el mensaje por ti.</Ayuda>
         </div>
-
-        <div className="campo-grupo">
-          <label className="campo-etiqueta" htmlFor="inspector-titular">
-            Titular display (Zero)
-          </label>
-          <textarea
-            id="inspector-titular"
-            className="campo-area"
-            rows={3}
-            value={pieza.titular}
-            onChange={(evento) => onActualizar({ titular: evento.target.value })}
-          />
+        <div className="lienzo-acciones">
+          <button type="button" className="boton-primario" disabled={ocupadoIA || !hayTema}
+            onClick={() => conConfirmacion(p.onGenerarCopyIA)}>
+            {p.generandoCopy ? <Loader2 size={15} /> : <Sparkles size={15} />}
+            <span>{p.generandoCopy ? "Escribiendo tu mensaje…" : "Pídele ayuda a la IA"}</span>
+          </button>
+          {!hayTema && <Ayuda>Escribe primero de qué trata tu publicación.</Ayuda>}
         </div>
+        {p.errorIA && (
+          <Aviso tipo="alerta">
+            No se pudo pedir ayuda a la IA ({p.errorIA}). Revisa que el asistente esté encendido (en «Opciones avanzadas») e inténtalo de nuevo.
+          </Aviso>
+        )}
+      </Paso>
 
-        <div className="campo-grupo">
-          <label className="campo-etiqueta" htmlFor="inspector-subtitulo">
-            Subtitulo
-          </label>
-          <textarea
-            id="inspector-subtitulo"
-            className="campo-area"
-            rows={3}
-            value={pieza.subtitulo}
-            onChange={(evento) => onActualizar({ subtitulo: evento.target.value })}
-          />
-        </div>
-
-        <div className="campo-grupo">
-          <label className="campo-etiqueta" htmlFor="inspector-cta">
-            Texto de accion (CTA)
-          </label>
-          <input
-            id="inspector-cta"
-            className="campo-entrada"
-            value={pieza.cta}
-            onChange={(evento) => onActualizar({ cta: evento.target.value })}
-          />
-        </div>
-
-        <button
-          type="button"
-          className="boton-secundario"
-          onClick={() => onActualizar({ contraste_claro: !pieza.contraste_claro })}
-        >
-          <Contrast size={15} />
-          <span>
-            {pieza.contraste_claro
-              ? "Cambiar a fondo profundo M13"
-              : "Alternar contraste claro Questrade"}
-          </span>
-        </button>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <strong style={{ fontSize: "13px" }}>Colores</strong>
-            {pieza.colores && Object.keys(pieza.colores).length > 0 && (
-              <button
-                type="button"
-                className="boton-secundario"
-                style={{ fontSize: "11px", padding: "3px 8px" }}
-                onClick={() => onActualizar({ colores: undefined })}
-              >
-                Restablecer
-              </button>
-            )}
-          </div>
+      <Paso numero={3} titulo="Elige los colores" ayuda="No es obligatorio: ya tiene buenos colores.">
+        <Avanzado resumen="Cambiar colores">
           <div className="selector-colores">
             {CLAVES_COLOR.map(({ clave, nombre }) => (
               <label key={clave}>
-                <input
-                  type="color"
-                  aria-label={`Color de ${nombre.toLowerCase()}`}
+                <input type="color" aria-label={`Color de ${nombre.toLowerCase()}`}
                   value={(pieza.colores?.[clave] ?? coloresPorDefecto(pieza.contraste_claro)[clave]).toLowerCase()}
-                  onChange={(evento) =>
-                    onActualizar({
-                      colores: { ...pieza.colores, [clave]: evento.target.value.toUpperCase() },
-                    })
-                  }
-                />
+                  onChange={(e) => onActualizar({ colores: { ...pieza.colores, [clave]: e.target.value.toUpperCase() } })} />
                 {nombre}
               </label>
             ))}
           </div>
-        </div>
-
-        <div
-          style={{
-            paddingTop: "12px",
-            borderTop: "var(--borde-oscuro)",
-            display: "flex",
-            flexDirection: "column",
-            gap: "10px",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: "8px",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <Bot size={15} color="#F9AFED" />
-              <strong style={{ fontSize: "13px" }}>Asistente IA (Ollama)</strong>
-            </div>
-            <span
-              className={`pildora-estado ${ollamaConectado ? "en-linea" : "offline"}`}
-              title={
-                modelosDetectados.length > 0
-                  ? `Modelos: ${modelosDetectados.join(", ")}`
-                  : estadoOllama?.error ?? "Sin conexion con Ollama"
-              }
-            >
-              {ollamaConectado
-                ? `Conectado (${modelosDetectados.length})`
-                : "Offline"}
-            </span>
-          </div>
-
-          <PanelMotoresIA onMotorIniciado={onRefrescarEstadoIA} />
-
-          {ollamaConectado && modelosDetectados.length > 0 && (
-            <div
-              style={{
-                fontFamily: "var(--fuente-mono)",
-                fontSize: "11px",
-                color: "var(--color-texto-frio)",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              Modelo: {elegirModeloRedaccion(modelosDetectados)}
-            </div>
+          {personalizados ? (
+            <button type="button" className="boton-secundario" onClick={() => {
+              if (window.confirm("Se perderán los colores que elegiste. ¿Volver a los colores originales?"))
+                onActualizar({ colores: undefined });
+            }}>Volver a los colores originales</button>
+          ) : (
+            <Ayuda>Estás usando los colores originales.</Ayuda>
           )}
+        </Avanzado>
+      </Paso>
 
-          <div className="campo-grupo">
-            <label className="campo-etiqueta" htmlFor="inspector-tema-ia">
-              Tema o idea
-            </label>
-            <input
-              id="inspector-tema-ia"
-              className="campo-entrada"
-              placeholder="Ej. Automatiza tus piezas 4:5 en local"
-              value={temaIA}
-              disabled={generandoCopy || iterandoIA}
-              onChange={(evento) => onCambiarTemaIA(evento.target.value)}
-            />
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
-            <button
-              type="button"
-              className="boton-primario"
-              disabled={validandoMarca || generandoCopy || iterandoIA || !temaIA.trim()}
-              onClick={onGenerarCopyIA}
-              style={{ justifyContent: "center", fontSize: "12px", padding: "8px 10px" }}
-            >
-              {generandoCopy ? <Loader2 size={14} /> : <Sparkles size={14} />}
-              <span>{generandoCopy ? "Generando..." : "Generar Copy IA"}</span>
-            </button>
-
-            <button
-              type="button"
-              className="boton-primario"
-              disabled={validandoMarca || generandoCopy || iterandoIA || !temaIA.trim()}
-              onClick={onIterarPiezaIA}
-              style={{ justifyContent: "center", fontSize: "12px", padding: "8px 10px" }}
-            >
-              {iterandoIA ? <Loader2 size={14} /> : <RefreshCw size={14} />}
-              <span>{iterandoIA ? "Iterando..." : "Auto-iterar IA"}</span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            className="boton-secundario"
-            disabled={validandoMarca || generandoCopy || iterandoIA}
-            onClick={onValidarMarca}
-            style={{ width: "100%", justifyContent: "center", fontSize: "12px", padding: "8px 10px" }}
-          >
-            {validandoMarca ? <Loader2 size={14} /> : <ShieldCheck size={14} />}
-            <span>{validandoMarca ? "Validando..." : "Validar Marca"}</span>
-          </button>
-
-          {errorIA && (
-            <div
-              role="alert"
-              style={{
-                padding: "8px 10px",
-                borderRadius: "var(--radio-control)",
-                border: "1px solid rgba(249, 175, 237, 0.45)",
-                background: "rgba(249, 175, 237, 0.12)",
-                display: "flex",
-                alignItems: "flex-start",
-                gap: "8px",
-                fontSize: "12px",
-                color: "#F9AFED",
-              }}
-            >
-              <AlertCircle size={14} style={{ flexShrink: 0, marginTop: "1px" }} />
-              <span>{errorIA}</span>
-            </div>
-          )}
-
-          {validacionMarca && (
-            <div
-              style={{
-                padding: "8px 10px",
-                borderRadius: "var(--radio-control)",
-                border: validacionMarca.valido
-                  ? "1px solid rgba(112, 232, 168, 0.4)"
-                  : "1px solid rgba(249, 175, 237, 0.45)",
-                background: validacionMarca.valido
-                  ? "rgba(32, 111, 227, 0.14)"
-                  : "rgba(249, 175, 237, 0.1)",
-                display: "flex",
-                flexDirection: "column",
-                gap: "6px",
-                fontSize: "12px",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                {validacionMarca.valido ? (
-                  <CheckCircle2 size={14} color="#70E8A8" />
-                ) : (
-                  <AlertTriangle size={14} color="#F9AFED" />
-                )}
-                <strong>
-                  {validacionMarca.valido
-                    ? "Copy valido segun reglas de marca"
-                    : "Alertas de marca"}
-                </strong>
-              </div>
-
-              {intentosIteracion !== null && (
-                <div
-                  style={{
-                    fontFamily: "var(--fuente-mono)",
-                    fontSize: "11px",
-                    color: "var(--color-acento-creativo)",
-                  }}
-                >
-                  Auto-iterado en {intentosIteracion}{" "}
-                  {intentosIteracion === 1 ? "intento" : "intentos"}
-                </div>
-              )}
-
-              {!validacionMarca.valido && validacionMarca.alertas.length > 0 && (
-                <ul
-                  style={{
-                    margin: 0,
-                    paddingLeft: "16px",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "3px",
-                    color: "var(--color-texto-frio)",
-                  }}
-                >
-                  {validacionMarca.alertas.map((alerta, indice) => (
-                    <li key={`${indice}-${alerta}`}>{alerta}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div
-          style={{
-            paddingTop: "12px",
-            borderTop: "var(--borde-oscuro)",
-            display: "flex",
-            flexDirection: "column",
-            gap: "12px",
-          }}
-        >
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-            <div className="campo-grupo">
-              <label className="campo-etiqueta" htmlFor="inspector-tipo-imagen">
-                Formato imagen
-              </label>
-              <select
-                id="inspector-tipo-imagen"
-                className="campo-select"
-                value={tipoImagen}
-                disabled={exportando}
-                onChange={(evento) =>
-                  onCambiarTipoImagen(evento.target.value as TipoImagenExportacion)
-                }
-              >
-                <option value="png">PNG</option>
-                <option value="webp">WebP</option>
-              </select>
-            </div>
-
-            <div className="campo-grupo">
-              <label className="campo-etiqueta" htmlFor="inspector-escala">
-                Escala
-              </label>
-              <select
-                id="inspector-escala"
-                className="campo-select"
-                value={escala}
-                disabled={exportando}
-                onChange={(evento) =>
-                  onCambiarEscala(
-                    Number(evento.target.value) === 2 ? 2 : 1
-                  )
-                }
-              >
-                <option value={1}>1x</option>
-                <option value={2}>2x</option>
-              </select>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className="boton-primario"
-            disabled={exportando}
-            onClick={onExportarRender}
-            style={{ width: "100%", justifyContent: "center" }}
-          >
-            {exportando ? <Loader2 size={15} /> : <ImageDown size={15} />}
-            <span>{exportando ? "Exportando..." : "Exportar"}</span>
-          </button>
-
-          {errorExportacion && (
-            <div
-              role="alert"
-              style={{
-                padding: "10px 12px",
-                borderRadius: "var(--radio-control)",
-                border: "1px solid rgba(249, 175, 237, 0.45)",
-                background: "rgba(249, 175, 237, 0.12)",
-                display: "flex",
-                alignItems: "flex-start",
-                gap: "8px",
-                fontSize: "12px",
-                color: "#F9AFED",
-              }}
-            >
-              <AlertCircle size={15} style={{ flexShrink: 0, marginTop: "1px" }} />
-              <span>{errorExportacion}</span>
-            </div>
-          )}
-        </div>
-
-        <div
-          style={{
-            padding: "10px 12px",
-            borderRadius: "var(--radio-control)",
-            border: "var(--borde-oscuro)",
-            background: "rgba(32, 111, 227, 0.08)",
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            fontSize: "12px",
-            color: "var(--color-texto-frio)",
-          }}
-        >
-          <Sparkles size={14} color="#F9AFED" />
-          <span>
-            Variante {pieza.variante} activa. Tokens M13 + Questrade listos para exportar.
+      <Paso numero={4} titulo="Descarga tu imagen" ayuda={`Se creará una imagen lista para ${nombreDestino(pieza.formato)}.`}>
+        <button type="button" className="boton-primario boton-grande" disabled={p.exportando}
+          aria-describedby="ayuda-descarga" onClick={p.onExportarRender}>
+          {p.exportando ? <Loader2 size={18} /> : <ImageDown size={18} />}
+          <span>{p.exportando ? "Creando tu imagen…" : "Descargar imagen"}</span>
+        </button>
+        <Ayuda>
+          <span id="ayuda-descarga">
+            {p.exportando ? "Esto puede tardar unos segundos. No cierres esta ventana." : "Tarda unos segundos."}
           </span>
+        </Ayuda>
+        {p.errorExportacion && (
+          <Aviso tipo="alerta">
+            No se pudo crear la imagen ({p.errorExportacion}). Revisa que Map Studio esté funcionando e inténtalo de nuevo.
+          </Aviso>
+        )}
+        {p.ultimaExportacion && !p.exportando && (
+          <Aviso tipo="exito">
+            <strong>¡Listo! Tu imagen está creada.</strong>
+            <div className="lienzo-resultado">
+              <img src={p.ultimaExportacion.url_descarga} alt="Tu imagen terminada" decoding="async" />
+              <div>
+                <a href={p.ultimaExportacion.url_descarga} target="_blank" rel="noreferrer" className="boton-secundario"
+                  style={{ textDecoration: "none" }}>
+                  <ExternalLink size={14} /><span>Abrir imagen</span>
+                </a>
+                <Ayuda>Guardada en: {p.ultimaExportacion.ruta_salida}</Ayuda>
+              </div>
+            </div>
+          </Aviso>
+        )}
+        {p.mensajeExportacion && <Aviso tipo="exito">{p.mensajeExportacion}</Aviso>}
+      </Paso>
+
+      <Avanzado resumen="Opciones avanzadas">
+        <div className="campo-grupo">
+          <label className="campo-etiqueta" htmlFor="inspector-arquetipo">Estilo visual</label>
+          <select id="inspector-arquetipo" className="campo-select" value={pieza.arquetipo}
+            onChange={(e) => onActualizar({ arquetipo: e.target.value as ArquetipoEstetico })}>
+            {ESTILOS.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+          </select>
         </div>
-      </div>
+        <div className="campo-grupo">
+          <label className="campo-etiqueta" htmlFor="inspector-etiqueta">Etiqueta pequeña de arriba</label>
+          <input id="inspector-etiqueta" className="campo-entrada" value={pieza.etiqueta}
+            onChange={(e) => onActualizar({ etiqueta: e.target.value })} />
+        </div>
+        <div className="campo-grupo">
+          <label className="campo-etiqueta" htmlFor="inspector-variante">Versión del diseño</label>
+          <select id="inspector-variante" className="campo-select" value={pieza.variante}
+            onChange={(e) => onActualizar({ variante: e.target.value as VariantePieza })}>
+            <option value="A">Versión A (variante A)</option>
+            <option value="B">Versión B (variante B)</option>
+          </select>
+        </div>
+        <button type="button" className="boton-secundario"
+          onClick={() => onActualizar({ contraste_claro: !pieza.contraste_claro })}>
+          <span>{pieza.contraste_claro ? "Usar fondo oscuro" : "Usar fondo claro"}</span>
+        </button>
+        <div className="campo-grupo">
+          <label className="campo-etiqueta" htmlFor="inspector-tipo-imagen">Tipo de archivo</label>
+          <select id="inspector-tipo-imagen" className="campo-select" value={p.tipoImagen} disabled={p.exportando}
+            onChange={(e) => p.onCambiarTipoImagen(e.target.value as TipoImagenExportacion)}>
+            <option value="png">PNG (máxima calidad)</option>
+            <option value="webp">WebP (pesa menos)</option>
+          </select>
+        </div>
+        <div className="campo-grupo">
+          <label className="campo-etiqueta" htmlFor="inspector-escala">Nitidez</label>
+          <select id="inspector-escala" className="campo-select" value={p.escala} disabled={p.exportando}
+            onChange={(e) => p.onCambiarEscala(Number(e.target.value) === 2 ? 2 : 1)}>
+            <option value={1}>Normal</option>
+            <option value={2}>Doble (más grande y pesada)</option>
+          </select>
+        </div>
+        <button type="button" className="boton-secundario" onClick={p.onExportarArchivoPieza}>
+          <FileJson size={14} /><span>Guardar los datos de la pieza (JSON)</span>
+        </button>
+
+        <p className="lienzo-subtitulo">Consejos para mejorar tu texto</p>
+        <div className="lienzo-acciones">
+          <button type="button" className="boton-secundario" disabled={ocupadoIA} onClick={p.onValidarMarca}>
+            {p.validandoMarca ? <Loader2 size={14} /> : <ShieldCheck size={14} />}
+            <span>{p.validandoMarca ? "Revisando…" : "Revisar mi texto"}</span>
+          </button>
+          <button type="button" className="boton-secundario" disabled={ocupadoIA || !hayTema}
+            onClick={() => conConfirmacion(p.onIterarPiezaIA)}>
+            {p.iterandoIA ? <Loader2 size={14} /> : <RefreshCw size={14} />}
+            <span>{p.iterandoIA ? "Mejorando…" : "Mejorar con IA (hasta 3 intentos)"}</span>
+          </button>
+        </div>
+        {!hayTema && <Ayuda>Para mejorar con IA, escribe antes de qué trata tu publicación en el paso 2.</Ayuda>}
+        {p.validacionMarca && (
+          p.validacionMarca.valido ? (
+            <Aviso tipo="exito">Tu texto cumple todos los consejos.
+              {p.intentosIteracion !== null && ` La IA lo mejoró en ${p.intentosIteracion} ${p.intentosIteracion === 1 ? "intento" : "intentos"}.`}
+            </Aviso>
+          ) : (
+            <Aviso tipo="info">
+              Podrías mejorar esto:
+              <ul>{p.validacionMarca.alertas.map((a, i) => <li key={`${i}-${a}`}>{a}</li>)}</ul>
+            </Aviso>
+          )
+        )}
+
+        <p className="lienzo-subtitulo">Modelo de IA</p>
+        <Ayuda>{modelos.length > 0 ? `En uso: ${elegirModeloRedaccion(modelos)}` : "Todavía no hay un modelo de IA disponible."}</Ayuda>
+        <PanelMotoresIA onMotorIniciado={p.onRefrescarEstadoIA} />
+      </Avanzado>
     </aside>
   );
 }

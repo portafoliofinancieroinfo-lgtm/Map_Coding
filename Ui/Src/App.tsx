@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   Clapperboard,
   Compass,
+  Home,
   Kanban,
   LayoutTemplate,
   PenTool,
@@ -34,6 +35,7 @@ import type {
   VistaEstudio,
 } from "./Base/tipos";
 import { Flujos } from "./Modulos/Flujos/Flujos";
+import { Inicio } from "./Modulos/Inicio/Inicio";
 import { Lienzo } from "./Modulos/Lienzo/Lienzo";
 import { MediaLab } from "./Modulos/MediaLab/MediaLab";
 import { Plantillas } from "./Modulos/Plantillas/Plantillas";
@@ -46,34 +48,40 @@ const ELEMENTOS_NAV: Array<{
   icono: typeof PenTool;
 }> = [
   {
+    id: "inicio",
+    etiqueta: "Inicio",
+    subtitulo: "¿Qué quieres hacer hoy?",
+    icono: Home,
+  },
+  {
     id: "lienzo",
-    etiqueta: "Lienzo",
-    subtitulo: "Edicion en vivo con tokens M13, Zero, 101 y Questrade",
+    etiqueta: "Crear publicación",
+    subtitulo: "Diseña una imagen para tus redes en cuatro pasos.",
     icono: PenTool,
   },
   {
-    id: "plantillas",
-    etiqueta: "Plantillas",
-    subtitulo: "Galeria bento de arquetipos listos para cargar en el lienzo",
-    icono: LayoutTemplate,
-  },
-  {
     id: "referentes",
-    etiqueta: "Referentes IA",
-    subtitulo: "Ingesta de sitios web y analisis de patrones con Ollama",
+    etiqueta: "Aprender de una web",
+    subtitulo: "Pega el enlace de una web que te guste y saca sus colores y tipografías.",
     icono: Compass,
   },
   {
+    id: "medialab",
+    etiqueta: "Clips verticales",
+    subtitulo: "Convierte un vídeo en un clip para TikTok, Reels o Shorts.",
+    icono: Clapperboard,
+  },
+  {
     id: "flujos",
-    etiqueta: "Flujos",
-    subtitulo: "Tablero Kanban de produccion y webhooks n8n",
+    etiqueta: "Planificar",
+    subtitulo: "Tu tablero de trabajo: por hacer, en proceso y publicado.",
     icono: Kanban,
   },
   {
-    id: "medialab",
-    etiqueta: "Media Lab",
-    subtitulo: "Recorte 9:16, Faster-Whisper y control VRAM RTX 3050",
-    icono: Clapperboard,
+    id: "plantillas",
+    etiqueta: "Mis diseños",
+    subtitulo: "Modelos listos para usar como punto de partida.",
+    icono: LayoutTemplate,
   },
 ];
 
@@ -82,16 +90,15 @@ const PIEZA_INICIAL: PiezaActiva = {
   arquetipo: "m13-fusion",
   formato: "4:5",
   variante: "A",
-  etiqueta: "MAP STUDIO / 2026",
-  titular: "Diseno modular con precision editorial y ritmo IA",
-  subtitulo:
-    "Sistema visual unificado para piezas sociales, landings y guiones automatizados.",
-  cta: "Abrir flujo",
+  etiqueta: "TU MARCA",
+  titular: "Tu próxima gran idea empieza aquí",
+  subtitulo: "Cuéntalo en una frase corta y clara para que todos lo entiendan.",
+  cta: "Descubre más",
   contraste_claro: false,
 };
 
 export function App() {
-  const [vista, setVista] = useState<VistaEstudio>("lienzo");
+  const [vista, setVista] = useState<VistaEstudio>("inicio");
   const [pieza, setPieza] = useState<PiezaActiva>(PIEZA_INICIAL);
 
   const [salud, setSalud] = useState<SaludServidor>({
@@ -303,19 +310,19 @@ export function App() {
 
         <div className="estado-sistema">
           <div className="estado-fila">
-            <span>API Backend</span>
+            <span>Servidor</span>
             <span
               className={`pildora-estado ${
                 salud.estado === "cargando" ? "" : salud.modo_offline ? "offline" : "en-linea"
               }`}
             >
-              {salud.estado === "cargando" ? "Conectando" : salud.modo_offline ? "Offline" : "En linea"}
+              {salud.estado === "cargando" ? "Conectando…" : salud.modo_offline ? "Sin conexión" : "Conectado"}
             </span>
           </div>
           <div className="estado-fila">
-            <span>GPU</span>
-            <span style={{ fontFamily: "var(--fuente-mono)", fontSize: "11px" }}>
-              {salud.motor_gpu_activo ?? "Libre"}
+            <span>Tarjeta gráfica</span>
+            <span style={{ fontSize: "12px" }}>
+              {salud.motor_gpu_activo ? `Ocupada (${salud.motor_gpu_activo})` : "Libre"}
             </span>
           </div>
         </div>
@@ -335,11 +342,15 @@ export function App() {
             onClick={() => void cargarDatosEstudio()}
           >
             <RefreshCw size={14} />
-            <span>Sincronizar</span>
+            <span>Actualizar</span>
           </button>
         </header>
 
         <section className="cuerpo-vista">
+          <div hidden={vista !== "inicio"}>
+            <Inicio onIr={setVista} />
+          </div>
+
           <div hidden={vista !== "lienzo"}>
             <Lienzo pieza={pieza} onActualizarPieza={actualizarPieza} />
           </div>

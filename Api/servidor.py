@@ -219,6 +219,17 @@ def ejecutar_analisis_referente(referente_id: int) -> dict[str, Any]:
     return ingestor.analizar_referente(referente_id)
 
 
+def _asegurar_ia() -> None:
+    """Arranca Ollama solo cuando una funcion de IA lo necesita.
+
+    Si no esta instalado o no responde, la funcion sigue y aplica su propio respaldo o error.
+    """
+    try:
+        motores.iniciar_motor("ollama")
+    except (LookupError, OSError):
+        pass
+
+
 def _construir_plantilla_base_referente(
     referente_id: int,
     nombre_referente: str,
@@ -254,6 +265,7 @@ def generar_plantilla_desde_referente(referente_id: int) -> dict[str, Any]:
     plantilla_datos = _construir_plantilla_base_referente(referente_id, nombre_ref, resumen)
     origen_ia = False
 
+    _asegurar_ia()
     salud_ollama = cliente_ollama.verificar_salud_ollama()
     if salud_ollama.get("disponible"):
         try:
@@ -311,6 +323,7 @@ def obtener_estado_redaccion() -> dict[str, Any]:
 @app.post("/api/redaccion/generar-copy")
 def generar_copy_redaccion(datos: CopyEntrada) -> dict[str, Any]:
     """Genera copy estructurado para una pieza usando Ollama."""
+    _asegurar_ia()
     return cliente_ollama.generar_copy_pieza(
         tema=datos.tema,
         formato=datos.formato,
@@ -334,6 +347,7 @@ def validar_marca_redaccion(datos: ValidacionMarcaEntrada) -> dict[str, Any]:
 @app.post("/api/redaccion/iterar-pieza")
 def iterar_pieza_redaccion(datos: IterarPiezaEntrada) -> dict[str, Any]:
     """Genera copy con Ollama y re-intenta automaticamente hasta cumplir reglas de marca."""
+    _asegurar_ia()
     return cliente_ollama.iterar_copy_con_reglas(
         tema=datos.tema,
         formato=datos.formato,
@@ -496,6 +510,7 @@ def exportar_kit_web_diseno(datos: ExportarWebEntrada) -> dict[str, Any]:
 def auto_iterar_estudio(datos: AutoIterarEntrada | None = None) -> dict[str, Any]:
     """Evalua plantillas frente a referentes y propone variantes A/B con Ollama."""
     modelo = datos.modelo if datos is not None else configuracion.MODELO_REDACCION_DEFECTO
+    _asegurar_ia()
     plantillas = gestor_plantillas.listar_plantillas()
     referentes = ingestor.listar_referentes()
     resultado = cliente_ollama.ciclo_auto_mejora_estudio(
@@ -539,7 +554,7 @@ def _registrar_herramientas_mcp_estudio() -> None:
                 "plantillas": gestor_plantillas.listar_plantillas(),
             },
             "exportar_pieza": lambda args: exportar_render(RenderEntrada(**args)),
-            "generar_copy_marca": lambda args: cliente_ollama.generar_copy_pieza(
+            "generar_copy_marca": lambda args: _asegurar_ia() or cliente_ollama.generar_copy_pieza(
                 tema=str(args.get("tema", "")),
                 formato=str(args.get("formato", "4:5")),
                 tono=str(args.get("tono", "directo")),

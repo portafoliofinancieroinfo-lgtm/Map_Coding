@@ -1121,3 +1121,35 @@ def test_encuadre_rostro_mueve_el_recorte_en_ffmpeg(tmp_path: Path, monkeypatch)
         raise AssertionError("debio rechazar la estrategia")
     except ValueError:
         pass
+
+
+def test_ia_se_arranca_solo_en_funciones_que_la_necesitan(monkeypatch) -> None:
+    """Estado y validacion de marca no arrancan Ollama; copy, iterar y auto-iterar si."""
+    from Api import servidor
+    from Modulos.Ia import motores
+
+    llamadas: list[int] = []
+    monkeypatch.setattr(servidor, "_asegurar_ia", lambda: llamadas.append(1))
+    monkeypatch.setattr(cliente_ollama, "verificar_salud_ollama", lambda *a, **k: {"disponible": False})
+    monkeypatch.setattr(cliente_ollama, "generar_copy_pieza", lambda **k: {"ok": True})
+    monkeypatch.setattr(cliente_ollama, "iterar_copy_con_reglas", lambda **k: {"ok": True})
+    monkeypatch.setattr(cliente_ollama, "ciclo_auto_mejora_estudio", lambda **k: {"estado": "completado"})
+    with TestClient(app) as cliente:
+        cliente.get("/api/redaccion/estado")
+        cliente.post("/api/redaccion/validar-marca", json={"titular": "Hola", "subtitulo": "", "cta": ""})
+        assert llamadas == []
+        cliente.post("/api/redaccion/generar-copy", json={"tema": "x"})
+        cliente.post("/api/redaccion/iterar-pieza", json={"tema": "x"})
+        cliente.post("/api/estudio/auto-iterar", json={})
+        assert len(llamadas) == 3
+
+    monkeypatch.undo()  # la funcion real: arranca el motor y tolera que Ollama no este instalado
+    pedidos: list[str] = []
+
+    def sin_ollama(motor_id: str, *_a, **_k):
+        pedidos.append(motor_id)
+        raise FileNotFoundError("Ollama no esta instalado")
+
+    monkeypatch.setattr(motores, "iniciar_motor", sin_ollama)
+    servidor._asegurar_ia()
+    assert pedidos == ["ollama"]

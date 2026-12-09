@@ -32,6 +32,18 @@ Reglas obligatorias:
 - Constantes compartidas: `Backend/configuracion.py` (modelo de redaccion, URL de Ollama) y `Backend/formatos.py` (formatos de pieza).
 - La interfaz nunca inventa datos: si el backend falla muestra el error. Solo el indicador "API Backend" distingue en linea/offline.
 
+## Interfaz guiada (principio de diseno)
+
+Lo correcto debe ser lo mas facil: la UI se disena para quien no sabe de diseno ni de informatica.
+
+- Entrada en `Inicio` ("Que quieres hacer hoy?"): tarjetas de tareas en lenguaje llano y un estado en frases (IA, videos, redes conectadas).
+- Cada tarea es una secuencia de pasos numerados (`Paso`), con un unico boton principal. Lo tecnico o poco usado va plegado en `Avanzado`; los mensajes usan `Aviso` (con `role="alert"` en errores).
+- Componentes compartidos: `Ui/Src/Base/componentes.tsx` y `intuitivo.css`. Cada vista tiene su CSS (`lienzo.css`, `medialab.css`, ...).
+- Nombres de navegacion: Inicio, Crear publicacion, Aprender de una web, Clips verticales, Planificar, Mis disenos (los ids internos de vista no cambian).
+- Seguridad de uso: publicar de verdad exige casillas de confirmacion y por defecto se prueba sin publicar; borrar pide confirmacion.
+- Sin jerga en lo principal (tokens, payload, webhook, MCP, VRAM...); si hace falta, en `Avanzado`.
+- No verificado: apariencia en pantallas pequenas ni lectores de pantalla.
+
 ## Seguridad y limitaciones conocidas
 - La API solo atiende peticiones con Host `localhost`/`127.0.0.1` (defensa contra DNS rebinding); los codigos de plantilla solo admiten `[A-Za-z0-9_-]`; los webhooks n8n deben ser `http(s)`.
 - Publicacion real: el archivo (`ruta_archivo`) solo puede estar en la carpeta de exportaciones de Map_Studio (png/jpg/webp o mp4/mov/webm, max 256 MB). El texto de limites por canal esta en la seccion Publicacion.
@@ -55,6 +67,10 @@ Subida del archivo (`ruta_archivo`, solo desde Exportaciones):
 Instagram, YouTube y TikTok exigen archivo para publicar de verdad.
 
 Pendiente de validar con credenciales reales: los flujos de subida estan probados con la red simulada, no contra las APIs de cada plataforma (que ademas pueden exigir permisos o auditoria de la app, p. ej. TikTok).
+
+## La IA se llama solo cuando hace falta
+Ollama no tiene que estar encendido de antemano: las funciones que usan el modelo lo arrancan solas si esta parado (`_asegurar_ia` en `Api/servidor.py`, hasta 25 s la primera vez). Son: generar copy, iterar pieza, auto-iterar estudio, generar plantilla desde un referente y la herramienta MCP `generar_copy_marca`. Si Ollama no esta instalado, cada funcion aplica su respaldo o devuelve su error habitual.
+No arrancan la IA: el estado de Ollama, la validacion de marca (reglas deterministas), el analisis de referentes (Playwright y reglas), el render, el recorte de video y la publicacion. Whisper se carga solo durante la transcripcion. Los modelos se descargan de la VRAM solos tras 5 min sin uso (`keep_alive`) y el boton del panel sigue sirviendo para iniciarlo a mano.
 
 ## Iniciar motores de IA local desde la app
 En el inspector del Lienzo (seccion "Asistente IA") hay un panel con cada motor, su estado (`Activo`, `Detenido`, `No instalado`) y un boton **Iniciar**. Lo atiende `Modulos/Ia/motores.py` (`GET /api/ia/motores`, `POST /api/ia/motores/{id}/iniciar`). El motor se arranca en segundo plano y sigue vivo aunque se cierre el estudio; Ollama tarda unos 15-20 s en responder la primera vez.
