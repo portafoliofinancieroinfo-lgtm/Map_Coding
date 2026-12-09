@@ -2238,3 +2238,18 @@ def test_vaciar_historial_chat(tmp_path: Path, monkeypatch) -> None:
         assert r_del.status_code == 200
         assert r_del.json()["eliminadas"] == 2
         assert cliente.get("/api/chat/conversaciones").json()["conversaciones"] == []
+
+
+def test_asistente_acepta_modo_agente_en_slash(tmp_path: Path, monkeypatch) -> None:
+    """Verifica que /api/codigo/asistente no devuelva 422 cuando recibe modo='agente'."""
+    db_temporal = tmp_path / "test_slash_agente.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    with TestClient(app) as cliente:
+        r = cliente.post(
+            "/api/codigo/asistente",
+            json={"mensaje": "/proveedores", "modo": "agente"},
+        )
+        assert r.status_code == 200
+        assert r.json()["ok"] is True

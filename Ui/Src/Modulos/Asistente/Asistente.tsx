@@ -1335,12 +1335,15 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
         return;
       }
 
+      const modoAsistente =
+        modoEfectivo === "agente" ? (planificarPrimero ? "plan" : "auto") : modoEfectivo;
+
       const resultado = await consultarAsistenteEstudio({
         mensaje: mensajeLimpio,
         ...(rutaLimpia ? { ruta_app: rutaLimpia } : {}),
         proveedor,
         ...(proveedor === "ollama" ? { modelo: modeloOllama } : {}),
-        modo: modoEfectivo,
+        modo: modoAsistente,
         ejecutar_swarm_ia: ejecutarSwarmIaEfectivo,
         ...(aplicarArchivosEfectivo ? { aplicar_archivos: true } : {}),
         ...(conversacionId !== null ? { conversacion_id: conversacionId } : {}),

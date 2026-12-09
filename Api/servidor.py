@@ -932,7 +932,7 @@ class AsistenteEntrada(BaseModel):
     proveedor: str = Field(default="ollama")
     modelo: str | None = Field(default=None)
     ejecutar_swarm_ia: bool = Field(default=False)
-    modo: str = Field(default="auto", pattern="^(auto|plan|swarm)$")
+    modo: str = Field(default="auto", pattern="^(auto|agente|plan|swarm)$")
     aplicar_archivos: bool = Field(default=False)
     conversacion_id: int | None = Field(default=None)
     sistema_prompt: str | None = Field(default=None)
