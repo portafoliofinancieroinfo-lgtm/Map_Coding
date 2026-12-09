@@ -473,6 +473,7 @@ export function App() {
     estado: EstadoKanban;
     prioridad: number;
     webhook_n8n: string;
+    fecha_programada?: string;
   }): Promise<string | null> {
     const resultado = await crearTareaFlujo(entrada);
     if (!resultado.ok) return resultado.error;

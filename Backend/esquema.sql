@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS tareas_flujo (
     prioridad INTEGER NOT NULL DEFAULT 2,
     pieza_id INTEGER,
     webhook_n8n TEXT DEFAULT '',
+    fecha_programada TEXT DEFAULT '',
     creado_en TEXT NOT NULL DEFAULT (datetime('now')),
     actualizado_en TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (pieza_id) REFERENCES piezas(id) ON DELETE SET NULL

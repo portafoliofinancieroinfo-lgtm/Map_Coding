@@ -1486,3 +1486,46 @@ def test_frontend_tokens_wcag_y_exportacion(tmp_path: Path, monkeypatch) -> None
         assert res_css.status_code == 200 and ":root" in res_css.json()["codigo"]
         res_tw = cliente.post("/api/frontend/tokens/exportar", json={"formato": "tailwind"})
         assert res_tw.status_code == 200 and "module.exports" in res_tw.json()["codigo"]
+
+
+def test_diseno_marcas_piezas_activos_y_calendario(tmp_path: Path, monkeypatch) -> None:
+    """Valida Brand Kits, piezas guardadas, galeria de activos y fecha_programada en flujos."""
+    db_temporal = tmp_path / "test_diseno_mkt.db"
+    exp_dir = tmp_path / "Exportaciones"
+    exp_dir.mkdir(parents=True, exist_ok=True)
+    (exp_dir / "banner.png").write_bytes(b"PNG")
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    monkeypatch.setattr(rutas, "EXPORTACIONES", exp_dir)
+    base_datos.inicializar_bd(db_temporal)
+
+    with TestClient(app) as cliente:
+        res_m = cliente.post("/api/diseno/marcas", json={"nombre": "MarcaTest", "paleta": {"primario": "#206FE3"}})
+        assert res_m.status_code == 201
+        marca_id = res_m.json()["marca"]["id"]
+
+        res_p = cliente.post(
+            "/api/diseno/piezas",
+            json={
+                "titulo": "Carrusel 1",
+                "formato": "4:5",
+                "marca_id": marca_id,
+                "contenido": {"titular": "Hola", "slides": [{"titular": "Slide 2"}]},
+            },
+        )
+        assert res_p.status_code == 201
+        pieza_id = res_p.json()["pieza"]["id"]
+        assert len(cliente.get("/api/diseno/piezas").json()["piezas"]) == 1
+
+        res_act = cliente.get("/api/diseno/activos")
+        assert res_act.status_code == 200
+        assert res_act.json()["activos"][0]["nombre"] == "banner.png"
+
+        res_t = cliente.post(
+            "/api/flujos/tareas",
+            json={"titulo": "Post lunes", "fecha_programada": "2026-12-14"},
+        )
+        assert res_t.status_code == 201
+        assert res_t.json()["tarea"]["fecha_programada"] == "2026-12-14"
+
+        assert cliente.delete(f"/api/diseno/piezas/{pieza_id}").status_code == 200
+        assert cliente.delete(f"/api/diseno/marcas/{marca_id}").status_code == 200

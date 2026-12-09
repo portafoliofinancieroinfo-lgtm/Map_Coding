@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUpRight, Download, ExternalLink, RefreshCw } from "lucide-react";
+import { ArrowUpRight, BookmarkPlus, Download, ExternalLink, Layers, Palette, RefreshCw, Trash2 } from "lucide-react";
 import {
+  crearMarcaDiseno,
+  eliminarPiezaDiseno,
   exportarRender,
   generarCopyIA,
+  guardarPiezaDiseno,
   iterarPiezaIA,
   listarExportaciones,
+  listarMarcasDiseno,
+  listarPiezasDiseno,
   elegirModeloRedaccion,
   obtenerEstadoOllama,
   validarReglasMarca,
@@ -15,7 +20,7 @@ import {
   type RespuestaValidarMarca,
   type TipoImagenExportacion,
 } from "../../Base/api";
-import type { PiezaActiva } from "../../Base/tipos";
+import type { MarcaEstudio, PiezaActiva, PiezaGuardada, SlideCarrusel } from "../../Base/tipos";
 import { clasesColores, variablesColores } from "../../Base/colores";
 import { Avanzado, Aviso } from "../../Base/componentes";
 import { nombreDestino } from "./-barra-formatos";
@@ -73,6 +78,19 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
   const [validacionMarca, setValidacionMarca] =
     useState<RespuestaValidarMarca | null>(null);
   const [errorIA, setErrorIA] = useState<string | null>(null);
+  const [marcas, setMarcas] = useState<MarcaEstudio[]>([]);
+  const [nuevaMarca, setNuevaMarca] = useState("");
+  const [piezasGuardadas, setPiezasGuardadas] = useState<PiezaGuardada[]>([]);
+  const [mensajeGuardado, setMensajeGuardado] = useState<string | null>(null);
+
+  const cargarBiblioteca = useCallback(async () => {
+    const [resMarcas, resPiezas] = await Promise.all([
+      listarMarcasDiseno(),
+      listarPiezasDiseno(),
+    ]);
+    if (resMarcas.ok) setMarcas(resMarcas.datos);
+    if (resPiezas.ok) setPiezasGuardadas(resPiezas.datos);
+  }, []);
 
   const cargarExportaciones = useCallback(async () => {
     setCargandoExportaciones(true);
@@ -94,7 +112,46 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
   useEffect(() => {
     void cargarExportaciones();
     void cargarEstadoOllama();
-  }, [cargarExportaciones, cargarEstadoOllama]);
+    void cargarBiblioteca();
+  }, [cargarExportaciones, cargarEstadoOllama, cargarBiblioteca]);
+
+  async function manejarCrearMarca() {
+    if (!nuevaMarca.trim()) return;
+    const res = await crearMarcaDiseno({
+      nombre: nuevaMarca.trim(),
+      paleta: pieza.colores ? { ...pieza.colores } : undefined,
+    });
+    if (res.ok) {
+      setMarcas((prev) => [res.datos, ...prev]);
+      onActualizarPieza({ marca_id: res.datos.id, etiqueta: res.datos.nombre.toUpperCase() });
+      setNuevaMarca("");
+      setMensajeGuardado(`Marca "${res.datos.nombre}" creada y aplicada.`);
+    }
+  }
+
+  async function manejarGuardarPiezaBD() {
+    const res = await guardarPiezaDiseno({
+      titulo: pieza.titular || "Pieza sin título",
+      formato: pieza.formato,
+      marca_id: pieza.marca_id,
+      ruta_salida: ultimaExportacion?.ruta_salida ?? "",
+      contenido: { ...pieza },
+    });
+    if (res.ok) {
+      setPiezasGuardadas((prev) => [res.datos, ...prev]);
+      setMensajeGuardado(`Pieza #${res.datos.id} guardada en biblioteca.`);
+    }
+  }
+
+  function manejarAgregarSlide() {
+    const actuales = pieza.slides ?? [];
+    const nuevo: SlideCarrusel = {
+      titular: pieza.titular,
+      subtitulo: pieza.subtitulo,
+      cta: pieza.cta,
+    };
+    onActualizarPieza({ slides: [...actuales, nuevo] });
+  }
 
   async function manejarGenerarCopyIA() {
     if (!temaIA.trim()) return;
@@ -289,6 +346,91 @@ export function Lienzo({ pieza, onActualizarPieza }: PropsLienzo) {
           errorIA={errorIA}
         />
       </div>
+
+      <Avanzado resumen="Brand Kit (Marca), Piezas guardadas y Carrusel">
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div className="barra-acciones-linea" style={{ flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <Palette size={14} />
+              <select
+                className="campo-select"
+                style={{ width: 200 }}
+                value={pieza.marca_id ?? ""}
+                onChange={(e) => {
+                  const id = e.target.value ? Number(e.target.value) : undefined;
+                  const marca = marcas.find((m) => m.id === id);
+                  onActualizarPieza({
+                    marca_id: id,
+                    ...(marca ? { etiqueta: marca.nombre.toUpperCase() } : {}),
+                    ...(marca && Object.keys(marca.paleta).length > 0 ? { colores: marca.paleta } : {}),
+                  });
+                }}
+              >
+                <option value="">Sin Brand Kit</option>
+                {marcas.map((m) => (
+                  <option key={m.id} value={m.id}>{m.nombre}</option>
+                ))}
+              </select>
+              <input
+                className="campo-entrada"
+                style={{ width: 170 }}
+                placeholder="Nueva marca..."
+                value={nuevaMarca}
+                onChange={(e) => setNuevaMarca(e.target.value)}
+              />
+              <button type="button" className="boton-secundario" onClick={() => void manejarCrearMarca()}>
+                Crear marca
+              </button>
+            </div>
+
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" className="boton-secundario" onClick={manejarAgregarSlide}>
+                <Layers size={14} />
+                <span>Añadir diapositiva ({pieza.slides?.length ?? 0})</span>
+              </button>
+              <button type="button" className="boton-primario" onClick={() => void manejarGuardarPiezaBD()}>
+                <BookmarkPlus size={14} />
+                <span>Guardar pieza</span>
+              </button>
+            </div>
+          </div>
+
+          {mensajeGuardado && <Aviso tipo="exito">{mensajeGuardado}</Aviso>}
+
+          {piezasGuardadas.length > 0 && (
+            <div className="lienzo-lista">
+              {piezasGuardadas.slice(0, 6).map((pg) => (
+                <div key={pg.id} className="lienzo-fila">
+                  <span>
+                    <strong>{pg.titulo}</strong> ({pg.formato})
+                    {pg.marca_nombre ? ` · ${pg.marca_nombre}` : ""}
+                  </span>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      type="button"
+                      className="boton-secundario"
+                      onClick={() => onActualizarPieza(pg.contenido as Partial<PiezaActiva>)}
+                    >
+                      Abrir
+                    </button>
+                    <button
+                      type="button"
+                      className="boton-secundario"
+                      aria-label={`Borrar ${pg.titulo}`}
+                      onClick={async () => {
+                        const r = await eliminarPiezaDiseno(pg.id);
+                        if (r.ok) setPiezasGuardadas((prev) => prev.filter((x) => x.id !== pg.id));
+                      }}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Avanzado>
 
       <Avanzado resumen="Mis imágenes anteriores">
         <div className="lienzo-acciones">

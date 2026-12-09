@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Loader2, RefreshCw, Send } from "lucide-react";
+import { Film, Image as ImageIcon, Loader2, RefreshCw, Send } from "lucide-react";
 import {
   enviarPublicacion,
+  listarActivosDiseno,
   obtenerEstadoPublicacion,
 } from "../../Base/api";
 import type {
+  ActivoExportado,
   CanalPublicacion,
   MapaCanalesPublicacion,
   RespuestaEnviarPublicacion,
@@ -31,6 +33,7 @@ export function Publicacion() {
   const [copyPublicacion, setCopyPublicacion] = useState("");
   const [destinoPublicacion, setDestinoPublicacion] = useState("");
   const [archivoPublicacion, setArchivoPublicacion] = useState("");
+  const [activos, setActivos] = useState<ActivoExportado[]>([]);
   const [publicarDeVerdad, setPublicarDeVerdad] = useState(false);
   const [entiendePublicar, setEntiendePublicar] = useState(false);
   const [enviandoPublicacion, setEnviandoPublicacion] = useState(false);
@@ -57,11 +60,17 @@ export function Publicacion() {
     setCargandoCanales(true);
     setErrorCanales(null);
     try {
-      const res = await obtenerEstadoPublicacion();
+      const [res, resActivos] = await Promise.all([
+        obtenerEstadoPublicacion(),
+        listarActivosDiseno(),
+      ]);
       if (res.ok) {
         setCanalesEstado(res.datos.canales);
       } else {
         setErrorCanales(res.error);
+      }
+      if (resActivos.ok) {
+        setActivos(resActivos.datos);
       }
     } finally {
       setCargandoCanales(false);
@@ -226,6 +235,21 @@ export function Publicacion() {
             El archivo debe estar en la carpeta de exportaciones de Map_Studio
             (png/jpg para imagen, mp4/mov para video).
           </Ayuda>
+          {activos.length > 0 && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+              {activos.slice(0, 8).map((activo) => (
+                <button
+                  key={activo.nombre}
+                  type="button"
+                  className={`chip-formato ${archivoPublicacion === activo.ruta_archivo ? "activo" : ""}`}
+                  onClick={() => setArchivoPublicacion(activo.ruta_archivo)}
+                >
+                  {activo.tipo === "video" ? <Film size={12} /> : <ImageIcon size={12} />}
+                  <span>{activo.nombre}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </Paso>
 

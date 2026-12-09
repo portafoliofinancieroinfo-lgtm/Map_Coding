@@ -56,6 +56,12 @@ export interface SaludServidor {
 export type ClaveColorPieza = "fondo" | "texto" | "primario" | "acento";
 export type ColoresPieza = Partial<Record<ClaveColorPieza, string>>;
 
+export interface SlideCarrusel {
+  titular: string;
+  subtitulo: string;
+  cta: string;
+}
+
 export interface PiezaActiva {
   codigo: string;
   arquetipo: ArquetipoEstetico;
@@ -68,6 +74,8 @@ export interface PiezaActiva {
   contraste_claro: boolean;
   /** Colores elegidos por el usuario; los que falten usan el tema. */
   colores?: ColoresPieza;
+  marca_id?: number;
+  slides?: SlideCarrusel[];
 }
 
 export interface PlantillaEstudio {
@@ -122,6 +130,7 @@ export interface TareaFlujo {
   estado: EstadoKanban | string;
   prioridad: number;
   webhook_n8n: string;
+  fecha_programada?: string;
   creado_en?: string;
 }
 
@@ -136,6 +145,7 @@ export interface SolicitudCrearTareaFlujo {
   estado?: EstadoKanban;
   prioridad?: number;
   webhook_n8n?: string;
+  fecha_programada?: string;
 }
 
 export interface RespuestaEliminarTarea {
@@ -491,4 +501,32 @@ export interface ResultadoContrasteWcag {
   aa_normal: boolean;
   aa_grande: boolean;
   aaa_normal: boolean;
+}
+
+export interface MarcaEstudio {
+  id: number;
+  nombre: string;
+  paleta: Record<string, string>;
+  tipografia: Record<string, string>;
+  creado_en: string;
+}
+
+export interface PiezaGuardada {
+  id: number;
+  marca_id: number | null;
+  marca_nombre?: string | null;
+  titulo: string;
+  formato: FormatoPieza | string;
+  contenido: Record<string, unknown>;
+  ruta_salida: string;
+  creado_en: string;
+}
+
+export interface ActivoExportado {
+  nombre: string;
+  tipo: "imagen" | "video";
+  tamano_bytes: number;
+  actualizado_en: string;
+  ruta_archivo: string;
+  url_descarga: string;
 }

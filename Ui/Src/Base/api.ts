@@ -1,4 +1,5 @@
 import type {
+  ActivoExportado,
   ArquetipoApp,
   ArquetipoEstetico,
   EstadoKanban,
@@ -9,6 +10,8 @@ import type {
   FormatoPieza,
   HerramientaMcp,
   MapaCanalesPublicacion,
+  MarcaEstudio,
+  PiezaGuardada,
   PlantillaEstudio,
   ReferenteWeb,
   RespuestaAsistente,
@@ -347,6 +350,7 @@ export async function crearTareaFlujo(
     estado: entrada.estado ?? "idea",
     prioridad: entrada.prioridad ?? 2,
     webhook_n8n: entrada.webhook_n8n ?? "",
+    fecha_programada: entrada.fecha_programada ?? "",
   });
   return transformar(resultado, (datos) => datos.tarea);
 }
@@ -865,4 +869,42 @@ export async function exportarTokensFrontend(
     formato,
     ...(tokens ? { tokens } : {}),
   });
+}
+
+export async function listarMarcasDiseno(): Promise<ResultadoApi<MarcaEstudio[]>> {
+  const res = await llamarApi<{ marcas: MarcaEstudio[] }>("/api/diseno/marcas");
+  return transformar(res, (crudo) => (Array.isArray(crudo.marcas) ? crudo.marcas : []));
+}
+
+export async function crearMarcaDiseno(entrada: {
+  nombre: string;
+  paleta?: Record<string, string>;
+}): Promise<ResultadoApi<MarcaEstudio>> {
+  const res = await enviarJson<{ marca: MarcaEstudio }>("/api/diseno/marcas", entrada);
+  return transformar(res, (crudo) => crudo.marca);
+}
+
+export async function listarPiezasDiseno(): Promise<ResultadoApi<PiezaGuardada[]>> {
+  const res = await llamarApi<{ piezas: PiezaGuardada[] }>("/api/diseno/piezas");
+  return transformar(res, (crudo) => (Array.isArray(crudo.piezas) ? crudo.piezas : []));
+}
+
+export async function guardarPiezaDiseno(entrada: {
+  titulo: string;
+  formato: string;
+  contenido: Record<string, unknown>;
+  marca_id?: number;
+  ruta_salida?: string;
+}): Promise<ResultadoApi<PiezaGuardada>> {
+  const res = await enviarJson<{ pieza: PiezaGuardada }>("/api/diseno/piezas", entrada);
+  return transformar(res, (crudo) => crudo.pieza);
+}
+
+export async function eliminarPiezaDiseno(piezaId: number): Promise<ResultadoApi<{ eliminada: boolean; id: number }>> {
+  return llamarApi<{ eliminada: boolean; id: number }>(`/api/diseno/piezas/${piezaId}`, { method: "DELETE" });
+}
+
+export async function listarActivosDiseno(): Promise<ResultadoApi<ActivoExportado[]>> {
+  const res = await llamarApi<{ activos: ActivoExportado[] }>("/api/diseno/activos");
+  return transformar(res, (crudo) => (Array.isArray(crudo.activos) ? crudo.activos : []));
 }

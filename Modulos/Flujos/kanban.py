@@ -34,6 +34,7 @@ def crear_tarea(
     estado: str = "idea",
     prioridad: int = 2,
     webhook_n8n: str = "",
+    fecha_programada: str = "",
     db_path: Path | None = None,
 ) -> dict[str, Any]:
     """Crea una nueva tarjeta Kanban en SQLite."""
@@ -42,10 +43,10 @@ def crear_tarea(
     with base_datos.obtener_conexion(db_path) as conn:
         cursor = conn.execute(
             """
-            INSERT INTO tareas_flujo (titulo, descripcion, estado, prioridad, webhook_n8n)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO tareas_flujo (titulo, descripcion, estado, prioridad, webhook_n8n, fecha_programada)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (titulo, descripcion, estado, prioridad, webhook_n8n),
+            (titulo, descripcion, estado, prioridad, webhook_n8n, (fecha_programada or "").strip()),
         )
         fila = conn.execute(
             "SELECT * FROM tareas_flujo WHERE id = ?",
@@ -58,20 +59,31 @@ def mover_tarea(
     tarea_id: int,
     nuevo_estado: str,
     notificar_n8n: bool = True,
+    fecha_programada: str | None = None,
     db_path: Path | None = None,
 ) -> dict[str, Any]:
     """Actualiza el estado de una tarjeta Kanban y dispara el webhook n8n si aplica."""
     if nuevo_estado not in ESTADOS_KANBAN:
         raise ValueError(f"Estado Kanban invalido: {nuevo_estado}")
     with base_datos.obtener_conexion(db_path) as conn:
-        conn.execute(
-            """
-            UPDATE tareas_flujo
-            SET estado = ?, actualizado_en = datetime('now')
-            WHERE id = ?
-            """,
-            (nuevo_estado, tarea_id),
-        )
+        if fecha_programada is not None:
+            conn.execute(
+                """
+                UPDATE tareas_flujo
+                SET estado = ?, fecha_programada = ?, actualizado_en = datetime('now')
+                WHERE id = ?
+                """,
+                (nuevo_estado, fecha_programada.strip(), tarea_id),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE tareas_flujo
+                SET estado = ?, actualizado_en = datetime('now')
+                WHERE id = ?
+                """,
+                (nuevo_estado, tarea_id),
+            )
         fila = conn.execute(
             "SELECT * FROM tareas_flujo WHERE id = ?",
             (tarea_id,),

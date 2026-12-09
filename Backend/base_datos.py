@@ -16,6 +16,11 @@ def inicializar_bd(db_path: Path | None = None) -> Path:
     esquema_sql = rutas.ESQUEMA_PATH.read_text(encoding="utf-8")
     with sqlite3.connect(destino) as conn:
         conn.executescript(esquema_sql)
+        columnas = {
+            fila[1] for fila in conn.execute("PRAGMA table_info(tareas_flujo)").fetchall()
+        }
+        if "fecha_programada" not in columnas:
+            conn.execute("ALTER TABLE tareas_flujo ADD COLUMN fecha_programada TEXT DEFAULT ''")
     return destino
 
 

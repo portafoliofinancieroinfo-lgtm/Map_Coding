@@ -17,7 +17,7 @@ from Backend.formatos import FORMATOS_REDES
 from Backend import base_datos, cola_gpu, colores, configuracion, rutas
 from Modulos.Auditoria import auditor
 from Modulos.Codigo import asistente_router, generador, historial_chat, inspector_app, orquestador_swarm, proveedores_ia
-from Modulos.Diseno import gestor_plantillas, tokens
+from Modulos.Diseno import gestor_plantillas, marcas_piezas, tokens
 from Modulos.Flujos import kanban
 from Modulos.Ia import motores
 from Modulos.Mcp import servidor_mcp
@@ -83,11 +83,27 @@ class TareaEntrada(BaseModel):
     estado: str = Field(default="idea")
     prioridad: int = Field(default=2, ge=1, le=5)
     webhook_n8n: str = Field(default="")
+    fecha_programada: str = Field(default="")
 
 
 class TareaEstadoEntrada(BaseModel):
     estado: str
     notificar_n8n: bool = True
+    fecha_programada: str | None = Field(default=None)
+
+
+class MarcaEntrada(BaseModel):
+    nombre: str = Field(..., min_length=1)
+    paleta: dict[str, str] = Field(default_factory=dict)
+    tipografia: dict[str, str] = Field(default_factory=dict)
+
+
+class PiezaGuardarEntrada(BaseModel):
+    titulo: str = Field(..., min_length=1)
+    formato: str = Field(default="4:5")
+    contenido: dict[str, Any] = Field(default_factory=dict)
+    marca_id: int | None = Field(default=None)
+    ruta_salida: str = Field(default="")
 
 
 class RenderEntrada(BaseModel):
@@ -394,6 +410,7 @@ def crear_tarea_flujo(datos: TareaEntrada) -> dict[str, Any]:
         estado=datos.estado,
         prioridad=datos.prioridad,
         webhook_n8n=datos.webhook_n8n,
+        fecha_programada=datos.fecha_programada,
     )
     return {"tarea": tarea}
 
@@ -405,6 +422,7 @@ def mover_tarea_flujo(tarea_id: int, datos: TareaEstadoEntrada) -> dict[str, Any
         tarea_id=tarea_id,
         nuevo_estado=datos.estado,
         notificar_n8n=datos.notificar_n8n,
+        fecha_programada=datos.fecha_programada,
     )
     return {"tarea": tarea}
 
@@ -525,6 +543,56 @@ def obtener_herramientas_mcp() -> dict[str, Any]:
 def exportar_kit_web_diseno(datos: ExportarWebEntrada) -> dict[str, Any]:
     """Exporta tokens_m13.css y tokens_estudio.json hacia <ruta_destino>/Map_Studio_Tokens/."""
     return gestor_plantillas.exportar_kit_web(datos.ruta_destino)
+
+
+@app.get("/api/diseno/marcas")
+def listar_marcas_diseno() -> dict[str, Any]:
+    """Lista los Brand Kits guardados."""
+    return {"marcas": marcas_piezas.listar_marcas()}
+
+
+@app.post("/api/diseno/marcas", status_code=201)
+def crear_marca_diseno(datos: MarcaEntrada) -> dict[str, Any]:
+    """Crea un Brand Kit."""
+    return {"marca": marcas_piezas.crear_marca(datos.nombre, datos.paleta, datos.tipografia)}
+
+
+@app.delete("/api/diseno/marcas/{marca_id}")
+def eliminar_marca_diseno(marca_id: int) -> dict[str, Any]:
+    """Elimina un Brand Kit."""
+    return marcas_piezas.eliminar_marca(marca_id)
+
+
+@app.get("/api/diseno/piezas")
+def listar_piezas_diseno() -> dict[str, Any]:
+    """Lista las piezas guardadas en base de datos."""
+    return {"piezas": marcas_piezas.listar_piezas()}
+
+
+@app.post("/api/diseno/piezas", status_code=201)
+def guardar_pieza_diseno(datos: PiezaGuardarEntrada) -> dict[str, Any]:
+    """Guarda una pieza (incluyendo slides de carrusel)."""
+    return {
+        "pieza": marcas_piezas.guardar_pieza(
+            titulo=datos.titulo,
+            formato=datos.formato,
+            contenido=datos.contenido,
+            marca_id=datos.marca_id,
+            ruta_salida=datos.ruta_salida,
+        )
+    }
+
+
+@app.delete("/api/diseno/piezas/{pieza_id}")
+def eliminar_pieza_diseno(pieza_id: int) -> dict[str, Any]:
+    """Elimina una pieza guardada."""
+    return marcas_piezas.eliminar_pieza(pieza_id)
+
+
+@app.get("/api/diseno/activos")
+def listar_activos_diseno() -> dict[str, Any]:
+    """Lista imagenes y videos exportados en Datos/Exportaciones."""
+    return {"activos": marcas_piezas.listar_activos_exportados()}
 
 
 @app.get("/api/frontend/tokens")

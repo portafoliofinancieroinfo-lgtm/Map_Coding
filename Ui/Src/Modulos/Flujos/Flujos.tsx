@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Bot,
+  CalendarDays,
+  Kanban,
   Layers,
   Loader2,
   Plus,
@@ -31,6 +33,7 @@ interface PropsFlujos {
     estado: EstadoKanban;
     prioridad: number;
     webhook_n8n: string;
+    fecha_programada?: string;
   }) => Promise<string | null>;
   onMoverTarea: (
     tareaId: number,
@@ -67,6 +70,8 @@ export function Flujos({
 }: PropsFlujos) {
   const [titulo, setTitulo] = useState("");
   const [descripcion, setDescripcion] = useState("");
+  const [fechaProgramada, setFechaProgramada] = useState("");
+  const [vistaTablero, setVistaTablero] = useState<"kanban" | "calendario">("kanban");
   const [webhookN8n, setWebhookN8n] = useState("");
   const [creando, setCreando] = useState(false);
   const [exitoCrear, setExitoCrear] = useState<string | null>(null);
@@ -119,6 +124,7 @@ export function Flujos({
         estado: "idea",
         prioridad: 2,
         webhook_n8n: webhookN8n.trim(),
+        fecha_programada: fechaProgramada.trim(),
       });
       if (fallo) {
         setErrorTablero(fallo);
@@ -127,6 +133,7 @@ export function Flujos({
       setExitoCrear(`Se creó «${titulo.trim()}» en la columna Ideas.`);
       setTitulo("");
       setDescripcion("");
+      setFechaProgramada("");
       setWebhookN8n("");
     } finally {
       setCreando(false);
@@ -236,6 +243,19 @@ export function Flujos({
               required
             />
           </div>
+          <div className="campo-grupo">
+            <label className="campo-etiqueta" htmlFor="flujos-fecha">
+              Fecha programada (opcional)
+            </label>
+            <input
+              id="flujos-fecha"
+              type="date"
+              className="campo-entrada"
+              style={{ maxWidth: 220 }}
+              value={fechaProgramada}
+              onChange={(evento) => setFechaProgramada(evento.target.value)}
+            />
+          </div>
           <Avanzado resumen="Automatizaciones (opcional)">
             <div className="campo-grupo">
               <label className="campo-etiqueta" htmlFor="flujos-descripcion">
@@ -316,6 +336,19 @@ export function Flujos({
               required
             />
           </div>
+          <div className="campo-grupo">
+            <label className="campo-etiqueta" htmlFor="flujos-fecha">
+              Fecha programada (opcional)
+            </label>
+            <input
+              id="flujos-fecha"
+              type="date"
+              className="campo-entrada"
+              style={{ maxWidth: 220 }}
+              value={fechaProgramada}
+              onChange={(evento) => setFechaProgramada(evento.target.value)}
+            />
+          </div>
           <Avanzado resumen="Automatizaciones (opcional)">
             <div className="campo-grupo">
               <label className="campo-etiqueta" htmlFor="flujos-tema-aviso">
@@ -383,7 +416,60 @@ export function Flujos({
               «Crear tarjeta».
             </Aviso>
           )}
-          <div className="tablero-kanban">
+          <div className="barra-acciones-linea">
+            <div className="grupo-chips" role="tablist" aria-label="Vista de planificación">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={vistaTablero === "kanban"}
+                className={`chip-formato ${vistaTablero === "kanban" ? "activo" : ""}`}
+                onClick={() => setVistaTablero("kanban")}
+              >
+                <Kanban size={13} />
+                <span>Tablero Kanban</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={vistaTablero === "calendario"}
+                className={`chip-formato ${vistaTablero === "calendario" ? "activo" : ""}`}
+                onClick={() => setVistaTablero("calendario")}
+              >
+                <CalendarDays size={13} />
+                <span>Calendario editorial</span>
+              </button>
+            </div>
+          </div>
+
+          {vistaTablero === "calendario" ? (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+              {Array.from(
+                tareas.reduce((mapa, tarea) => {
+                  const clave = tarea.fecha_programada?.trim() || "Sin fecha";
+                  const lista = mapa.get(clave) ?? [];
+                  lista.push(tarea);
+                  mapa.set(clave, lista);
+                  return mapa;
+                }, new Map<string, TareaFlujo[]>())
+              )
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([fecha, items]) => (
+                  <section key={fecha} className="columna-kanban">
+                    <header className="cabecera-columna">
+                      <span>{fecha}</span>
+                      <span>{items.length}</span>
+                    </header>
+                    {items.map((t) => (
+                      <article key={t.id} className="tarjeta-kanban">
+                        <h4 className="tarjeta-kanban-titulo">{t.titulo}</h4>
+                        <span className="etiqueta-item">{t.estado}</span>
+                      </article>
+                    ))}
+                  </section>
+                ))}
+            </div>
+          ) : (
+            <div className="tablero-kanban">
             {COLUMNAS.map((columna, indiceColumna) => {
               const tarjetas = tareas.filter((t) => t.estado === columna.id);
               const anterior =
@@ -497,6 +583,7 @@ export function Flujos({
               );
             })}
           </div>
+          )}
         </>
       )}
     </div>
