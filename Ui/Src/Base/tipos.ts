@@ -1,22 +1,10 @@
 export type VistaEstudio =
   | "inicio"
   | "asistente"
-  | "referentes"
-  | "templates_extraidos"
-  | "tokens_ui"
-  | "componentes_ui"
-  | "landings"
-  | "lienzo"
-  | "plantillas"
-  | "medialab"
-  | "flujos"
-  | "publicacion"
-  | "tendencias_redes"
-  | "estudio_visual"
-  | "codigo"
-  | "referentes_arquitectura"
-  | "auditoria"
-  | "entorno";
+  | "referentes_ui"
+  | "estudio_creativo"
+  | "marketing"
+  | "codigo_arq";
 
 export type SuiteEstudio =
   | "chats"

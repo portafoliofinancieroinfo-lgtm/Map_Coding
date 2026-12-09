@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
 import {
-  Clapperboard,
   Code2,
   Compass,
-  Kanban,
-  LayoutTemplate,
+  Megaphone,
   MessageSquareText,
   PenTool,
-  Send,
-  ShieldCheck,
 } from "lucide-react";
 import {
   obtenerEstadoMultimedia,
@@ -33,56 +29,32 @@ const TAREAS: Array<{
   {
     vista: "asistente",
     titulo: "Chat y Agentes",
-    texto: "Habla con Ollama, Gemini o Claude, lanza /swarm, /auto_mejora o audita proyectos.",
+    texto: "Refina prompts, edita código con diff y confirmación, lanza /swarm, /auto_mejora y ajusta motores MCP.",
     icono: MessageSquareText,
   },
   {
-    vista: "lienzo",
-    titulo: "Crear una publicación",
-    texto: "Elige dónde la vas a publicar, escribe tu mensaje y descarga la imagen lista.",
-    icono: PenTool,
-  },
-  {
-    vista: "referentes",
-    titulo: "Aprender de una web que me gusta",
-    texto: "Pega un enlace y te mostramos sus colores y tipografías para crear un diseño parecido.",
+    vista: "referentes_ui",
+    titulo: "Referentes y Frontend",
+    texto: "Tarjetas de referentes web, extracción de templates a React/Vue/Svelte, tokens WCAG, componentes y landings.",
     icono: Compass,
   },
   {
-    vista: "medialab",
-    titulo: "Convertir un vídeo en clip vertical",
-    texto: "Para TikTok, Reels y Shorts: recorte automático y subtítulos.",
-    icono: Clapperboard,
+    vista: "estudio_creativo",
+    titulo: "Estudio Creativo y Visual",
+    texto: "Lienzo gráfico, fotos y video en nube (Gemini), análisis visual con Gemma 3, clips verticales y mis diseños.",
+    icono: PenTool,
   },
   {
-    vista: "flujos",
-    titulo: "Planificar mis publicaciones",
-    texto: "Un tablero con lo que tienes por hacer, en proceso y publicado.",
-    icono: Kanban,
+    vista: "marketing",
+    titulo: "Marketing y Publicación",
+    texto: "Planifica en Kanban, busca tendencias con fuente y fecha, guarda redes de referencia y publica en canales.",
+    icono: Megaphone,
   },
   {
-    vista: "publicacion",
-    titulo: "Publicar en redes",
-    texto: "Prueba o envía tus piezas y clips a Facebook, Instagram, WhatsApp, YouTube, TikTok o n8n.",
-    icono: Send,
-  },
-  {
-    vista: "plantillas",
-    titulo: "Ver mis diseños guardados",
-    texto: "Modelos listos para usar como punto de partida.",
-    icono: LayoutTemplate,
-  },
-  {
-    vista: "codigo",
-    titulo: "Proyectos y Código",
-    texto: "Genera apps estructuradas e inspecciona repositorios para detectar mejoras.",
+    vista: "codigo_arq",
+    titulo: "Código y Arquitectura",
+    texto: "Genera apps, compara arquitecturas recomendadas, explora repositorios, audita cohesión y revisa SQLite.",
     icono: Code2,
-  },
-  {
-    vista: "auditoria",
-    titulo: "Ejecutar auto-auditoría",
-    texto: "Comprueba tests, fronteras de arquitectura, SQLite y compilación UI en un clic.",
-    icono: ShieldCheck,
   },
 ];
 
@@ -158,8 +130,8 @@ export function Inicio({ onIr }: PropsInicio) {
   return (
     <>
       <p className="inicio-saludo">
-        Bienvenido. Elige lo que quieres hacer y te vamos guiando paso a paso. Nada se publica ni se
-        borra sin que lo confirmes.
+        Map_Studio es tu mesa de trabajo unificada para crear, diseñar y lanzar proyectos digitales
+        (código, UI y marketing) con IA local y en la nube. Elige uno de los 5 espacios de trabajo:
       </p>
 
       <div className="inicio-tarjetas">

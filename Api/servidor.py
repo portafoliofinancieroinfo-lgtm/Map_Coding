@@ -1505,12 +1505,18 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
         faltantes = analisis.get("faltantes", [])[:5]
         mejoras = analisis.get("mejoras", [])[:5]
         concreto = re.sub(r"(?i)/?(auto_?mejora|mejorate|mejórate|mejora esta app|mejorar app|mejorarse a si misma)", "", mensaje).strip()
+        hallazgos_poda = [
+            c["detalle"]
+            for c in (auditoria.get("checks") or [])
+            if isinstance(c, dict) and not c.get("ok") and c.get("nombre") == "cohesion_y_poda"
+        ]
+        sufijo_poda = f" Poda/cohesion: {'; '.join(hallazgos_poda)}." if hallazgos_poda else ""
         if concreto:
-            objetivo = concreto
+            objetivo = concreto + sufijo_poda
         else:
             objetivo = (f"Mejorar la app '{analisis.get('nombre_app', 'app')}'. "
                         f"Faltantes: {'; '.join(map(str, faltantes)) or 'ninguno'}. "
-                        f"Mejoras: {'; '.join(map(str, mejoras)) or 'ninguna'}.")
+                        f"Mejoras: {'; '.join(map(str, mejoras)) or 'ninguna'}." + sufijo_poda)
         if datos.modo == "plan":
             plan_o_ejec = orquestador_swarm.planificar_swarm(objetivo, datos.ruta_app, alcance=analisis.get("alcance"))
         else:

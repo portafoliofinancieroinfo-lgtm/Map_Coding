@@ -1232,7 +1232,7 @@ def test_auditoria_ejecutar_y_mcp(monkeypatch) -> None:
             "/api/auditoria/ejecutar", json={"incluir_ui": True, "analizar_con_ia": False}
         ).json()
         nombres = [c["nombre"] for c in datos["checks"]]
-        assert nombres == ["pytest", "fronteras_arquitectura", "salud_datos", "ui_build"]
+        assert nombres == ["pytest", "fronteras_arquitectura", "salud_datos", "cohesion_y_poda", "ui_build"]
         assert len(llamadas) == 2 and 0 <= datos["puntaje"] <= 100 and datos["timestamp"]
         assert all({"nombre", "ok", "detalle", "duracion_ms"} <= set(c) for c in datos["checks"])
         assert datos["checks"][1]["ok"], datos["checks"][1]["detalle"]
@@ -2207,3 +2207,17 @@ def test_motor_visual_ia_y_gemma_ojo(tmp_path: Path, monkeypatch) -> None:
             "/api/multimedia/visual/analizar-imagen",
             json={"nombre_archivo": "../secreto.png", "origen": "exportaciones"},
         ).status_code == 400
+
+
+def test_auditoria_incluye_cohesion_y_poda(tmp_path: Path, monkeypatch) -> None:
+    """Verifica que la auto-auditoria evalua cohesion_y_poda (limite de vistas y huerfanos) y pasa."""
+    from Modulos.Auditoria import auditor
+
+    db_temporal = tmp_path / "test_cohesion.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    res = auditor.ejecutar_auto_auditoria(incluir_ui=False, analizar_con_ia=False)
+    nombres = {c["nombre"]: c for c in res["checks"]}
+    assert "cohesion_y_poda" in nombres
+    assert nombres["cohesion_y_poda"]["ok"] is True, nombres["cohesion_y_poda"]["detalle"]

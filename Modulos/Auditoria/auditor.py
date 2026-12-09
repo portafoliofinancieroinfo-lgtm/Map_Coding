@@ -17,6 +17,7 @@ _IGNORAR = {".venv", "node_modules", "__pycache__", ".git", "dist", ".pytest_cac
 _ENV_ANIDADA = "MAP_STUDIO_AUDITORIA_ANIDADA"
 TIMEOUT_PYTEST = 60
 TIMEOUT_UI = 90
+MAX_VISTAS_NAV = 7
 
 
 def _correr(comando: list[str] | str, cwd, timeout: int, shell: bool = False) -> tuple[bool, str]:
@@ -114,6 +115,48 @@ def _check_ui() -> tuple[bool, str]:
     return ok, "Build de Ui OK." if ok else salida
 
 
+def _check_cohesion_y_poda() -> tuple[bool, str]:
+    """Verifica limite de pantallas principales, componentes UI huerfanos y documentacion."""
+    problemas: list[str] = []
+    app_tsx = rutas.RAIZ / "Ui" / "Src" / "App.tsx"
+    if app_tsx.is_file():
+        texto_app = app_tsx.read_text(encoding="utf-8", errors="replace")
+        bloque = re.search(r"const\s+ELEMENTOS_NAV[\s\S]*?\];", texto_app)
+        if bloque:
+            vistas_nav = re.findall(r'\bid:\s*"[^"]+"', bloque.group(0))
+            if len(vistas_nav) > MAX_VISTAS_NAV:
+                problemas.append(
+                    f"Demasiadas vistas principales en ELEMENTOS_NAV ({len(vistas_nav)} > {MAX_VISTAS_NAV}); consolida espacios."
+                )
+
+    modulos_ui = rutas.RAIZ / "Ui" / "Src" / "Modulos"
+    src_ui = rutas.RAIZ / "Ui" / "Src"
+    if modulos_ui.is_dir():
+        archivos_ui = [p for p in src_ui.rglob("*") if p.suffix in {".ts", ".tsx"}]
+        textos_por_archivo = {
+            p: p.read_text(encoding="utf-8", errors="replace") for p in archivos_ui
+        }
+        huerfanos: list[str] = []
+        for comp in modulos_ui.rglob("*.tsx"):
+            if comp.name.startswith("-"):
+                continue
+            nombre_base = comp.stem
+            usado = any(
+                otro != comp and re.search(rf"\b{re.escape(nombre_base)}\b", txt)
+                for otro, txt in textos_por_archivo.items()
+            )
+            if not usado:
+                huerfanos.append(str(comp.relative_to(rutas.RAIZ)).replace("\\", "/"))
+        if huerfanos:
+            problemas.append(f"Componentes UI sin uso (podar): {', '.join(huerfanos[:8])}")
+
+    doc = rutas.RAIZ / "Documentacion" / "1_PROGRAMA.md"
+    if not doc.is_file() or "Vision general" not in doc.read_text(encoding="utf-8", errors="replace"):
+        problemas.append("Falta seccion de Vision general en Documentacion/1_PROGRAMA.md.")
+
+    return (not problemas), ("Cohesion y poda OK." if not problemas else " | ".join(problemas))
+
+
 def _medir(nombre: str, funcion: Callable[[], tuple[bool, str]]) -> dict[str, Any]:
     inicio = time.perf_counter()
     try:
@@ -182,6 +225,7 @@ def ejecutar_auto_auditoria(
             _medir("pytest", _check_pytest),
             _medir("fronteras_arquitectura", _check_fronteras),
             _medir("salud_datos", _check_datos),
+            _medir("cohesion_y_poda", _check_cohesion_y_poda),
         ]
         if incluir_ui:
             checks.append(_medir("ui_build", _check_ui))
