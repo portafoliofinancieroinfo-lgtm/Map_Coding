@@ -118,3 +118,13 @@ CREATE TABLE IF NOT EXISTS templates_extraidos (
     captura_archivo TEXT NOT NULL DEFAULT '',
     creado_en TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS referencias_redes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre TEXT NOT NULL,
+    url TEXT NOT NULL,
+    plataforma TEXT NOT NULL DEFAULT 'otra',
+    etiquetas_json TEXT NOT NULL DEFAULT '[]',
+    notas TEXT NOT NULL DEFAULT '',
+    creado_en TEXT NOT NULL DEFAULT (datetime('now'))
+);

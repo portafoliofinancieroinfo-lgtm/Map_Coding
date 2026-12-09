@@ -1909,3 +1909,84 @@ def test_referentes_tarjetas_y_templates_multi_framework(tmp_path: Path, monkeyp
             f"/api/templates-extraidos/{tpl['id']}/exportar",
             json={"framework": "angular"},
         ).status_code == 400
+
+
+def test_tendencias_diseno_y_referencias_redes(tmp_path: Path, monkeypatch) -> None:
+    """Valida busqueda de tendencias (RSS + fallo de red sin inventar) y CRUD de referencias de redes."""
+    db_temporal = tmp_path / "test_tendencias_redes.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    rss_demo = (
+        b"<?xml version='1.0' encoding='UTF-8'?>"
+        b"<rss version='2.0'><channel><title>Feed</title>"
+        b"<item><title>Bento Grids en 2026</title><link>https://ejemplo.com/bento</link>"
+        b"<pubDate>Tue, 08 Dec 2026 10:00:00 GMT</pubDate>"
+        b"<description><![CDATA[<p>Diseno modular para landings.</p>]]></description></item>"
+        b"<item><title>SEO local</title><link>https://ejemplo.com/seo</link>"
+        b"<pubDate>Mon, 07 Dec 2026 10:00:00 GMT</pubDate>"
+        b"<description>Guia de marketing.</description></item>"
+        b"</channel></rss>"
+    )
+
+    class _RespXml:
+        def __init__(self, contenido: bytes) -> None:
+            self._contenido = contenido
+
+        def read(self) -> bytes:
+            return self._contenido
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda _req, timeout=5: _RespXml(rss_demo))
+
+    with TestClient(app) as cliente:
+        r_tend = cliente.get("/api/diseno/tendencias", params={"q": "bento", "categoria": "diseno"})
+        assert r_tend.status_code == 200
+        datos = r_tend.json()
+        assert len(datos["resultados"]) >= 1
+        assert datos["resultados"][0]["fecha"] == "2026-12-08"
+        assert datos["resultados"][0]["fuente"]
+        assert all("bento" in r["titulo"].lower() for r in datos["resultados"])
+
+        def _urlopen_error(_req, timeout=5):
+            raise urllib.error.URLError("sin red")
+
+        monkeypatch.setattr(urllib.request, "urlopen", _urlopen_error)
+        r_off = cliente.get("/api/diseno/tendencias", params={"categoria": "marketing"})
+        assert r_off.status_code == 200
+        assert r_off.json()["resultados"] == []
+        assert len(r_off.json()["errores_fuentes"]) >= 1
+
+        r_yt = cliente.post(
+            "/api/diseno/referencias-redes",
+            json={"url": "https://www.youtube.com/@MapStudioDemo", "etiquetas": ["tutorial", "diseno"]},
+        )
+        assert r_yt.status_code == 201
+        ref_yt = r_yt.json()["referencia"]
+        assert ref_yt["plataforma"] == "youtube"
+        assert ref_yt["nombre"] == "@MapStudioDemo"
+
+        r_ig = cliente.post(
+            "/api/diseno/referencias-redes",
+            json={"url": "https://www.instagram.com/marca_demo/", "nombre": "Marca Demo"},
+        )
+        assert r_ig.status_code == 201
+        assert r_ig.json()["referencia"]["plataforma"] == "instagram"
+
+        assert cliente.post(
+            "/api/diseno/referencias-redes",
+            json={"url": "no-es-url"},
+        ).status_code == 400
+
+        lista_yt = cliente.get("/api/diseno/referencias-redes", params={"plataforma": "youtube"}).json()["referencias"]
+        assert len(lista_yt) == 1
+        assert lista_yt[0]["id"] == ref_yt["id"]
+
+        r_del = cliente.delete(f"/api/diseno/referencias-redes/{ref_yt['id']}")
+        assert r_del.status_code == 200
+        assert r_del.json()["eliminada"] is True

@@ -19,7 +19,7 @@ from Backend.formatos import FORMATOS_REDES
 from Backend import base_datos, cola_gpu, colores, configuracion, rutas
 from Modulos.Auditoria import auditor
 from Modulos.Codigo import agente_stream, asistente_router, explorador, generador, historial_chat, inspector_app, orquestador_swarm, proveedores_ia
-from Modulos.Diseno import gestor_plantillas, marcas_piezas, tokens
+from Modulos.Diseno import gestor_plantillas, marcas_piezas, tendencias_redes, tokens
 from Modulos.Flujos import kanban
 from Modulos.Ia import motores
 from Modulos.Mcp import servidor_mcp
@@ -734,6 +734,44 @@ def guardar_pieza_diseno(datos: PiezaGuardarEntrada) -> dict[str, Any]:
 def eliminar_pieza_diseno(pieza_id: int) -> dict[str, Any]:
     """Elimina una pieza guardada."""
     return marcas_piezas.eliminar_pieza(pieza_id)
+
+
+class ReferenciaRedEntrada(BaseModel):
+    url: str = Field(..., min_length=1)
+    nombre: str = Field(default="")
+    etiquetas: list[str] = Field(default_factory=list)
+    notas: str = Field(default="")
+
+
+@app.get("/api/diseno/tendencias")
+def buscar_tendencias_diseno(q: str = "", categoria: str = "todas", limite: int = 12) -> dict[str, Any]:
+    """Busca tendencias de diseno y marketing con fuente y fecha reales."""
+    return tendencias_redes.buscar_tendencias(consulta=q, categoria=categoria, limite=limite)
+
+
+@app.get("/api/diseno/referencias-redes")
+def listar_referencias_redes_diseno(plataforma: str | None = None) -> dict[str, Any]:
+    """Lista las referencias de canales y paginas de redes sociales."""
+    return {"referencias": tendencias_redes.listar_referencias_redes(plataforma=plataforma)}
+
+
+@app.post("/api/diseno/referencias-redes", status_code=201)
+def crear_referencia_red_diseno(datos: ReferenciaRedEntrada) -> dict[str, Any]:
+    """Guarda un canal o pagina de red social por URL."""
+    return {
+        "referencia": tendencias_redes.crear_referencia_red(
+            url=datos.url,
+            nombre=datos.nombre,
+            etiquetas=datos.etiquetas,
+            notas=datos.notas,
+        )
+    }
+
+
+@app.delete("/api/diseno/referencias-redes/{referencia_id}")
+def eliminar_referencia_red_diseno(referencia_id: int) -> dict[str, Any]:
+    """Elimina una referencia de red social."""
+    return tendencias_redes.eliminar_referencia_red(referencia_id)
 
 
 @app.get("/api/diseno/activos")

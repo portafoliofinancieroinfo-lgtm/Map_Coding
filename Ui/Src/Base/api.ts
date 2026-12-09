@@ -17,6 +17,7 @@ import type {
   MotorMcp,
   PiezaGuardada,
   PlantillaEstudio,
+  ReferenciaRedSocial,
   ReferenteWeb,
   RespuestaAsistente,
   RespuestaAuditoria,
@@ -38,6 +39,7 @@ import type {
   RespuestaProveedoresCodigo,
   RespuestaRepurposing,
   RespuestaTareas,
+  RespuestaTendencias,
   ResultadoContrasteWcag,
   ResultadoElegirCarpeta,
   ResultadoExportarFramework,
@@ -349,6 +351,53 @@ export function exportarTemplateFramework(
   return enviarJson<ResultadoExportarFramework>(
     `/api/templates-extraidos/${templateId}/exportar`,
     { framework }
+  );
+}
+
+export function buscarTendenciasDiseno(
+  q = "",
+  categoria: "todas" | "diseno" | "marketing" = "todas",
+  limite = 12
+): Promise<ResultadoApi<RespuestaTendencias>> {
+  const params = new URLSearchParams({
+    q: q.trim(),
+    categoria,
+    limite: String(limite),
+  });
+  return llamarApi<RespuestaTendencias>(`/api/diseno/tendencias?${params.toString()}`);
+}
+
+export async function listarReferenciasRedes(
+  plataforma?: string
+): Promise<ResultadoApi<ReferenciaRedSocial[]>> {
+  const sufijo = plataforma?.trim()
+    ? `?plataforma=${encodeURIComponent(plataforma.trim())}`
+    : "";
+  const res = await llamarApi<{ referencias: ReferenciaRedSocial[] }>(
+    `/api/diseno/referencias-redes${sufijo}`
+  );
+  return transformar(res, (crudo) => (Array.isArray(crudo.referencias) ? crudo.referencias : []));
+}
+
+export async function crearReferenciaRed(entrada: {
+  url: string;
+  nombre?: string;
+  etiquetas?: string[];
+  notas?: string;
+}): Promise<ResultadoApi<ReferenciaRedSocial>> {
+  const res = await enviarJson<{ referencia: ReferenciaRedSocial }>(
+    "/api/diseno/referencias-redes",
+    entrada
+  );
+  return transformar(res, (crudo) => crudo.referencia);
+}
+
+export function eliminarReferenciaRed(
+  referenciaId: number
+): Promise<ResultadoApi<{ eliminada: boolean; id: number }>> {
+  return llamarApi<{ eliminada: boolean; id: number }>(
+    `/api/diseno/referencias-redes/${referenciaId}`,
+    { method: "DELETE" }
   );
 }
 

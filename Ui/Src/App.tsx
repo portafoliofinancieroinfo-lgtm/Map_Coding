@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Sparkles,
   Sliders,
+  TrendingUp,
 } from "lucide-react";
 import {
   actualizarReferente,
@@ -67,6 +68,7 @@ import { Asistente } from "./Modulos/Asistente/Asistente";
 import { Auditoria } from "./Modulos/Auditoria/Auditoria";
 import { Codigo } from "./Modulos/Codigo/Codigo";
 import { EntornoBackend } from "./Modulos/Codigo/EntornoBackend";
+import { TendenciasRedes } from "./Modulos/Diseno/TendenciasRedes";
 import { Flujos } from "./Modulos/Flujos/Flujos";
 import { ComponentesUi } from "./Modulos/Frontend/ComponentesUi";
 import { LandingsUi } from "./Modulos/Frontend/LandingsUi";
@@ -106,8 +108,8 @@ const SUITES_ESTUDIO: Array<{
   {
     id: "diseno_marketing",
     etiqueta: "3. Diseño y Marketing",
-    descripcion: "Lienzo, diseños, clips verticales, Kanban y publicación",
-    vistas: ["lienzo", "plantillas", "medialab", "flujos", "publicacion"],
+    descripcion: "Lienzo, diseños, clips verticales, tendencias, Kanban y publicación",
+    vistas: ["lienzo", "plantillas", "medialab", "flujos", "publicacion", "tendencias_redes"],
     vistaDefecto: "lienzo",
     icono: Palette,
   },
@@ -211,6 +213,13 @@ const ELEMENTOS_NAV: Array<{
     etiqueta: "Publicar en redes",
     subtitulo: "Prueba o envía tus publicaciones y clips a tus canales conectados.",
     icono: Send,
+  },
+  {
+    id: "tendencias_redes",
+    suite: "diseno_marketing",
+    etiqueta: "Tendencias y Redes",
+    subtitulo: "Busca tendencias con fuente y fecha, y guarda canales de redes por URL.",
+    icono: TrendingUp,
   },
   {
     id: "codigo",
@@ -792,6 +801,10 @@ export function App() {
 
           <div hidden={vista !== "publicacion"}>
             <Publicacion />
+          </div>
+
+          <div hidden={vista !== "tendencias_redes"}>
+            <TendenciasRedes />
           </div>
 
           <div hidden={vista !== "auditoria"}>

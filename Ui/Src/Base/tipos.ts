@@ -11,6 +11,7 @@ export type VistaEstudio =
   | "medialab"
   | "flujos"
   | "publicacion"
+  | "tendencias_redes"
   | "codigo"
   | "auditoria"
   | "entorno";
@@ -164,6 +165,33 @@ export interface ResultadoExportarFramework {
   instrucciones: string[];
   licencia: string;
   fuente_url: string;
+}
+
+export interface ResultadoTendencia {
+  titulo: string;
+  url: string;
+  fuente: string;
+  categoria: "diseno" | "marketing" | string;
+  fecha: string;
+  resumen: string;
+}
+
+export interface RespuestaTendencias {
+  consulta: string;
+  categoria: string;
+  resultados: ResultadoTendencia[];
+  fuentes_consultadas: string[];
+  errores_fuentes: string[];
+}
+
+export interface ReferenciaRedSocial {
+  id: number;
+  nombre: string;
+  url: string;
+  plataforma: string;
+  etiquetas: string[];
+  notas: string;
+  creado_en: string;
 }
 
 export interface TareaFlujo {
