@@ -1,3 +1,0 @@
-.disenos-vista { display: flex; height: 64px; border-radius: var(--radio-control); overflow: hidden; border: var(--borde-oscuro); }
-.disenos-vista > span { flex: 1; }
-.disenos-lista { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; color: var(--color-texto-frio); }

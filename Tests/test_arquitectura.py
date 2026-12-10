@@ -2,6 +2,7 @@
 
 import ast
 from pathlib import Path
+import re
 
 RAIZ = Path(__file__).resolve().parent.parent
 CARPETAS_PROHIBIDAS = {"utils", "helpers", "common", "misc"}
@@ -63,3 +64,31 @@ def test_modulos_no_se_importan_entre_si() -> None:
                 assert partes[1] == modulo_actual, (
                     f"{archivo} importa al modulo hermano {partes[1]} ({mod})"
                 )
+
+
+def test_ui_base_no_importa_modulos() -> None:
+    """Ui/Src/Base/ nunca debe importar nada desde Ui/Src/Modulos/."""
+    carpeta_base = RAIZ / "Ui" / "Src" / "Base"
+    patron_import = re.compile(
+        r"""(?:import\s+[^;]*?\s+from\s+|import\s*\(\s*|export\s+[^;]*?\s+from\s+)['"]([^'"]+)['"]"""
+    )
+    archivos = list(carpeta_base.rglob("*.ts")) + list(carpeta_base.rglob("*.tsx"))
+    assert archivos, "No se encontraron archivos TS/TSX en Ui/Src/Base"
+    for archivo in archivos:
+        contenido = archivo.read_text(encoding="utf-8")
+        for ruta_imp in patron_import.findall(contenido):
+            assert "../Modulos" not in ruta_imp and "/Modulos/" not in ruta_imp, (
+                f"{archivo} viola la frontera unidireccional importando {ruta_imp}"
+            )
+
+
+def test_auditoria_ui_estatica_sin_regresiones() -> None:
+    """Verifica que los checks estaticos de UI externa pasen sin regresiones."""
+    from Modulos.Auditoria import auditor_ui_externa
+
+    checks = auditor_ui_externa.auditar_ui_proyecto(RAIZ)
+    por_nombre = {c["nombre"]: c for c in checks}
+    esperados = ("ui_css_muerto", "ui_duplicados_jsx", "ui_paridad_estilos", "ui_usos_componentes")
+    assert set(esperados) <= set(por_nombre)
+    for nombre in esperados:
+        assert por_nombre[nombre]["ok"] is True, f"{nombre} fallo: {por_nombre[nombre].get('detalle')}"

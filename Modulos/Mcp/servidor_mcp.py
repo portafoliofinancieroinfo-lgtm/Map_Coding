@@ -1,85 +1,19 @@
-"""Registro de herramientas MCP y despachador JSON-RPC stdio ligero para Map_Studio."""
+"""Registro de herramientas MCP y despachador JSON-RPC stdio ligero para Map_Coding."""
 
-import importlib.util
 import json
-import shutil
 import sys
 import time
 from typing import Any, Callable
 
-from Backend import base_datos, cola_gpu, rutas
-from Backend.configuracion import MODELO_REDACCION_DEFECTO
+from Backend import base_datos, rutas
 
 EjecutorMcp = Callable[[dict[str, Any]], dict[str, Any]]
 _EJECUTORES_REGISTRADOS: dict[str, EjecutorMcp] = {}
 
 _CATALOGO_HERRAMIENTAS_MCP: list[dict[str, Any]] = [
     {
-        "nombre": "listar_plantillas",
-        "modulo": "diseno",
-        "escritura": False,
-        "descripcion": "Lista las plantillas JSON disponibles en Plantillas/.",
-        "parametros": {},
-        "inputSchema": {
-            "type": "object",
-            "properties": {},
-            "required": [],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "nombre": "exportar_pieza",
-        "modulo": "diseno",
-        "escritura": True,
-        "descripcion": "Compila una plantilla HTML con tokens M13 y la exporta a PNG o WebP.",
-        "parametros": {
-            "plantilla_codigo": "string",
-            "formato": "4:5|9:16|16:9|landing",
-            "titular": "string",
-            "subtitulo": "string (opcional)",
-            "cta": "string (opcional)",
-            "tipo_imagen": "png|webp",
-        },
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "plantilla_codigo": {"type": "string"},
-                "formato": {"type": "string", "enum": ["4:5", "9:16", "16:9", "landing"], "default": "4:5"},
-                "titular": {"type": "string"},
-                "subtitulo": {"type": "string"},
-                "cta": {"type": "string"},
-                "tipo_imagen": {"type": "string", "enum": ["png", "webp"], "default": "png"},
-            },
-            "required": ["titular"],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "nombre": "generar_copy_marca",
-        "modulo": "diseno",
-        "escritura": True,
-        "descripcion": "Genera copy estructurado para una pieza grafica usando Ollama local.",
-        "parametros": {
-            "tema": "string",
-            "formato": "4:5|9:16|16:9|landing",
-            "tono": "string",
-            "modelo": "string (opcional)",
-        },
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "tema": {"type": "string"},
-                "formato": {"type": "string", "enum": ["4:5", "9:16", "16:9", "landing"], "default": "4:5"},
-                "tono": {"type": "string", "default": "directo"},
-                "modelo": {"type": "string", "default": MODELO_REDACCION_DEFECTO},
-            },
-            "required": ["tema"],
-            "additionalProperties": False,
-        },
-    },
-    {
         "nombre": "analizar_referente",
-        "modulo": "diseno",
+        "modulo": "referentes",
         "escritura": False,
         "descripcion": "Escanea un referente web registrado y extrae su resumen de tokens.",
         "parametros": {"referente_id": "integer"},
@@ -91,46 +25,15 @@ _CATALOGO_HERRAMIENTAS_MCP: list[dict[str, Any]] = [
         },
     },
     {
-        "nombre": "planificar_repurposing",
-        "modulo": "diseno",
-        "escritura": True,
-        "descripcion": "Crea tarjetas Kanban de repurposing para multiples canales.",
-        "parametros": {"tema": "string", "canales": "list[string] (opcional)"},
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "tema": {"type": "string"},
-                "canales": {"type": "array", "items": {"type": "string"}},
-            },
-            "required": ["tema"],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "nombre": "estado_multimedia",
-        "modulo": "general",
-        "escritura": False,
-        "descripcion": "Informa disponibilidad de FFmpeg, Faster-Whisper y cola_gpu.",
-        "parametros": {},
-        "inputSchema": {
-            "type": "object",
-            "properties": {},
-            "required": [],
-            "additionalProperties": False,
-        },
-    },
-    {
         "nombre": "generar_app_estructurada",
         "modulo": "codigo",
         "escritura": True,
-        "descripcion": "Genera una app con arquitectura modular (Api -> Modulos -> Backend) enriquecida por IA.",
+        "descripcion": "Genera una app con arquitectura modular (Api -> Modulos -> Backend).",
         "parametros": {
             "nombre": "string",
             "ruta_destino": "string (ruta absoluta)",
             "arquetipo": "fullstack-modular|api-fastapi-modular|landing-react-ts",
             "descripcion": "string",
-            "proveedor": "ollama|gemini|claude (opcional)",
-            "modelo": "string (opcional)",
         },
         "inputSchema": {
             "type": "object",
@@ -139,33 +42,8 @@ _CATALOGO_HERRAMIENTAS_MCP: list[dict[str, Any]] = [
                 "ruta_destino": {"type": "string"},
                 "arquetipo": {"type": "string", "enum": ["fullstack-modular", "api-fastapi-modular", "landing-react-ts"], "default": "fullstack-modular"},
                 "descripcion": {"type": "string"},
-                "proveedor": {"type": "string", "enum": ["ollama", "gemini", "claude"], "default": "ollama"},
-                "modelo": {"type": "string"},
             },
             "required": ["nombre", "ruta_destino"],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "nombre": "consultar_ia_codigo",
-        "modulo": "codigo",
-        "escritura": False,
-        "descripcion": "Consulta un proveedor de IA (ollama, gemini o claude) con un prompt de codigo.",
-        "parametros": {
-            "proveedor": "ollama|gemini|claude",
-            "prompt": "string",
-            "modelo": "string (opcional)",
-            "sistema": "string (opcional)",
-        },
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "proveedor": {"type": "string", "enum": ["ollama", "gemini", "claude"], "default": "ollama"},
-                "prompt": {"type": "string"},
-                "modelo": {"type": "string"},
-                "sistema": {"type": "string"},
-            },
-            "required": ["prompt"],
             "additionalProperties": False,
         },
     },
@@ -173,18 +51,14 @@ _CATALOGO_HERRAMIENTAS_MCP: list[dict[str, Any]] = [
         "nombre": "auditar_estudio",
         "modulo": "codigo",
         "escritura": False,
-        "descripcion": "Ejecuta la auto-auditoria: tests, fronteras, salud de datos y build de la Ui.",
+        "descripcion": "Ejecuta la auto-auditoria: tests, fronteras, salud de datos, cohesion y build de la Ui.",
         "parametros": {
             "incluir_ui": "boolean (opcional)",
-            "analizar_con_ia": "boolean (opcional)",
-            "proveedor": "string (opcional)",
         },
         "inputSchema": {
             "type": "object",
             "properties": {
                 "incluir_ui": {"type": "boolean", "default": True},
-                "analizar_con_ia": {"type": "boolean", "default": False},
-                "proveedor": {"type": "string", "enum": ["ollama", "gemini", "claude"], "default": "ollama"},
             },
             "required": [],
             "additionalProperties": False,
@@ -194,43 +68,16 @@ _CATALOGO_HERRAMIENTAS_MCP: list[dict[str, Any]] = [
         "nombre": "analizar_app_automatico",
         "modulo": "codigo",
         "escritura": False,
-        "descripcion": "Modo Automatico: escanea una app (o Map_Studio), detecta stack, faltantes, mejoras y alcance.",
+        "descripcion": "Modo Automatico: escanea una app (o Map_Coding), detecta stack, faltantes, mejoras y alcance.",
         "parametros": {
             "ruta_app": "string (opcional)",
-            "proveedor": "ollama|gemini|claude (opcional)",
-            "usar_ia": "boolean (opcional)",
         },
         "inputSchema": {
             "type": "object",
             "properties": {
                 "ruta_app": {"type": "string"},
-                "proveedor": {"type": "string", "enum": ["ollama", "gemini", "claude"], "default": "ollama"},
-                "usar_ia": {"type": "boolean", "default": True},
             },
             "required": [],
-            "additionalProperties": False,
-        },
-    },
-    {
-        "nombre": "ejecutar_swarm_codigo",
-        "modulo": "codigo",
-        "escritura": True,
-        "descripcion": "Modo Swarm: planifica y ejecuta subtareas en paralelo asignando el proveedor de IA mas adecuado.",
-        "parametros": {
-            "objetivo": "string",
-            "ruta_app": "string (opcional)",
-            "plan": "list[object] (opcional)",
-            "ejecutar_ia": "boolean (opcional)",
-        },
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "objetivo": {"type": "string"},
-                "ruta_app": {"type": "string"},
-                "plan": {"type": "array", "items": {"type": "object"}},
-                "ejecutar_ia": {"type": "boolean", "default": True},
-            },
-            "required": ["objetivo"],
             "additionalProperties": False,
         },
     },
@@ -331,29 +178,29 @@ _NUCLEO_OLLAMA = (
     "explorar_proyecto",
     "leer_archivo_proyecto",
     "editar_archivo_proyecto",
+    "generar_mapa_proyecto",
     "analizar_app_automatico",
     "auditar_estudio",
-    "listar_plantillas",
-    "generar_copy_marca",
-    "exportar_pieza",
-    "planificar_repurposing",
+    "analizar_referente",
+    "generar_app_estructurada",
+    "obtener_config_mcp_clientes",
 )
 
 _MOTORES_MCP_DEFINICION: tuple[dict[str, str], ...] = (
     {
         "id": "codigo",
-        "nombre": "Codigo y archivos",
-        "descripcion": "Exploracion, lectura y edicion con diff de proyectos, auditoria y generacion de apps.",
+        "nombre": "Codigo, cartografia y auditoria",
+        "descripcion": "Exploracion, lectura y edicion con diff de proyectos, cartografia, auditoria y generacion de apps.",
     },
     {
-        "id": "diseno",
-        "nombre": "Diseno y plantillas",
-        "descripcion": "Plantillas JSON, render PNG/WebP, copy de marca, referentes y repurposing.",
+        "id": "referentes",
+        "nombre": "Referentes y Front",
+        "descripcion": "Escaneo y extraccion de tokens y componentes desde referentes web.",
     },
     {
         "id": "general",
-        "nombre": "Multimedia y utilidades",
-        "descripcion": "Estado multimedia (FFmpeg/Whisper) y configuracion MCP para clientes externos.",
+        "nombre": "Utilidades MCP",
+        "descripcion": "Configuracion MCP para clientes externos (Antigravity, Claude, Gemini CLI).",
     },
 )
 
@@ -563,34 +410,24 @@ def listar_auditoria_herramientas(limite: int = 50) -> list[dict[str, Any]]:
     return salida
 
 
+def obtener_snippets_mcp() -> dict[str, Any]:
+    """Devuelve snippets de configuracion MCP para clientes externos."""
+    entrada = {
+        "command": sys.executable,
+        "args": ["-m", "Api.mcp_stdio"],
+        "cwd": str(rutas.RAIZ),
+    }
+    return {
+        "gemini_cli": {"mcpServers": {"map_coding": entrada}},
+        "claude_desktop": {"mcpServers": {"map_coding": entrada}},
+    }
+
+
 def _ejecutor_base_local(nombre: str, argumentos: dict[str, Any]) -> dict[str, Any] | None:
     """Resuelve herramientas que solo dependen de Backend/ sin importar otros Modulos."""
-    if nombre == "listar_plantillas":
-        carpeta = rutas.PLANTILLAS
-        if not carpeta.exists():
-            return {"ok": True, "plantillas": []}
-        plantillas: list[dict[str, Any]] = []
-        for archivo in sorted(carpeta.glob("*.json")):
-            try:
-                contenido = json.loads(archivo.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                continue
-            contenido.setdefault("codigo", archivo.stem)
-            contenido["archivo"] = archivo.name
-            plantillas.append(contenido)
-        return {"ok": True, "plantillas": plantillas}
-
-    if nombre == "estado_multimedia":
-        ruta_ffmpeg = shutil.which("ffmpeg")
-        whisper_ok = importlib.util.find_spec("faster_whisper") is not None
-        return {
-            "ok": True,
-            "ffmpeg_disponible": ruta_ffmpeg is not None,
-            "ruta_ffmpeg": ruta_ffmpeg,
-            "faster_whisper_disponible": whisper_ok,
-            "motor_gpu_activo": cola_gpu.cola_gpu.motor_activo,
-        }
-
+    _ = argumentos
+    if nombre == "obtener_config_mcp_clientes":
+        return {"ok": True, **obtener_snippets_mcp()}
     return None
 
 
@@ -682,7 +519,7 @@ def manejar_mensaje_mcp(
             "result": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "map_studio_mcp", "version": "0.1.0"},
+                "serverInfo": {"name": "map_coding_mcp", "version": "0.1.0"},
             },
         }
 

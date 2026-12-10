@@ -112,8 +112,8 @@ def _check_ui() -> tuple[bool, str]:
     ui = rutas.RAIZ / "Ui"
     if not (ui / "package.json").exists():
         return False, "No existe Ui/package.json."
-    ok, salida = _correr("npm run build", ui, TIMEOUT_UI, shell=True)
-    return ok, "Build de Ui OK." if ok else salida
+    ok, salida = _correr("npm run lint && npm run build", ui, TIMEOUT_UI, shell=True)
+    return ok, "Lint y build de Ui OK." if ok else salida
 
 
 def _check_cohesion_y_poda() -> tuple[bool, str]:

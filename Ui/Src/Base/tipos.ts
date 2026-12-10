@@ -1,9 +1,7 @@
 export type VistaEstudio =
-  | "inicio"
   | "documentacion"
   | "front"
-  | "back"
-  | "marketing";
+  | "back";
 
 export type SuiteEstudio =
   | "chats"

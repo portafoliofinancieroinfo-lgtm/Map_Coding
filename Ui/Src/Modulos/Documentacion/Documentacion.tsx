@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { BookOpen, RefreshCw } from "lucide-react";
 import { obtenerArchivosDocumentacion } from "../../Base/api";
 import type { ArchivoDocumentacion } from "../../Base/tipos";
-import { MarkdownChat } from "../Asistente/-markdown";
+import { MarkdownChat } from "./MarkdownDoc";
 import { Auditoria } from "../Auditoria/Auditoria";
 
 // Referencias externas de documentacion: estandares y guias abiertas, no dependen del backend.

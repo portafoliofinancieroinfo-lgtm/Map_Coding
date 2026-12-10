@@ -1,88 +1,66 @@
-# Map_Studio
+# Map_Coding
 
-Estudio local autocontenido de diseno, generacion y automatizacion de piezas graficas, landings y multimedia.
+Pilar de **Documentacion, Front y Back** de la familia Maps (evolucion especializada de `Map_Studio` / `Map_editor`).
 
-Stack: Python + FastAPI (`Api/servidor.py`), SQLite (`Datos/map_studio.db`, esquema en `Backend/esquema.sql`) y React 19 / TypeScript / Vite (`Ui/`).
+Stack: Python + FastAPI (`Api/servidor.py`), SQLite (`Datos/map_studio.db`, esquema en `Backend/esquema.sql`), servidor MCP (`Modulos/Mcp/servidor_mcp.py`) y React 19 / TypeScript / Vite (`Ui/`).
+
+## Familia Maps
+
+- **Map_Coding** (este repositorio): Documentacion viva, Auto-Auditoria, Referentes web, Templates multi-framework, Design Tokens WCAG, Inspector visual en vivo (`CAMBIOS MAPA`), Catalogo vivo, Cartografia Front-API-Back-SQL y servidor MCP.
+- **Map_Chat** (`http://127.0.0.1:4317`): Chat agentico multi-turno, proveedores IA (Ollama, Gemini, Claude), Tool Calling y `/swarm`.
+- **Map_Marketing** (`http://127.0.0.1:8766`): Tendencias, Estudio Visual IA, Lienzo grafico, Clips verticales, Kanban y Publicacion.
 
 ## Vision general
 
-La interfaz tiene `Inicio` y cuatro modulos:
+La interfaz consolida 3 espacios principales en `Ui/Src/App.tsx`:
 
-1. **Chats y Agentes**: chat multi-turno persistente con streaming SSE y Tool Calling, comandos `/auto`, `/auto_mejora`, `/plan`, `/swarm`, proveedores IA (Ollama, Gemini, Claude) y servidor MCP.
-2. **Frontend y UI**: referentes (carpeta local, git, URL publica con Playwright), Design Tokens con verificador WCAG 2.1 y exportacion CSS/Tailwind, playground y constructor de landings.
-3. **Diseno y Marketing**: lienzo grafico, Brand Kits, Media Lab (FFmpeg, Faster-Whisper, encuadre 9:16), Kanban y calendario editorial, publicacion multi-canal (simulacion por defecto).
-4. **Backend y Codigo**: generador de apps, inspector automatico, explorador de codigo de solo lectura, auto-auditoria, inspector SQLite y diagnostico de entorno.
+1. **Documentacion** (`documentacion`, vista inicial): visor vivo de contratos en `Documentacion/`, Auto-Auditoria del estudio y auditoria tecnica de UI propia o externa (CSS muerto, duplicados JSX, paridad de estilos, uso de componentes frente a HTML crudo y proporciones responsive).
+2. **Front** (`front`): referentes web (carpeta local, Git, URL publica con Playwright), templates extraidas exportables a HTML/CSS, React, Vue y Svelte, Design Tokens con verificador WCAG 2.1, Componentes UI (Playground, **Inspector visual en vivo** mediante proxy `localhost` mismo-origen con marcadores `#n` y copia de `CAMBIOS MAPA` al portapapeles, y **Catalogo vivo** de objetos y pantallas sincronizado por hash con los archivos origen) y constructor de landings.
+3. **Back** (`back`): generador determinista de apps por arquetipo, diagnostico automatico de proyectos, explorador en solo lectura con **Cartografia Front-API-Back-SQL** (cacheada en SQLite y conectada a MCP, con boton para copiar contexto al portapapeles para Antigravity / Claude / Map_Chat), comparador de referentes de arquitectura e inspector de entorno y base de datos SQLite.
 
 ## Arquitectura
 
-Flujo unidireccional: `Api/ -> Modulos/ -> Backend/` y `Ui/ -> Api/` (HTTP/JSON en `127.0.0.1:8765`).
+Flujo unidireccional estricto: `Api/ -> Modulos/ -> Backend/` y `Ui/ -> Api/` (HTTP/JSON en `127.0.0.1:8765`).
 
 - `Backend/`: rutas, SQLite, cola GPU, colores, formatos y configuracion. Nunca importa `Modulos/`, `Api/` ni `Ui/`.
-- `Modulos/`: paquetes independientes que no se importan entre si (`Auditoria`, `Codigo`, `Diseno`, `Flujos`, `Ia`, `Mcp`, `Multimedia`, `Publicacion`, `Redaccion`, `Referentes`, `Render`).
+- `Modulos/`: paquetes independientes que no se importan entre si (`Auditoria`, `Codigo`, `Mcp`, `Referentes`).
 - Carpetas genericas prohibidas: `utils`, `helpers`, `common`, `misc`.
 
 Las fronteras se validan en `Tests/test_arquitectura.py`. Detalle completo en [Documentacion/1_PROGRAMA.md](Documentacion/1_PROGRAMA.md).
 
-## Requisitos previos
-
-- Python 3.12 y Node.js 22 (npm).
-- Opcionales: FFmpeg, Playwright Chromium, Ollama (`http://127.0.0.1:11434`, modelo por defecto `qwen2.5:7b`), n8n (`http://localhost:5678`), Docker.
-
-## Instalacion y configuracion
+## Instalacion y ejecucion
 
 ```
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r Backend/requirements.txt
-cd Ui
-npm ci
+cd Ui && npm ci
 ```
 
-Copia `.env.example` a `.env` y completa solo lo que necesites (`META_*`, `WA_*`, `YOUTUBE_ACCESS_TOKEN`, `TIKTOK_ACCESS_TOKEN`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `N8N_WEBHOOK_URL`). Nunca versiones `.env` ni `Datos/`.
-
-## Modos de ejecucion
-
-- **Desarrollo**: `Arrancar.bat` (crea `.venv` si falta, levanta uvicorn con `--reload` en 8765 y Vite en 5173 con proxy `/api`).
+- **Desarrollo**: `Arrancar.bat` (levanta uvicorn con `--reload` en `8765` y Vite en `5173` con proxy `/api`).
 - **Manual**:
   ```
   .venv\Scripts\python.exe -m uvicorn Api.servidor:app --host 127.0.0.1 --port 8765
   cd Ui && npm run dev
   ```
-- **Produccion local (Windows)**: `npm run build` en `Ui/` y abrir `Abrir Map_Studio.exe`; sirve `Ui/dist` en `http://127.0.0.1:8765`.
-- **MCP por stdio**: `.venv\Scripts\python.exe -m Api.mcp_stdio`.
-
-## Docker
-
-```
-docker build -t map-studio .
-docker build --build-arg INSTALL_PLAYWRIGHT=0 -t map-studio:ligero .
-docker run -d --name map-studio -p 8765:8765 -v map_studio_datos:/app/Datos --env-file .env map-studio
-```
-
-Abre `http://localhost:8765`. El volumen `/app/Datos` conserva la base SQLite. La imagen ligera omite Chromium (no hay referentes por URL publica). El contenedor corre como usuario no root y tiene `HEALTHCHECK` sobre `/api/salud`. El servidor solo acepta los hosts `localhost` y `127.0.0.1`.
+- **MCP por stdio**: `.venv\Scripts\python.exe -m Api.mcp_stdio` (9 herramientas registradas para Antigravity, Claude o Gemini CLI).
 
 ## Verificacion y pruebas
 
 ```
-pip install -r Backend/requirements-dev.txt
 .venv\Scripts\python.exe -m ruff check Api Backend Modulos Tests
+.venv\Scripts\python.exe -m compileall -q Api Backend Modulos
 .venv\Scripts\python.exe -m pytest --cov --cov-report=term-missing
-cd Ui && npm run lint && npm run build
+cd Ui && npm run lint && npm run typecheck && npm run build
 ```
-
-- CI: `.github/workflows/ci.yml` corre lint, pruebas con cobertura y build de la UI en cada push y pull request.
-
-- Salud: `GET http://127.0.0.1:8765/api/salud`.
-- Auto-auditoria (pytest, fronteras, integridad SQLite, build UI): `/api/auditoria/ejecutar`.
 
 ## Estructura
 
 ```
 Api/            FastAPI, rutas HTTP y MCP stdio
-Backend/        Nucleo: rutas, SQLite, cola GPU, configuracion
-Modulos/        Paquetes funcionales independientes
-Plantillas/     Plantillas de diseno
+Backend/        Nucleo: rutas, SQLite, configuracion
+Modulos/        Auditoria, Codigo, Mcp, Referentes
 Documentacion/  Documentacion del programa
 Tests/          Pruebas y validacion de arquitectura
-Ui/             React + TypeScript + Vite
+Ui/             React + TypeScript + Vite (Documentacion, Front, Back)
 Datos/          Datos locales (no versionar)
 ```

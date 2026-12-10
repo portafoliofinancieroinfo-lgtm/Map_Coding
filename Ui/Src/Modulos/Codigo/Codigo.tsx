@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   ArrowRight,
+  Copy,
   Cpu,
   Database,
   FileCode2,
@@ -9,7 +10,6 @@ import {
   FolderGit2,
   FolderTree,
   Layers,
-  MessageSquare,
   Network,
   RefreshCw,
   Route,
@@ -32,7 +32,6 @@ import {
 } from "../../Base/preferencias";
 import type {
   ArquetipoApp,
-  BorradorChat,
   EntradaArbolProyecto,
   EstadoConexionMapa,
   ProveedorCodigo,
@@ -66,12 +65,9 @@ function claseImpacto(impacto: string): string {
   return "";
 }
 
-interface PropsCodigo {
-  onEnviarAlChat?: (borrador: BorradorChat) => void;
-}
-
-export function Codigo({ onEnviarAlChat }: PropsCodigo) {
+export function Codigo() {
   const [subPestana, setSubPestana] = useState<SubPestanaCodigo>("motores");
+  const [avisoCopiado, setAvisoCopiado] = useState<string | null>(null);
 
   const [arquetipos, setArquetipos] = useState<ArquetipoApp[]>([]);
   const [proveedorActivo, setProveedorActivo] = useState<ProveedorCodigo>(() =>
@@ -152,8 +148,17 @@ export function Codigo({ onEnviarAlChat }: PropsCodigo) {
     }
   }
 
-  function manejarEnviarMapaAlChat() {
-    if (!resultadoMapa || !onEnviarAlChat) return;
+  async function copiarTextoContexto(texto: string) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setAvisoCopiado("Copiado para Antigravity / Claude / Map_Chat");
+    } catch {
+      setAvisoCopiado("No se pudo acceder al portapapeles del navegador.");
+    }
+  }
+
+  function manejarCopiarMapaParaIA() {
+    if (!resultadoMapa) return;
     const conexionesVisibles =
       estadoFiltroMapa === "todas"
         ? resultadoMapa.conexiones
@@ -193,11 +198,7 @@ export function Codigo({ onEnviarAlChat }: PropsCodigo) {
 
     lineas.push("", "Analiza este mapa e indícame qué acciones o correcciones priorizar.");
 
-    onEnviarAlChat({
-      objetivo: lineas.join("\n"),
-      ruta_app: resultadoMapa.ruta_app || rutaExplorar || undefined,
-      modo: "agente",
-    });
+    void copiarTextoContexto(lineas.join("\n"));
   }
 
   async function cargarDatosCodigo() {
@@ -279,11 +280,10 @@ export function Codigo({ onEnviarAlChat }: PropsCodigo) {
       : `Mejorar y completar faltantes de ${resultadoAuto.nombre_app}`;
 
     const rutaDestinoSwarm = resultadoAuto.ruta_app || rutaAuto;
-    onEnviarAlChat?.({
-      objetivo: `/swarm ${objetivoCompuesto}`,
-      ruta_app: rutaDestinoSwarm || undefined,
-      modo: "swarm",
-    });
+    const texto = rutaDestinoSwarm
+      ? `/swarm ${objetivoCompuesto}\nProyecto: ${rutaDestinoSwarm}`
+      : `/swarm ${objetivoCompuesto}`;
+    void copiarTextoContexto(texto);
   }
 
   return (
@@ -547,7 +547,7 @@ export function Codigo({ onEnviarAlChat }: PropsCodigo) {
                   onClick={pasarAlcanceASwarm}
                 >
                   <Network size={15} />
-                  <span>Pasar alcance al Modo /swarm</span>
+                  <span>Copiar alcance /swarm para IA</span>
                   <ArrowRight size={15} />
                 </button>
               </div>
@@ -784,17 +784,16 @@ export function Codigo({ onEnviarAlChat }: PropsCodigo) {
                       {resultadoMapa.filtro ? ` · Filtro: "${resultadoMapa.filtro}"` : ""}
                     </span>
                   </div>
-                  {onEnviarAlChat && (
-                    <button
-                      type="button"
-                      className="boton-primario"
-                      onClick={manejarEnviarMapaAlChat}
-                    >
-                      <MessageSquare size={14} />
-                      <span>Enviar contexto al Chat</span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="boton-primario"
+                    onClick={manejarCopiarMapaParaIA}
+                  >
+                    <Copy size={14} />
+                    <span>Copiar contexto para IA</span>
+                  </button>
                 </div>
+                {avisoCopiado && <Aviso tipo="exito">{avisoCopiado}</Aviso>}
 
                 <div className="mapa-resumen-grid">
                   <div className="mapa-metrica">

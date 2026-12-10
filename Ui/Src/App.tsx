@@ -3,34 +3,17 @@ import {
   BookOpen,
   Code2,
   Compass,
-  Megaphone,
-  MessageSquareText,
+  ExternalLink,
   Palette,
-  Power,
   RefreshCw,
   Sparkles,
-  Loader2,
 } from "lucide-react";
 import {
   actualizarReferente,
   analizarReferente,
   crearReferente,
-  crearTareaFlujo,
-  detenerMotorIA,
-  eliminarTareaFlujo,
-  generarPlantillaDesdeReferente,
-  iniciarMotorIA,
-  moverTareaFlujo,
-  obtenerMotoresIA,
-  obtenerPlantillas,
-  obtenerProveedoresCodigo,
   obtenerReferentes,
   obtenerSalud,
-  obtenerTareasFlujo,
-  planificarRepurposing,
-  type MotorIA,
-  type RespuestaGenerarPlantillaReferente,
-  type ResultadoApi,
 } from "./Base/api";
 import {
   aplicarTemaEstudio,
@@ -38,33 +21,19 @@ import {
   type TemaEstudio,
 } from "./Base/preferencias";
 import type {
-  BorradorChat,
-  EstadoKanban,
-  PiezaActiva,
-  PlantillaEstudio,
   ReferenteWeb,
-  RespuestaProveedoresCodigo,
   SaludServidor,
-  TareaFlujo,
   TipoReferente,
   VistaEstudio,
 } from "./Base/tipos";
-import { Asistente } from "./Modulos/Asistente/Asistente";
 import { Codigo } from "./Modulos/Codigo/Codigo";
 import { EntornoBackend } from "./Modulos/Codigo/EntornoBackend";
 import { ReferentesArquitectura } from "./Modulos/Codigo/ReferentesArquitectura";
-import { EstudioVisualIA } from "./Modulos/Diseno/EstudioVisualIA";
-import { TendenciasRedes } from "./Modulos/Diseno/TendenciasRedes";
 import { Documentacion } from "./Modulos/Documentacion/Documentacion";
-import { Flujos } from "./Modulos/Flujos/Flujos";
 import { ComponentesUi } from "./Modulos/Frontend/ComponentesUi";
 import { LandingsUi } from "./Modulos/Frontend/LandingsUi";
 import { TemplatesExtraidas } from "./Modulos/Frontend/TemplatesExtraidas";
 import { TokensUi } from "./Modulos/Frontend/TokensUi";
-import { Lienzo } from "./Modulos/Lienzo/Lienzo";
-import { MediaLab } from "./Modulos/MediaLab/MediaLab";
-import { Plantillas } from "./Modulos/Plantillas/Plantillas";
-import { Publicacion } from "./Modulos/Publicacion/Publicacion";
 import { Referentes } from "./Modulos/Referentes/Referentes";
 
 const ELEMENTOS_NAV: Array<{
@@ -73,12 +42,6 @@ const ELEMENTOS_NAV: Array<{
   subtitulo: string;
   icono: typeof Palette;
 }> = [
-  {
-    id: "inicio",
-    etiqueta: "Inicio",
-    subtitulo: "Chat Agéntico conectado a Documentación, Front, Back y Marketing.",
-    icono: MessageSquareText,
-  },
   {
     id: "documentacion",
     etiqueta: "Documentación",
@@ -97,17 +60,10 @@ const ELEMENTOS_NAV: Array<{
     subtitulo: "Proyectos y código, Arquitecturas, Entorno y Base de Datos.",
     icono: Code2,
   },
-  {
-    id: "marketing",
-    etiqueta: "Marketing",
-    subtitulo: "Tendencias y Redes, Estudio Visual IA, Lienzo, Clips, Diseños, Kanban y Publicación.",
-    icono: Megaphone,
-  },
 ];
 
 type TabFront = "referentes" | "templates" | "tokens" | "componentes" | "landings";
 type TabBack = "proyectos" | "arquitecturas" | "entorno";
-type TabMarketing = "tendencias" | "visual_ia" | "lienzo" | "clips" | "disenos" | "flujos" | "publicar";
 
 const TEMAS_ESTUDIO: Array<{
   id: TemaEstudio;
@@ -120,140 +76,38 @@ const TEMAS_ESTUDIO: Array<{
   { id: "purpura", etiqueta: "Púrpura", muestra: "linear-gradient(135deg, #12084a 50%, #a855f7 50%)" },
 ];
 
-const PIEZA_INICIAL: PiezaActiva = {
-  codigo: "m13-fusion",
-  arquetipo: "m13-fusion",
-  formato: "4:5",
-  variante: "A",
-  etiqueta: "TU MARCA",
-  titular: "Tu próxima gran idea empieza aquí",
-  subtitulo: "Cuéntalo en una frase corta y clara para que todos lo entiendan.",
-  cta: "Descubre más",
-  contraste_claro: false,
-};
-
 export function App() {
-  const [vista, setVista] = useState<VistaEstudio>("inicio");
+  const [vista, setVista] = useState<VistaEstudio>("documentacion");
   const [tabFront, setTabFront] = useState<TabFront>("referentes");
   const [tabBack, setTabBack] = useState<TabBack>("proyectos");
-  const [tabMarketing, setTabMarketing] = useState<TabMarketing>("tendencias");
-  const [pieza, setPieza] = useState<PiezaActiva>(PIEZA_INICIAL);
-  const [borradorChat, setBorradorChat] = useState<BorradorChat | null>(null);
-
-  function navegarAVista(destino: VistaEstudio) {
-    setVista(destino);
-  }
-
-  function enviarAlChat(borrador: BorradorChat) {
-    setBorradorChat(borrador);
-    setVista("inicio");
-  }
 
   const [salud, setSalud] = useState<SaludServidor>({
     estado: "cargando",
-    servicio: "Map_Studio",
+    servicio: "Map_Coding",
     motor_gpu_activo: null,
     modo_offline: true,
   });
   const [tema, setTema] = useState<TemaEstudio>(() => leerTemaEstudio());
-  const [proveedoresIA, setProveedoresIA] = useState<
-    RespuestaProveedoresCodigo["proveedores"] | null
-  >(null);
-  const [motoresIA, setMotoresIA] = useState<MotorIA[]>([]);
-  const [cargandoIA, setCargandoIA] = useState(true);
-  const [accionIA, setAccionIA] = useState<"prender" | "apagar" | null>(null);
-  const [mensajeIA, setMensajeIA] = useState<string | null>(null);
-  const [plantillas, setPlantillas] = useState<PlantillaEstudio[]>([]);
   const [referentes, setReferentes] = useState<ReferenteWeb[]>([]);
-  const [tareas, setTareas] = useState<TareaFlujo[]>([]);
   const [cargandoInicial, setCargandoInicial] = useState(true);
-  const [errorPlantillas, setErrorPlantillas] = useState<string | null>(null);
   const [errorReferentes, setErrorReferentes] = useState<string | null>(null);
-  const [errorTareas, setErrorTareas] = useState<string | null>(null);
 
   useEffect(() => {
     aplicarTemaEstudio(tema);
   }, [tema]);
 
-  async function cargarEstadoIA() {
-    setCargandoIA(true);
-    try {
-      const [resProveedores, resMotores] = await Promise.all([
-        obtenerProveedoresCodigo(),
-        obtenerMotoresIA(),
-      ]);
-      if (resProveedores.ok) {
-        setProveedoresIA(resProveedores.datos.proveedores);
-      }
-      if (resMotores.ok) {
-        setMotoresIA(resMotores.datos);
-      }
-    } finally {
-      setCargandoIA(false);
-    }
-  }
-
   async function cargarDatosEstudio() {
     setCargandoInicial(true);
-    setCargandoIA(true);
     try {
-      const [
-        resSalud,
-        resPlantillas,
-        resReferentes,
-        resTareas,
-        resProveedores,
-        resMotores,
-      ] = await Promise.all([
+      const [resSalud, resReferentes] = await Promise.all([
         obtenerSalud(),
-        obtenerPlantillas(),
         obtenerReferentes(),
-        obtenerTareasFlujo(),
-        obtenerProveedoresCodigo(),
-        obtenerMotoresIA(),
       ]);
       setSalud(resSalud);
-      if (resPlantillas.ok) setPlantillas(resPlantillas.datos.plantillas);
       if (resReferentes.ok) setReferentes(resReferentes.datos);
-      if (resTareas.ok) setTareas(resTareas.datos.tareas);
-      if (resProveedores.ok) setProveedoresIA(resProveedores.datos.proveedores);
-      if (resMotores.ok) setMotoresIA(resMotores.datos);
-      setErrorPlantillas(resPlantillas.ok ? null : resPlantillas.error);
       setErrorReferentes(resReferentes.ok ? null : resReferentes.error);
-      setErrorTareas(resTareas.ok ? null : resTareas.error);
     } finally {
       setCargandoInicial(false);
-      setCargandoIA(false);
-    }
-  }
-
-  async function manejarAlternarIA() {
-    const apagar = ollamaActivo;
-    const motorObjetivo =
-      motoresIA.find((m) => m.id === "ollama")?.id ??
-      motoresIA.find((m) => (apagar ? m.activo : m.instalado && !m.activo))?.id ??
-      "ollama";
-
-    setAccionIA(apagar ? "apagar" : "prender");
-    setMensajeIA(null);
-    try {
-      const res = apagar
-        ? await detenerMotorIA(motorObjetivo)
-        : await iniciarMotorIA(motorObjetivo);
-      const [resSalud] = await Promise.all([obtenerSalud(), cargarEstadoIA()]);
-      setSalud(resSalud);
-      if (!res.ok) {
-        setMensajeIA(
-          res.error ??
-            (apagar
-              ? "No se pudo apagar la IA local."
-              : "No se pudo prender la IA local.")
-        );
-      } else {
-        setMensajeIA(apagar ? "IA local apagada." : "IA local encendida.");
-      }
-    } finally {
-      setAccionIA(null);
     }
   }
 
@@ -261,27 +115,6 @@ export function App() {
     void cargarDatosEstudio();
   }, []);
 
-  function actualizarPieza(parcial: Partial<PiezaActiva>) {
-    setPieza((previa) => ({ ...previa, ...parcial }));
-  }
-
-  function cargarPlantillaEnLienzo(plantilla: PlantillaEstudio) {
-    setPieza({
-      codigo: plantilla.codigo,
-      arquetipo: plantilla.arquetipo,
-      formato: plantilla.formato_base,
-      variante: "A",
-      etiqueta: plantilla.etiqueta,
-      titular: plantilla.titular_ejemplo,
-      subtitulo: plantilla.subtitulo_ejemplo,
-      cta: plantilla.cta_ejemplo,
-      contraste_claro: plantilla.contraste_claro,
-    });
-    navegarAVista("marketing");
-    setTabMarketing("lienzo");
-  }
-
-  // Los manejadores devuelven el mensaje de error (o null) para que la vista lo muestre.
   async function manejarAgregarReferente(entrada: {
     nombre: string;
     origen: string;
@@ -336,7 +169,6 @@ export function App() {
         )
       );
     } else {
-      // El servidor no devolvio datos del analisis: se relee la lista real.
       const lista = await obtenerReferentes();
       if (!lista.ok) return lista.error;
       setReferentes(lista.datos);
@@ -344,79 +176,8 @@ export function App() {
     return null;
   }
 
-  async function manejarGenerarPlantillaReferente(
-    referenteId: number
-  ): Promise<ResultadoApi<RespuestaGenerarPlantillaReferente>> {
-    const resultado = await generarPlantillaDesdeReferente(referenteId);
-    if (resultado.ok) {
-      const resPlantillas = await obtenerPlantillas();
-      if (resPlantillas.ok) setPlantillas(resPlantillas.datos.plantillas);
-      setErrorPlantillas(resPlantillas.ok ? null : resPlantillas.error);
-    }
-    return resultado;
-  }
-
-  async function manejarCrearTarea(entrada: {
-    titulo: string;
-    descripcion: string;
-    estado: EstadoKanban;
-    prioridad: number;
-    webhook_n8n: string;
-    fecha_programada?: string;
-  }): Promise<string | null> {
-    const resultado = await crearTareaFlujo(entrada);
-    if (!resultado.ok) return resultado.error;
-    const tarea = resultado.datos;
-    setTareas((previas) => [tarea, ...previas]);
-    return null;
-  }
-
-  async function manejarMoverTarea(
-    tareaId: number,
-    nuevoEstado: EstadoKanban
-  ): Promise<string | null> {
-    const resultado = await moverTareaFlujo(tareaId, nuevoEstado, true);
-    if (!resultado.ok) return resultado.error;
-    const tarea = resultado.datos;
-    setTareas((previas) => previas.map((item) => (item.id === tareaId ? tarea : item)));
-    return null;
-  }
-
-  async function manejarEliminarTarea(tareaId: number): Promise<string | null> {
-    const resultado = await eliminarTareaFlujo(tareaId);
-    if (!resultado.ok) return resultado.error;
-    if (resultado.datos.eliminada) {
-      setTareas((previas) => previas.filter((item) => item.id !== tareaId));
-      return null;
-    }
-    return "El servidor no elimino la tarea.";
-  }
-
-  async function manejarPlanificarRepurposing(entrada: {
-    tema: string;
-    canales?: string[];
-    webhook_n8n?: string;
-  }): Promise<{ ok: boolean; cantidad: number; error: string | null }> {
-    const resultado = await planificarRepurposing(entrada);
-    if (!resultado.ok) {
-      return { ok: false, cantidad: 0, error: resultado.error };
-    }
-
-    const resTareas = await obtenerTareasFlujo();
-    if (resTareas.ok) setTareas(resTareas.datos.tareas);
-    setErrorTareas(resTareas.ok ? null : resTareas.error);
-
-    return { ok: true, cantidad: resultado.datos.length, error: null };
-  }
-
   const vistaActual =
     ELEMENTOS_NAV.find((item) => item.id === vista) ?? ELEMENTOS_NAV[0];
-
-  const motorOllama = motoresIA.find((m) => m.id === "ollama");
-  const ollamaActivo = Boolean(motorOllama?.activo || proveedoresIA?.ollama?.disponible);
-  const sinDatosIA = cargandoIA && !proveedoresIA && motoresIA.length === 0;
-  const textoEstadoIA = sinDatosIA ? "Comprobando…" : ollamaActivo ? "Activa" : "Apagada";
-  const cambiandoIA = accionIA !== null;
 
   return (
     <div className="estudio-marco">
@@ -427,8 +188,8 @@ export function App() {
               <Sparkles size={16} />
             </div>
             <div>
-              <p className="marca-nombre">Map_Studio</p>
-              <p className="marca-sub">Estudio de Producto · IA Híbrida</p>
+              <p className="marca-nombre">Map_Coding</p>
+              <p className="marca-sub">Familia Maps · Documentación, Front y Back</p>
             </div>
           </div>
 
@@ -440,7 +201,7 @@ export function App() {
                   key={item.id}
                   type="button"
                   className={`nav-boton ${vista === item.id ? "activo" : ""}`}
-                  onClick={() => navegarAVista(item.id)}
+                  onClick={() => setVista(item.id)}
                 >
                   <Icono size={16} />
                   <span>{item.etiqueta}</span>
@@ -448,6 +209,48 @@ export function App() {
               );
             })}
           </nav>
+
+          <div className="estado-divisor" style={{ margin: "14px 0" }} />
+
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "6px",
+              padding: "0 4px",
+            }}
+          >
+            <span
+              style={{
+                fontSize: "11px",
+                textTransform: "uppercase",
+                letterSpacing: "0.06em",
+                opacity: 0.65,
+              }}
+            >
+              Familia Maps
+            </span>
+            <a
+              href="http://127.0.0.1:4317"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="nav-boton"
+              style={{ textDecoration: "none", fontSize: "13px" }}
+            >
+              <ExternalLink size={14} />
+              <span>Map_Chat</span>
+            </a>
+            <a
+              href="http://127.0.0.1:8766"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="nav-boton"
+              style={{ textDecoration: "none", fontSize: "13px" }}
+            >
+              <ExternalLink size={14} />
+              <span>Map_Marketing</span>
+            </a>
+          </div>
         </div>
 
         <div className="estado-sistema">
@@ -460,50 +263,6 @@ export function App() {
             >
               {salud.estado === "cargando" ? "Conectando…" : salud.modo_offline ? "Sin conexión" : "Conectado"}
             </span>
-          </div>
-          <div className="estado-fila">
-            <span>Tarjeta gráfica</span>
-            <span style={{ fontSize: "12px" }}>
-              {salud.motor_gpu_activo ? `Ocupada (${salud.motor_gpu_activo})` : "Libre"}
-            </span>
-          </div>
-
-          <div className="estado-divisor" />
-
-          <div className="estado-ia-bloque">
-            <div className="estado-fila">
-              <span>Ollama (Local)</span>
-              <span
-                className={`pildora-estado ${
-                  sinDatosIA ? "" : ollamaActivo ? "disponible" : "offline"
-                }`}
-              >
-                {textoEstadoIA}
-              </span>
-            </div>
-
-            <div className="estado-ia-acciones">
-              <button
-                type="button"
-                className={`boton-prender-ia ${ollamaActivo ? "activo" : ""}`}
-                disabled={cambiandoIA}
-                onClick={() => void manejarAlternarIA()}
-              >
-                {cambiandoIA ? (
-                  <>
-                    <Loader2 size={12} className="icono-girando" />
-                    <span>{accionIA === "apagar" ? "Apagando…" : "Prendiendo…"}</span>
-                  </>
-                ) : (
-                  <>
-                    <Power size={12} />
-                    <span>{ollamaActivo ? "Apagar Ollama" : "Prender Ollama"}</span>
-                  </>
-                )}
-              </button>
-            </div>
-
-            {mensajeIA && <p className="estado-ia-nota">{mensajeIA}</p>}
           </div>
 
           <div className="estado-divisor" />
@@ -528,7 +287,7 @@ export function App() {
         </div>
       </aside>
 
-      <main className={`zona-contenido ${vista === "inicio" ? "es-chat-activo" : ""}`}>
+      <main className="zona-contenido">
         <header className="cabecera-vista">
           <div>
             <h1 className="titulo-display">{vistaActual.etiqueta}</h1>
@@ -547,13 +306,6 @@ export function App() {
         </header>
 
         <section className="cuerpo-vista">
-          <div hidden={vista !== "inicio"}>
-            <Asistente
-              borradorInicial={borradorChat}
-              onBorradorConsumido={() => setBorradorChat(null)}
-            />
-          </div>
-
           <div hidden={vista !== "documentacion"}>
             <Documentacion />
           </div>
@@ -587,7 +339,6 @@ export function App() {
                 onAgregarReferente={manejarAgregarReferente}
                 onAnalizarReferente={manejarAnalizarReferente}
                 onActualizarReferente={manejarActualizarReferente}
-                onGenerarPlantilla={manejarGenerarPlantillaReferente}
               />
             </div>
             <div hidden={tabFront !== "templates"}>
@@ -597,7 +348,7 @@ export function App() {
               <TokensUi />
             </div>
             <div hidden={tabFront !== "componentes"}>
-              <ComponentesUi onEnviarAlChat={enviarAlChat} />
+              <ComponentesUi />
             </div>
             <div hidden={tabFront !== "landings"}>
               <LandingsUi />
@@ -624,72 +375,13 @@ export function App() {
               ))}
             </div>
             <div hidden={tabBack !== "proyectos"}>
-              <Codigo onEnviarAlChat={enviarAlChat} />
+              <Codigo />
             </div>
             <div hidden={tabBack !== "arquitecturas"}>
               <ReferentesArquitectura />
             </div>
             <div hidden={tabBack !== "entorno"}>
               <EntornoBackend />
-            </div>
-          </div>
-
-          <div hidden={vista !== "marketing"}>
-            <div className="grupo-chips" style={{ marginBottom: 14 }}>
-              {(
-                [
-                  ["tendencias", "Referencias externas · Redes"],
-                  ["visual_ia", "Estudio Visual IA"],
-                  ["lienzo", "Crear publicación"],
-                  ["clips", "Clips verticales"],
-                  ["disenos", "Mis diseños"],
-                  ["flujos", "Planificar (Kanban)"],
-                  ["publicar", "Publicar en redes"],
-                ] as Array<[TabMarketing, string]>
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`chip-formato ${tabMarketing === id ? "activo" : ""}`}
-                  onClick={() => setTabMarketing(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div hidden={tabMarketing !== "tendencias"}>
-              <TendenciasRedes />
-            </div>
-            <div hidden={tabMarketing !== "visual_ia"}>
-              <EstudioVisualIA />
-            </div>
-            <div hidden={tabMarketing !== "lienzo"}>
-              <Lienzo pieza={pieza} onActualizarPieza={actualizarPieza} />
-            </div>
-            <div hidden={tabMarketing !== "clips"}>
-              <MediaLab salud={salud} />
-            </div>
-            <div hidden={tabMarketing !== "disenos"}>
-              <Plantillas
-                plantillas={plantillas}
-                cargando={cargandoInicial}
-                error={errorPlantillas}
-                onCargarEnLienzo={cargarPlantillaEnLienzo}
-              />
-            </div>
-            <div hidden={tabMarketing !== "flujos"}>
-              <Flujos
-                tareas={tareas}
-                cargando={cargandoInicial}
-                error={errorTareas}
-                onCrearTarea={manejarCrearTarea}
-                onMoverTarea={manejarMoverTarea}
-                onEliminarTarea={manejarEliminarTarea}
-                onPlanificarRepurposing={manejarPlanificarRepurposing}
-              />
-            </div>
-            <div hidden={tabMarketing !== "publicar"}>
-              <Publicacion />
             </div>
           </div>
         </section>

@@ -1,10 +1,8 @@
-"""Generacion de apps estructuradas a partir de arquetipos con enriquecimiento por IA."""
+"""Generacion de apps estructuradas a partir de arquetipos deterministas."""
 
 import re
 from pathlib import Path
 from typing import Any, Callable
-
-from .proveedores_ia import consultar_proveedor_ia
 
 _ARQUETIPOS: list[dict[str, Any]] = [
     {
@@ -156,12 +154,12 @@ def generar_estructura_app(
         raise ValueError(f"La carpeta ya existe y no esta vacia: {proyecto}")
     descripcion = (descripcion or "").strip() or "Aplicacion generada con Map_Studio."
 
-    consulta = funcion_ia or consultar_proveedor_ia
+    consulta = funcion_ia
     guia = _plantilla_guia(nombre, arquetipo, descripcion)
     modulo = _plantilla_modulo(nombre)
     resumen_ia = ""
     proveedor_usado = "plantilla"
-    if arquetipo != "landing-react-ts":
+    if arquetipo != "landing-react-ts" and consulta is not None:
         r_guia = consulta(
             proveedor,
             f"Redacta una guia de arquitectura (max 25 lineas, Markdown) para la app '{nombre}': {descripcion}. "

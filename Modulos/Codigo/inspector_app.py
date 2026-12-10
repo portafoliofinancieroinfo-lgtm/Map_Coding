@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from Backend.rutas import RAIZ
-from Modulos.Codigo import cartografia, proveedores_ia
+from Modulos.Codigo import cartografia
 
 IGNORADAS = {".git", ".venv", "node_modules", "__pycache__", "dist", ".pytest_cache", "build"}
 PROHIBIDAS = {"utils", "helpers", "common", "misc"}
@@ -163,26 +163,9 @@ def _extraer_json(texto: str) -> dict[str, Any] | None:
 
 def _enriquecer_con_ia(proveedor: str, nombre: str, stack: list[str], archivos_clave: list[str],
                        faltantes: list[str]) -> tuple[list[dict], list[dict], str] | None:
-    prompt = (
-        "Eres arquitecto de software. Analiza esta app y responde SOLO JSON con las claves "
-        '"resumen" (str), "mejoras" (lista de {titulo, impacto, detalle}) y "alcance" '
-        '(lista de {fase, objetivo, entregables[], rol_sugerido}).\n'
-        f"App: {nombre}\nStack: {', '.join(stack)}\nArchivos clave: {', '.join(archivos_clave)}\n"
-        f"Faltantes: {', '.join(faltantes) or 'ninguno'}"
-    )
-    try:
-        resp = proveedores_ia.consultar_proveedor_ia(proveedor, prompt)
-    except Exception:  # noqa: BLE001 - la IA nunca debe romper el analisis determinista
-        return None
-    if not isinstance(resp, dict) or not resp.get("ok"):
-        return None
-    texto = str(resp.get("respuesta", ""))
-    datos = _extraer_json(texto)
-    if not datos:
-        return [], [], texto.strip()[:1500]
-    mejoras = [m for m in datos.get("mejoras", []) if isinstance(m, dict) and m.get("titulo")]
-    alcance = [a for a in datos.get("alcance", []) if isinstance(a, dict) and a.get("fase")]
-    return mejoras, alcance, str(datos.get("resumen", "")).strip() or texto.strip()[:1500]
+    """Conservado por compatibilidad; el enriquecimiento por IA vive en Map_Chat."""
+    _ = (proveedor, nombre, stack, archivos_clave, faltantes)
+    return None
 
 
 def analizar_app_automatico(
@@ -314,7 +297,7 @@ def construir_auto_mejora_tres_partes(
         if any(p in f.lower() for p in ("tsconfig", "package.json")):
             mejoras_front.append(f"Resolver en frontend: {f}")
     if any(c.get("nombre") == "cohesion_y_poda" and not c.get("ok") for c in checks):
-        mejoras_front.append("Podar vistas/controles redundantes y mantener 6 espacios maximos en barra lateral.")
+        mejoras_front.append("Podar vistas/controles redundantes y mantener 7 espacios maximos en barra lateral.")
     if not mejoras_front:
         mejoras_front.append("Aplicar tokens y estructura de los referentes web/templates guardados manteniendo build Vite limpio.")
 

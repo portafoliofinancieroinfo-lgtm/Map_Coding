@@ -78,6 +78,7 @@ def _extraer_selectores_css(contenido: str) -> tuple[set[str], set[str], list[st
 
 def _analizar_css_muerto(raiz: Path, archivos_css: list[Path], archivos_fuente: list[Path]) -> dict[str, Any]:
     texto_fuentes = "\n".join(_leer_texto(p) for p in archivos_fuente)
+    prefijos_dinamicos = set(re.findall(r"([A-Za-z0-9_-]+-)\$\{", texto_fuentes))
     clases_muertas: list[dict[str, str]] = []
     ids_muertos: list[dict[str, str]] = []
     clases_vistas: set[tuple[str, str]] = set()
@@ -92,13 +93,15 @@ def _analizar_css_muerto(raiz: Path, archivos_css: list[Path], archivos_fuente: 
             if (cls, rel_css) in clases_vistas:
                 continue
             clases_vistas.add((cls, rel_css))
-            if not re.search(rf"(?<![A-Za-z0-9_-]){re.escape(cls)}(?![A-Za-z0-9_-])", texto_fuentes):
+            usada_por_prefijo = any(cls.startswith(prefijo) for prefijo in prefijos_dinamicos)
+            if not usada_por_prefijo and not re.search(rf"(?<![A-Za-z0-9_-]){re.escape(cls)}(?![A-Za-z0-9_-])", texto_fuentes):
                 clases_muertas.append({"nombre": cls, "archivo": rel_css})
         for ident in sorted(ids):
             if (ident, rel_css) in ids_vistos:
                 continue
             ids_vistos.add((ident, rel_css))
-            if not re.search(rf"(?<![A-Za-z0-9_-]){re.escape(ident)}(?![A-Za-z0-9_-])", texto_fuentes):
+            usado_por_prefijo = any(ident.startswith(prefijo) for prefijo in prefijos_dinamicos)
+            if not usado_por_prefijo and not re.search(rf"(?<![A-Za-z0-9_-]){re.escape(ident)}(?![A-Za-z0-9_-])", texto_fuentes):
                 ids_muertos.append({"nombre": ident, "archivo": rel_css})
 
     return {

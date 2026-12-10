@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+﻿import { useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 
 interface BloqueCodigo {

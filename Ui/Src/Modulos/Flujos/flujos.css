@@ -1,7 +1,0 @@
-.flujos-fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.flujos-canales { display: flex; flex-wrap: wrap; gap: 8px; }
-.flujos-canal { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: var(--radio-control); border: var(--borde-oscuro); cursor: pointer; font-size: 13px; }
-.flujos-canal[data-activo="true"] { border-color: var(--color-acento-suave); background: rgba(32, 111, 227, 0.18); }
-.flujos-confirmar { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: var(--radio-control); border: 1px solid rgba(232, 184, 70, 0.55); background: rgba(232, 184, 70, 0.12); font-size: 12px; }
-.flujos-vista { margin: 0; padding: 8px; border-radius: 6px; background: rgba(13, 4, 58, 0.75); font-size: 12px; white-space: pre-wrap; }
-.flujos-json { margin: 0; font-family: var(--fuente-mono); font-size: 11px; overflow-x: auto; }

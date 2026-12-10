@@ -12,7 +12,6 @@ import {
   Info,
   Layers,
   Loader2,
-  MessageSquare,
   Monitor,
   Moon,
   Palette,
@@ -38,7 +37,6 @@ import {
 } from "../../Base/api";
 import { Aviso, Ayuda, Paso } from "../../Base/componentes";
 import type {
-  BorradorChat,
   EstadoPiezaCatalogoVivo,
   MarcadorInspectorVivo,
   MensajeElementoInspectorVivo,
@@ -95,10 +93,6 @@ interface MarcadorVivoLocal {
   origen: string;
   componente: string;
   nota: string;
-}
-
-interface PropsComponentesUi {
-  onEnviarAlChat?: (borrador: BorradorChat) => void;
 }
 
 const CAMPOS_ESTILO_VIVO: Array<{
@@ -290,7 +284,7 @@ ${SNIPPETS_JSX.tabla}
 }`;
 }
 
-export function ComponentesUi({ onEnviarAlChat }: PropsComponentesUi = {}) {
+export function ComponentesUi() {
   const [vistaModo, setVistaModo] = useState<ModoVistaComponentes>("playground");
 
   // Estado Playground
@@ -471,8 +465,7 @@ export function ComponentesUi({ onEnviarAlChat }: PropsComponentesUi = {}) {
     }
   }
 
-  function manejarEnviarPiezaAlChat(pieza: PiezaCatalogoVivo) {
-    if (!onEnviarAlChat) return;
+  async function manejarCopiarPiezaParaIA(pieza: PiezaCatalogoVivo) {
     const motivo =
       pieza.estado === "origen_inexistente"
         ? "su archivo de origen no existe en disco"
@@ -482,16 +475,20 @@ export function ComponentesUi({ onEnviarAlChat }: PropsComponentesUi = {}) {
       `Grupo: ${pieza.grupo || "General"}`,
       `Estado: ${pieza.estado} (${motivo})`,
       `Archivo origen: ${pieza.archivo_origen}`,
+      ...(rutaAppCatalogo.trim() || pieza.ruta_app
+        ? [`Proyecto: ${rutaAppCatalogo.trim() || pieza.ruta_app}`]
+        : []),
       pieza.html_snapshot?.trim()
         ? `Snapshot HTML actual:\n\`\`\`html\n${pieza.html_snapshot.trim()}\n\`\`\``
         : "Snapshot HTML actual: (vacio)",
     ].join("\n");
 
-    onEnviarAlChat({
-      objetivo,
-      ruta_app: rutaAppCatalogo.trim() || pieza.ruta_app || undefined,
-      modo: "agente",
-    });
+    try {
+      await navigator.clipboard.writeText(objetivo);
+      setAvisoCatalogo("Copiado para Antigravity / Claude / Map_Chat");
+    } catch {
+      setErrorCatalogo("No se pudo copiar al portapapeles.");
+    }
   }
 
   const enviarMensajeIframe = useCallback((payload: Record<string, unknown>) => {
@@ -654,15 +651,16 @@ export function ComponentesUi({ onEnviarAlChat }: PropsComponentesUi = {}) {
         return;
       }
       setUltimoBloqueCambios(res.datos.cambios_mapa);
-      if (onEnviarAlChat) {
-        onEnviarAlChat({
-          objetivo: res.datos.cambios_mapa,
-          modo: "agente",
-        });
+      try {
+        await navigator.clipboard.writeText(res.datos.cambios_mapa);
+        setAvisoVivo(
+          `CAMBIOS MAPA (${res.datos.total} marcador(es)) · Copiado para Antigravity / Claude / Map_Chat`
+        );
+      } catch {
+        setAvisoVivo(
+          `Bloque CAMBIOS MAPA generado (${res.datos.total} marcador(es)).`
+        );
       }
-      setAvisoVivo(
-        `Bloque CAMBIOS MAPA generado (${res.datos.total} marcador(es)) y enviado al Chat.`
-      );
     } finally {
       setEnviandoCambios(false);
     }
@@ -1276,15 +1274,15 @@ export function ComponentesUi({ onEnviarAlChat }: PropsComponentesUi = {}) {
                               <span>{estaEditando ? "Ocultar snapshot" : "Editar snapshot"}</span>
                             </button>
 
-                            {requiereAtencion && onEnviarAlChat && (
+                            {requiereAtencion && (
                               <button
                                 type="button"
                                 className="boton-primario"
-                                onClick={() => manejarEnviarPiezaAlChat(pieza)}
+                                onClick={() => void manejarCopiarPiezaParaIA(pieza)}
                                 style={{ padding: "6px 10px", fontSize: "12px" }}
                               >
-                                <MessageSquare size={14} />
-                                <span>Enviar al Chat</span>
+                                <Copy size={14} />
+                                <span>Copiar contexto para IA</span>
                               </button>
                             )}
                           </div>
@@ -1803,13 +1801,13 @@ export function ComponentesUi({ onEnviarAlChat }: PropsComponentesUi = {}) {
                     </>
                   ) : (
                     <>
-                      <MessageSquare size={15} />
-                      <span>Enviar CAMBIOS MAPA al Chat</span>
+                      <Copy size={15} />
+                      <span>Copiar CAMBIOS MAPA para IA</span>
                     </>
                   )}
                 </button>
 
-                {ultimoBloqueCambios && !onEnviarAlChat && (
+                {ultimoBloqueCambios && (
                   <pre
                     style={{
                       margin: 0,

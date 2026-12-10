@@ -14,22 +14,26 @@ def inicializar_bd(db_path: Path | None = None) -> Path:
     destino = db_path or rutas.DB_PATH
     destino.parent.mkdir(parents=True, exist_ok=True)
     esquema_sql = rutas.ESQUEMA_PATH.read_text(encoding="utf-8")
-    with sqlite3.connect(destino) as conn:
-        conn.executescript(esquema_sql)
-        columnas = {
-            fila[1] for fila in conn.execute("PRAGMA table_info(tareas_flujo)").fetchall()
-        }
-        if "fecha_programada" not in columnas:
-            conn.execute("ALTER TABLE tareas_flujo ADD COLUMN fecha_programada TEXT DEFAULT ''")
-        cols_ref = {
-            fila[1] for fila in conn.execute("PRAGMA table_info(referentes_web)").fetchall()
-        }
-        if "etiquetas_json" not in cols_ref:
-            conn.execute("ALTER TABLE referentes_web ADD COLUMN etiquetas_json TEXT NOT NULL DEFAULT '[]'")
-        if "captura_archivo" not in cols_ref:
-            conn.execute("ALTER TABLE referentes_web ADD COLUMN captura_archivo TEXT NOT NULL DEFAULT ''")
-        if "guardado" not in cols_ref:
-            conn.execute("ALTER TABLE referentes_web ADD COLUMN guardado INTEGER NOT NULL DEFAULT 0")
+    conn = sqlite3.connect(destino)
+    try:
+        with conn:
+            conn.executescript(esquema_sql)
+            columnas = {
+                fila[1] for fila in conn.execute("PRAGMA table_info(tareas_flujo)").fetchall()
+            }
+            if "fecha_programada" not in columnas:
+                conn.execute("ALTER TABLE tareas_flujo ADD COLUMN fecha_programada TEXT DEFAULT ''")
+            cols_ref = {
+                fila[1] for fila in conn.execute("PRAGMA table_info(referentes_web)").fetchall()
+            }
+            if "etiquetas_json" not in cols_ref:
+                conn.execute("ALTER TABLE referentes_web ADD COLUMN etiquetas_json TEXT NOT NULL DEFAULT '[]'")
+            if "captura_archivo" not in cols_ref:
+                conn.execute("ALTER TABLE referentes_web ADD COLUMN captura_archivo TEXT NOT NULL DEFAULT ''")
+            if "guardado" not in cols_ref:
+                conn.execute("ALTER TABLE referentes_web ADD COLUMN guardado INTEGER NOT NULL DEFAULT 0")
+    finally:
+        conn.close()
     return destino
 
 

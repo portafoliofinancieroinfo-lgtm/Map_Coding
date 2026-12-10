@@ -23,7 +23,7 @@ interface PropsReferentes {
     referenteId: number,
     cambios: { guardado?: boolean; etiquetas?: string[] }
   ) => Promise<string | null>;
-  onGenerarPlantilla: (
+  onGenerarPlantilla?: (
     referenteId: number
   ) => Promise<ResultadoApi<RespuestaGenerarPlantillaReferente>>;
 }
@@ -126,6 +126,7 @@ export function Referentes({
   }
 
   async function manejarCrearPlantilla(id: number) {
+    if (!onGenerarPlantilla) return;
     setCreandoPlantillaId(id);
     setEstadoPlantillaPorId((previo) => {
       const { [id]: _anterior, ...resto } = previo;

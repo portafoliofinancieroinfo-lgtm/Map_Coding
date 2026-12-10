@@ -17,6 +17,7 @@ jobs:
   backend:
     name: Backend (lint y pruebas)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,6 +33,8 @@ jobs:
           pip install -r Backend/requirements.txt -r Backend/requirements-dev.txt
       - name: Lint (ruff)
         run: ruff check Api Backend Modulos Tests
+      - name: Compilacion sintactica
+        run: python -m compileall -q Api Backend Modulos
       - name: Pruebas con cobertura
         run: pytest --cov --cov-report=term-missing --cov-report=xml:coverage.xml
       - name: Subir cobertura
@@ -43,6 +46,7 @@ jobs:
   frontend:
     name: Frontend (lint y build)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: Ui
@@ -53,6 +57,13 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: Ui/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run build
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Lint (oxlint)
+        run: npm run lint
+      - name: Verificacion de tipos (tsc)
+        run: npm run typecheck
+      - name: Build de produccion (vite)
+        run: npm run build
+      - name: Verificar artefacto build
+        run: test -f dist/index.html
