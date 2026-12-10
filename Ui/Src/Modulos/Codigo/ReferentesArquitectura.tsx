@@ -286,6 +286,43 @@ export function ReferentesArquitectura() {
             </div>
             <div>
               <strong style={{ fontSize: 13 }}>
+                Medición de carpetas ({diagnostico.medicion.archivos_total} archivos)
+              </strong>
+              <div style={{ overflowX: "auto", marginTop: 4 }}>
+                <table className="tabla-swarm">
+                  <thead>
+                    <tr>
+                      <th>Carpeta</th>
+                      <th>Archivos</th>
+                      <th>Peso</th>
+                      <th>Profundidad</th>
+                      <th>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {diagnostico.carpetas_medidas.map((c) => (
+                      <tr key={c.carpeta}>
+                        <td>{c.carpeta}</td>
+                        <td>{c.archivos}</td>
+                        <td>{c.peso}</td>
+                        <td>{c.profundidad}</td>
+                        <td>{c.estado}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="ayuda-campo">
+                Raíz: {diagnostico.raiz.sueltos.length} archivos sueltos (máx. {diagnostico.raiz.umbral_sueltos}),{" "}
+                {diagnostico.carpetas_duplicadas.length} familias de carpetas duplicadas,{" "}
+                {diagnostico.carpetas_huerfanas.length} carpetas sin referencias,{" "}
+                {diagnostico.carpetas_vacias.length} vacías. Penalización por medición:{" "}
+                {diagnostico.penalizacion_medicion} puntos.
+                {diagnostico.medicion.truncado ? " La medición se cortó por tamaño del proyecto." : ""}
+              </p>
+            </div>
+            <div>
+              <strong style={{ fontSize: 13 }}>
                 Movimientos sugeridos ({diagnostico.movimientos_sugeridos.length})
               </strong>
               {diagnostico.movimientos_sugeridos.length === 0 ? (

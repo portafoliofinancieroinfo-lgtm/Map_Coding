@@ -626,6 +626,15 @@ export interface SolicitudDiagnosticoEstructura {
   patron_objetivo?: string;
 }
 
+export interface CarpetaMedida {
+  carpeta: string;
+  archivos: number;
+  peso_bytes: number;
+  peso: string;
+  profundidad: number;
+  estado: string;
+}
+
 export interface RespuestaDiagnosticoEstructura {
   ruta_app: string;
   patron_objetivo: string;
@@ -635,6 +644,14 @@ export interface RespuestaDiagnosticoEstructura {
   documentacion_presente: string[];
   documentacion_faltante: string[];
   movimientos_sugeridos: string[];
+  medicion: { archivos_total: number; carpetas_medidas: number; truncado: boolean };
+  carpetas_medidas: CarpetaMedida[];
+  raiz: { sueltos: string[]; lanzadores: string[]; umbral_sueltos: number };
+  carpetas_duplicadas: Array<{ familia: string; carpetas: string[] }>;
+  carpetas_huerfanas: string[];
+  carpetas_vacias: string[];
+  archivos_pesados: Array<{ archivo: string; peso: string; peso_bytes: number }>;
+  penalizacion_medicion: number;
   puntaje_organizacion: number;
   puntaje_documentacion: number;
   puntaje_documentacion_y_estructura: number;

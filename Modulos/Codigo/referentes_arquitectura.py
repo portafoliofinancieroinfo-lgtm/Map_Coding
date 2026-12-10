@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from Backend import base_datos, rutas
+from Modulos.Codigo import medidor_estructura
 
 TIPOS_PROYECTO: tuple[str, ...] = (
     "api_backend",
@@ -1123,9 +1124,13 @@ def diagnosticar_estructura_proyecto(
             f"Mover archivos Markdown sueltos de la raiz ({', '.join(sorted(docs_sueltos_raiz)[:4])}) a Documentacion/ o docs/."
         )
 
+    medicion = medidor_estructura.medir_estructura(raiz)
+    movimientos_sugeridos.extend(medicion["sugerencias"])
+
     puntaje_organizacion = round((len(piezas_existentes) / max(1, len(estructura_esperada))) * 100)
     if docs_sueltos_raiz:
         puntaje_organizacion = max(0, puntaje_organizacion - min(15, len(docs_sueltos_raiz) * 5))
+    puntaje_organizacion = max(0, puntaje_organizacion - medicion["penalizacion"])
     puntaje_documentacion = sum(peso for _, ok, peso in docs_chequeo if ok)
     puntaje_combinado = round(0.5 * puntaje_organizacion + 0.5 * puntaje_documentacion)
 
@@ -1138,6 +1143,14 @@ def diagnosticar_estructura_proyecto(
         "documentacion_presente": documentacion_presente,
         "documentacion_faltante": documentacion_faltante,
         "movimientos_sugeridos": movimientos_sugeridos,
+        "medicion": medicion["medicion"],
+        "carpetas_medidas": medicion["carpetas_medidas"],
+        "raiz": medicion["raiz"],
+        "carpetas_duplicadas": medicion["carpetas_duplicadas"],
+        "carpetas_huerfanas": medicion["carpetas_huerfanas"],
+        "carpetas_vacias": medicion["carpetas_vacias"],
+        "archivos_pesados": medicion["archivos_pesados"],
+        "penalizacion_medicion": medicion["penalizacion"],
         "puntaje_organizacion": puntaje_organizacion,
         "puntaje_documentacion": puntaje_documentacion,
         "puntaje_documentacion_y_estructura": puntaje_combinado,
