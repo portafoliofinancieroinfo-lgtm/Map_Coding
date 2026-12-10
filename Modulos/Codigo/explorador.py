@@ -10,7 +10,7 @@ import subprocess
 import sys
 from typing import Any
 
-from Backend import base_datos, cola_gpu, rutas
+from Backend import base_datos, rutas
 
 _IGNORAR_DIRS = {".git", ".venv", "node_modules", "__pycache__", "dist", ".pytest_cache"}
 _MAX_BYTES_LECTURA = 100 * 1024
@@ -147,13 +147,12 @@ def _leer_claves_env_presentes() -> set[str]:
 
 
 def estado_entorno_tecnico() -> dict[str, Any]:
-    """Diagnostica herramientas, runtime Python, GPU y estado booleano de variables .env."""
+    """Diagnostica herramientas, runtime Python y estado booleano de variables .env."""
     herramientas = {
         "ffmpeg": shutil.which("ffmpeg") is not None,
         "git": shutil.which("git") is not None,
         "node": shutil.which("node") is not None,
         "npm": shutil.which("npm") is not None,
-        "faster_whisper": importlib.util.find_spec("faster_whisper") is not None,
         "playwright": importlib.util.find_spec("playwright") is not None,
     }
     presentes = _leer_claves_env_presentes()
@@ -165,7 +164,6 @@ def estado_entorno_tecnico() -> dict[str, Any]:
         "python": sys.version.split()[0],
         "sistema": platform.platform(),
         "raiz": str(rutas.RAIZ),
-        "motor_gpu_activo": cola_gpu.cola_gpu.motor_activo,
         "herramientas": herramientas,
         "variables_env": variables_env,
     }

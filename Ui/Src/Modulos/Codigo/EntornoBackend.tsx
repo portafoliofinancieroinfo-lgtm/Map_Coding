@@ -74,7 +74,6 @@ const RUTAS_GET_PREDEFINIDAS = [
 
 const HERRAMIENTAS_ESPERADAS = [
   "ffmpeg",
-  "faster_whisper",
   "playwright",
   "node",
   "npm",

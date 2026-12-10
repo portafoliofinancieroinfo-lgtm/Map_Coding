@@ -5,12 +5,9 @@ export type VistaEstudio =
   | "back"
   | "analisis";
 
-export type ProveedorCodigo = "ollama" | "gemini" | "claude";
-
 export interface SaludServidor {
   estado: string;
   servicio: string;
-  motor_gpu_activo: string | null;
   modo_offline?: boolean;
 }
 
@@ -219,8 +216,6 @@ export interface SolicitudGenerarApp {
   ruta_destino: string;
   arquetipo: string;
   descripcion: string;
-  proveedor?: string;
-  modelo?: string;
 }
 
 export interface RespuestaGenerarApp {
@@ -243,7 +238,6 @@ export interface SolicitudAuditoria {
   incluir_ui?: boolean;
   incluir_ui_profunda?: boolean;
   analizar_con_ia?: boolean;
-  proveedor?: string;
   ruta_app?: string;
   url_app?: string;
 }
@@ -349,8 +343,6 @@ export interface FaseAlcanceApp {
 
 export interface SolicitudAutoAnalisis {
   ruta_app?: string;
-  proveedor?: string;
-  usar_ia?: boolean;
 }
 
 export interface RespuestaAutoAnalisis {

@@ -16,13 +16,10 @@ def inicializar_bd(db_path: Path | None = None) -> Path:
     esquema_sql = rutas.ESQUEMA_PATH.read_text(encoding="utf-8")
     conn = sqlite3.connect(destino)
     try:
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA busy_timeout=5000;")
         with conn:
             conn.executescript(esquema_sql)
-            columnas = {
-                fila[1] for fila in conn.execute("PRAGMA table_info(tareas_flujo)").fetchall()
-            }
-            if "fecha_programada" not in columnas:
-                conn.execute("ALTER TABLE tareas_flujo ADD COLUMN fecha_programada TEXT DEFAULT ''")
             cols_ref = {
                 fila[1] for fila in conn.execute("PRAGMA table_info(referentes_web)").fetchall()
             }
@@ -47,6 +44,8 @@ def obtener_conexion(db_path: Path | None = None) -> Iterator[sqlite3.Connection
         inicializar_bd(destino)
     conn = sqlite3.connect(destino)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA busy_timeout=5000;")
     conn.execute("PRAGMA foreign_keys = ON;")
     try:
         yield conn

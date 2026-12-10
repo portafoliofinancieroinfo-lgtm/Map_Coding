@@ -129,8 +129,6 @@ def _check_cohesion_y_poda() -> tuple[bool, str]:
                 problemas.append(
                     f"Demasiadas vistas principales en ELEMENTOS_NAV ({len(vistas_nav)} > {MAX_VISTAS_NAV}); consolida espacios."
                 )
-        if "selector-ia-lateral" in texto_app:
-            problemas.append("Selector IA duplicado en barra lateral (selector-ia-lateral); debe vivir solo en Chat.")
 
     modulos_ui = rutas.RAIZ / "Ui" / "Src" / "Modulos"
     src_ui = rutas.RAIZ / "Ui" / "Src"
@@ -235,13 +233,12 @@ def _auditar_externo(
 def ejecutar_auto_auditoria(
     incluir_ui: bool = True,
     analizar_con_ia: bool = False,
-    proveedor: str = "ollama",
-    funcion_ia: Callable[..., dict[str, Any]] | None = None,
     ruta_app: str | None = None,
     incluir_ui_profunda: bool = False,
     url_app: str | None = None,
 ) -> dict[str, Any]:
     """Ejecuta los checks sobre Map_Studio o sobre un proyecto externo y devuelve {ok, puntaje, checks, resumen_ia, timestamp}."""
+    _ = analizar_con_ia
     ruta_limpia = (ruta_app or "").strip()
     if ruta_limpia:
         destino = Path(ruta_limpia).resolve()
@@ -278,25 +275,10 @@ def ejecutar_auto_auditoria(
         )
     puntaje = round(100 * sum(c["ok"] for c in checks) / len(checks)) if checks else 100
 
-    resumen_ia = ""
-    if analizar_con_ia and funcion_ia is not None:
-        fallos = [
-            "- " + c["nombre"] + ": " + re.sub(r"\s+", " ", c["detalle"])[:300] for c in checks if not c["ok"]
-        ]
-        prompt = (
-            f"Auditoria de Map_Studio, puntaje {puntaje}/100. "
-            + ("Checks fallidos:\n" + "\n".join(fallos) if fallos else "Todos los checks pasaron.")
-            + "\nDa 3 recomendaciones accionables y concisas."
-        )
-        try:
-            r = funcion_ia(proveedor, prompt)
-            resumen_ia = r.get("respuesta", "") if r.get("ok") else f"IA no disponible: {r.get('error', '')}"
-        except Exception as exc:  # noqa: BLE001
-            resumen_ia = f"IA no disponible: {exc}"
     return {
         "ok": all(c["ok"] for c in checks),
         "puntaje": puntaje,
         "checks": checks,
-        "resumen_ia": resumen_ia,
+        "resumen_ia": "",
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }

@@ -125,7 +125,6 @@ export async function obtenerSalud(): Promise<SaludServidor> {
   return {
     estado: "offline",
     servicio: "Map_Studio",
-    motor_gpu_activo: null,
     modo_offline: true,
   };
 }
@@ -418,8 +417,6 @@ export function generarAppEstructurada(
     ruta_destino: datos.ruta_destino.trim(),
     arquetipo: datos.arquetipo,
     descripcion: datos.descripcion.trim(),
-    ...(datos.proveedor ? { proveedor: datos.proveedor } : {}),
-    ...(datos.modelo?.trim() ? { modelo: datos.modelo.trim() } : {}),
   });
 }
 
@@ -430,7 +427,6 @@ export function ejecutarAutoAuditoria(
     incluir_ui: datos.incluir_ui ?? true,
     incluir_ui_profunda: datos.incluir_ui_profunda ?? false,
     analizar_con_ia: datos.analizar_con_ia ?? false,
-    ...(datos.proveedor ? { proveedor: datos.proveedor } : {}),
     ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
     ...(datos.url_app?.trim() ? { url_app: datos.url_app.trim() } : {}),
   });
@@ -479,11 +475,10 @@ export function generarMapaProyecto(
 export function autoAnalizarApp(
   datos: SolicitudAutoAnalisis = {}
 ): Promise<ResultadoApi<RespuestaAutoAnalisis>> {
-  return enviarJson<RespuestaAutoAnalisis>("/api/codigo/auto-analizar", {
-    ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
-    ...(datos.proveedor ? { proveedor: datos.proveedor } : {}),
-    usar_ia: datos.usar_ia ?? false,
-  });
+  return enviarJson<RespuestaAutoAnalisis>(
+    "/api/codigo/auto-analizar",
+    datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}
+  );
 }
 
 export async function obtenerTokensFrontend(): Promise<ResultadoApi<TokensFrontend>> {

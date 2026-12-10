@@ -485,7 +485,7 @@ export function ComponentesUi() {
 
     try {
       await navigator.clipboard.writeText(objetivo);
-      setAvisoCatalogo("Copiado para Antigravity / Claude / Map_Chat");
+      setAvisoCatalogo("Copiado para Antigravity / Claude");
     } catch {
       setErrorCatalogo("No se pudo copiar al portapapeles.");
     }
@@ -654,7 +654,7 @@ export function ComponentesUi() {
       try {
         await navigator.clipboard.writeText(res.datos.cambios_mapa);
         setAvisoVivo(
-          `CAMBIOS MAPA (${res.datos.total} marcador(es)) · Copiado para Antigravity / Claude / Map_Chat`
+          `CAMBIOS MAPA (${res.datos.total} marcador(es)) · Copiado para Antigravity / Claude`
         );
       } catch {
         setAvisoVivo(

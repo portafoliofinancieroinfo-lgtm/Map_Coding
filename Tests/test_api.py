@@ -299,7 +299,7 @@ def test_backend_explorador_auditoria_externa_bd_y_entorno(tmp_path: Path, monke
 
         res_bd = cliente.get("/api/backend/bd")
         assert res_bd.status_code == 200
-        assert any(t["nombre"] == "marcas" for t in res_bd.json()["tablas"])
+        assert any(t["nombre"] == "referentes_web" for t in res_bd.json()["tablas"])
 
         res_ent = cliente.get("/api/backend/entorno")
         assert res_ent.status_code == 200
@@ -307,15 +307,13 @@ def test_backend_explorador_auditoria_externa_bd_y_entorno(tmp_path: Path, monke
         assert "SECRETO=no_debe_verse" not in str(res_ent.json())
 
 def test_mcp_validacion_esquema_y_auditoria(tmp_path: Path, monkeypatch) -> None:
-    """Valida JSON Schema estricto, tools para Ollama (<=6) y auditoria SQLite de herramientas."""
+    """Valida JSON Schema estricto y auditoria SQLite de herramientas MCP."""
     from Modulos.Mcp import servidor_mcp
 
     db_temporal = tmp_path / "test_mcp_aud.db"
     monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
     base_datos.inicializar_bd(db_temporal)
 
-    herrs = servidor_mcp.herramientas_para_ollama()
-    assert 1 <= len(herrs) <= 9
     assert servidor_mcp.es_herramienta_escritura("generar_app_estructurada") is True
     assert servidor_mcp.es_herramienta_escritura("obtener_config_mcp_clientes") is False
 
@@ -374,16 +372,12 @@ def test_validar_carpeta_y_motores_mcp(tmp_path: Path, monkeypatch) -> None:
         assert off.json()["motor"]["activo"] is False
         assert off.json()["motor"]["estado"] == "desactivado"
 
-        nombres_ollama = [h["function"]["name"] for h in servidor_mcp.herramientas_para_ollama()]
-        assert "editar_archivo_proyecto" not in nombres_ollama
         res_bloq = servidor_mcp.ejecutar_herramienta_mcp("leer_archivo_proyecto", {"ruta_relativa": "a.py"})
         assert res_bloq["ok"] is False
 
         on = cliente.patch("/api/mcp/motores/codigo", json={"activo": True})
         assert on.status_code == 200
         assert on.json()["motor"]["activo"] is True
-        nombres_ollama_on = [h["function"]["name"] for h in servidor_mcp.herramientas_para_ollama()]
-        assert "editar_archivo_proyecto" in nombres_ollama_on
 
 def test_referentes_tarjetas_y_templates_multi_framework(tmp_path: Path, monkeypatch) -> None:
     """Valida etiquetas/guardado en referentes, extraccion completa de template y exportacion a 4 frameworks."""
@@ -633,7 +627,7 @@ def test_codigo_mapa_proyecto(tmp_path: Path, monkeypatch) -> None:
         assert resp_err.status_code == 400
 
         # 5) Integracion en auto-analizar (cartografia_resumen) y herramienta MCP
-        resp_auto = cliente.post("/api/codigo/auto-analizar", json={"ruta_app": str(proyecto), "usar_ia": False})
+        resp_auto = cliente.post("/api/codigo/auto-analizar", json={"ruta_app": str(proyecto)})
         assert resp_auto.status_code == 200
         assert resp_auto.json()["cartografia_resumen"]["total_endpoints_back"] == 2
 

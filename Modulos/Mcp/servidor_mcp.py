@@ -174,18 +174,6 @@ _CATALOGO_HERRAMIENTAS_MCP: list[dict[str, Any]] = [
     },
 ]
 
-_NUCLEO_OLLAMA = (
-    "explorar_proyecto",
-    "leer_archivo_proyecto",
-    "editar_archivo_proyecto",
-    "generar_mapa_proyecto",
-    "analizar_app_automatico",
-    "auditar_estudio",
-    "analizar_referente",
-    "generar_app_estructurada",
-    "obtener_config_mcp_clientes",
-)
-
 _MOTORES_MCP_DEFINICION: tuple[dict[str, str], ...] = (
     {
         "id": "codigo",
@@ -322,34 +310,6 @@ def validar_argumentos_esquema(esquema: dict[str, Any], argumentos: Any) -> str 
         if "enum" in regla and valor not in regla["enum"]:
             return f"El parametro '{clave}' debe ser uno de: {', '.join(map(str, regla['enum']))}."
     return None
-
-
-def herramientas_para_ollama(modulo: str | None = None, limite: int = 9) -> list[dict[str, Any]]:
-    """Devuelve hasta `limite` herramientas activas en formato Ollama function calling."""
-    tope = max(1, min(limite, 12))
-    estado_motores = _cargar_estado_motores_mcp()
-    if modulo:
-        candidatas = [
-            h for h in _CATALOGO_HERRAMIENTAS_MCP
-            if h.get("modulo") == modulo and estado_motores.get(str(h.get("modulo", "")), True)
-        ]
-    else:
-        por_nombre = {h["nombre"]: h for h in _CATALOGO_HERRAMIENTAS_MCP}
-        candidatas = [
-            por_nombre[n] for n in _NUCLEO_OLLAMA
-            if n in por_nombre and estado_motores.get(str(por_nombre[n].get("modulo", "")), True)
-        ]
-    return [
-        {
-            "type": "function",
-            "function": {
-                "name": h["nombre"],
-                "description": h["descripcion"],
-                "parameters": h["inputSchema"],
-            },
-        }
-        for h in candidatas[:tope]
-    ]
 
 
 def registrar_auditoria_herramienta(

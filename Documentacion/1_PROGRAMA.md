@@ -1,9 +1,9 @@
 # 1. Programa y Arquitectura de Map_Coding
 
 ## Vision general
-**Map_Coding** (evolucion especializada de `Map_Studio` / `Map_editor`) es el pilar de **Documentacion, Front y Back** de la familia Maps (`Map_Coding` + `Map_Chat` + `Map_Marketing`). Opera de forma autocontenida en Windows/Linux con un backend modular en Python/FastAPI (`Api/servidor.py`), almacenamiento SQLite (`Datos/map_studio.db`), servidor MCP por stdio (`python -m Api.mcp_stdio`) y una interfaz React 19 + TypeScript + Vite (`Ui/`).
+**Map_Coding** (evolucion especializada de `Map_Studio` / `Map_editor`) es el pilar de **Documentacion, Front y Back** de la familia Maps (`Map_Coding` + `Map_Marketing`). Opera de forma autocontenida en Windows/Linux con un backend modular en Python/FastAPI (`Api/servidor.py`), almacenamiento SQLite (`Datos/map_studio.db`), servidor MCP por stdio (`python -m Api.mcp_stdio`) y una interfaz React 19 + TypeScript + Vite (`Ui/`).
 
-Los modulos de Chat agentico (`Map_Chat`, `http://127.0.0.1:4317`) y de Diseno/Multimedia/Publicacion (`Map_Marketing`, `http://127.0.0.1:8766`) viven en sus repositorios especializados y se enlazan desde la barra lateral.
+El modulo de Diseno/Multimedia/Publicacion (`Map_Marketing`, `http://127.0.0.1:8766`) vive en su repositorio especializado y se enlaza desde la barra lateral.
 
 ## Arquitectura modular y fronteras
 Flujo unidireccional estricto:
@@ -23,15 +23,15 @@ Consolidados en exactamente **3 espacios principales** en `ELEMENTOS_NAV` (vigil
 2. **Front** (`front`): pestanas `referentes` (carpeta local, Git, URL publica con Playwright y etiqueta `contexto_app`), `templates` (extraccion y exportacion a HTML/CSS, React, Vue y Svelte), `tokens` (Design Tokens + verificador WCAG 2.1 + interpolacion de diseno optimo por contexto + exportacion CSS/Tailwind), `componentes` (Playground, Inspector visual en vivo con proxy localhost + copia de `CAMBIOS MAPA` al portapapeles, y Catalogo vivo sincronizado por hash con los archivos origen) y `landings`.
 3. **Back** (`back`): pestanas `proyectos` (generador determinista de apps por arquetipo, auto-analisis, explorador en solo lectura, Cartografia Front-API-Back-SQL cacheada en SQLite, diagnostico de estructura y Scorecard unificado `back` + `front` + `documentacion_y_estructura`), `arquitecturas` (referentes en tarjetas incluyendo Screaming, VSA y FSD + comparador) y `entorno` (diagnostico tecnico + inspector SQLite).
 
-## Integracion con Map_Chat y Map_Marketing
-- En la barra lateral se incluyen enlaces rapidos con `target="_blank"` a **Map_Chat** (`http://127.0.0.1:4317`) y **Map_Marketing** (`http://127.0.0.1:8766`).
-- Las acciones de **Copiar contexto para IA** (Cartografia, Catalogo vivo y alcance `/swarm`) y **Copiar CAMBIOS MAPA para IA** (Inspector visual en vivo) copian el bloque estructurado al portapapeles para pegarlo directamente en **Antigravity**, **Claude** o **Map_Chat**.
+## Integracion con Map_Marketing y clientes IA
+- En la barra lateral se incluye un enlace rapido con `target="_blank"` a **Map_Marketing** (`http://127.0.0.1:8766`).
+- Las acciones de **Copiar contexto para IA** (Cartografia, Catalogo vivo y alcance `/swarm`) y **Copiar CAMBIOS MAPA para IA** (Inspector visual en vivo) copian el bloque estructurado al portapapeles para pegarlo directamente en **Antigravity** o **Claude**.
 - El servidor MCP (`Modulos/Mcp/servidor_mcp.py`, entrypoint `python -m Api.mcp_stdio`) expone las 9 herramientas de `Map_Coding`: `analizar_referente`, `generar_app_estructurada`, `auditar_estudio`, `analizar_app_automatico`, `obtener_config_mcp_clientes`, `explorar_proyecto`, `leer_archivo_proyecto`, `editar_archivo_proyecto` y `generar_mapa_proyecto`.
 
 ## Inventario detallado de pantallas y botones
 - **Barra lateral (`Ui/Src/App.tsx`):**
   - Navegacion principal: `Documentación`, `Front`, `Back`.
-  - Enlaces externos (`Familia Maps`): `Map_Chat` (`http://127.0.0.1:4317`), `Map_Marketing` (`http://127.0.0.1:8766`).
+  - Enlaces externos (`Familia Maps`): `Map_Marketing` (`http://127.0.0.1:8766`).
   - Pie lateral: estado del servidor (`Conectado` / `Sin conexión`) y selector de tema (`Grafito`, `Negro`, `Esmeralda`, `Púrpura`).
   - Cabecera superior: boton `Actualizar`.
 - **1. Documentación (`Ui/Src/Modulos/Documentacion/Documentacion.tsx` + `Auditoria.tsx`):**

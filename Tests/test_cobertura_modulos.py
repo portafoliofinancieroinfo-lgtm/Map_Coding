@@ -9,33 +9,14 @@ import runpy
 import subprocess
 import sys
 import types
-import urllib.error
-import urllib.request
 
 import pytest
 
-from Backend import base_datos, cola_gpu, rutas
+from Backend import base_datos, rutas
 from Modulos.Auditoria import auditor, auditor_ui_externa
 from Modulos.Codigo import explorador
 from Modulos.Mcp import servidor_mcp
 from Modulos.Referentes import catalogo_vivo, ingestor
-
-class _RespHttpMock:
-    """Simula una respuesta HTTP de urllib.request.urlopen."""
-
-    def __init__(self, payload: dict | list | str, status: int = 200) -> None:
-        self.status = status
-        texto = payload if isinstance(payload, str) else json.dumps(payload)
-        self._datos = texto.encode("utf-8")
-
-    def read(self) -> bytes:
-        return self._datos
-
-    def __enter__(self) -> "_RespHttpMock":
-        return self
-
-    def __exit__(self, exc_type, exc, tb) -> None:
-        return None
 
 def test_api_mcp_stdio_entrypoint(monkeypatch) -> None:
     """Ejecuta Api.mcp_stdio como __main__ con stdio e inicializar_bd mockeados."""
@@ -147,32 +128,28 @@ def test_catalogo_vivo_ciclo_completo(tmp_path: Path) -> None:
             db_path=db_tmp,
         )
 
-def test_cola_gpu_turnos_y_liberacion(monkeypatch) -> None:
-    """Cubre ColaGpu: liberar_ollama, turno_gpu y bloqueo por espera expirada."""
-    gestor = cola_gpu.ColaGpu(url_ollama="http://localhost:11434/")
-    assert gestor.motor_activo is None
-    assert gestor.liberar_ollama(None) is False
+def test_sqlite_wal_y_concurrencia(tmp_path: Path) -> None:
+    """Verifica journal_mode=WAL, busy_timeout=5000 y lectura/escritura simultanea sin bloqueo."""
+    db_tmp = tmp_path / "wal_concurrencia.db"
+    base_datos.inicializar_bd(db_tmp)
 
-    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout=3: _RespHttpMock({}, status=200))
-    assert gestor.liberar_ollama("qwen2.5:7b") is True
+    with base_datos.obtener_conexion(db_tmp) as conn1:
+        modo = str(conn1.execute("PRAGMA journal_mode;").fetchone()[0]).lower()
+        timeout = int(conn1.execute("PRAGMA busy_timeout;").fetchone()[0])
+        assert modo == "wal"
+        assert timeout == 5000
 
-    monkeypatch.setattr(
-        urllib.request,
-        "urlopen",
-        lambda *a, **kw: (_ for _ in ()).throw(urllib.error.URLError("offline")),
-    )
-    assert gestor.liberar_ollama("qwen2.5:7b") is False
+        conn1.execute(
+            "INSERT INTO referentes_web (nombre, origen, tipo) VALUES (?, ?, ?)",
+            ("Ref WAL", "https://ejemplo.local", "web"),
+        )
+        with base_datos.obtener_conexion(db_tmp) as conn2:
+            filas = conn2.execute("SELECT nombre FROM referentes_web").fetchall()
+            assert filas == []
 
-    liberados: list[str] = []
-    monkeypatch.setattr(gestor, "liberar_ollama", lambda modelo: liberados.append(modelo) or True)
-    with gestor.turno_gpu("whisper", modelo_ollama_previo="qwen2.5:7b") as motor:
-        assert motor == "whisper"
-        assert gestor.motor_activo == "whisper"
-        with pytest.raises(RuntimeError):
-            with gestor.turno_gpu("ollama", espera_maxima=0.01):
-                pass
-    assert gestor.motor_activo is None
-    assert liberados == ["qwen2.5:7b"]
+    with base_datos.obtener_conexion(db_tmp) as conn_check:
+        filas_final = conn_check.execute("SELECT nombre FROM referentes_web").fetchall()
+        assert [f["nombre"] for f in filas_final] == ["Ref WAL"]
 
 def test_auditor_ramas_y_errores(monkeypatch, tmp_path: Path) -> None:
     """Cubre _correr, _check_pytest, _check_fronteras, _check_datos, _medir y auditoria externa."""
@@ -237,7 +214,7 @@ def test_auditor_ramas_y_errores(monkeypatch, tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         auditor.ejecutar_auto_auditoria(ruta_app=str(tmp_path / "no_existe"))
 
-    # ejecutar_auto_auditoria sobre proyecto externo y resumen IA
+    # ejecutar_auto_auditoria sobre proyecto externo
     ext_dir = tmp_path / "externo"
     (ext_dir / "Tests").mkdir(parents=True)
     (ext_dir / "utils").mkdir()
@@ -248,19 +225,9 @@ def test_auditor_ramas_y_errores(monkeypatch, tmp_path: Path) -> None:
     res_ext = auditor.ejecutar_auto_auditoria(
         ruta_app=str(ext_dir),
         incluir_ui=True,
-        analizar_con_ia=True,
-        funcion_ia=lambda _p, _pr: {"ok": True, "respuesta": "Todo bien"},
     )
-    assert res_ext["resumen_ia"] == "Todo bien"
+    assert res_ext["resumen_ia"] == ""
     assert any(c["nombre"] == "estructura_proyecto" and not c["ok"] for c in res_ext["checks"])
-
-    res_ia_err = auditor.ejecutar_auto_auditoria(
-        ruta_app=str(ext_dir),
-        incluir_ui=False,
-        analizar_con_ia=True,
-        funcion_ia=lambda _p, _pr: (_ for _ in ()).throw(RuntimeError("sin red")),
-    )
-    assert "IA no disponible: sin red" in res_ia_err["resumen_ia"]
 
 def test_auditor_ui_externa_prefijos_dinamicos_y_css_muerto(tmp_path: Path) -> None:
     """Verifica que prefijos dinamicos en template literals cuenten como usados y CSS muerto real siga fallando."""

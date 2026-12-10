@@ -1,6 +1,6 @@
 # ADR-0001: Familia Maps y fronteras unidireccionales
 
-- **Estado:** Aceptado
+- **Estado:** Reemplazado parcialmente por ADR-0002 (Map_Chat retirado de Map_Coding).
 - **Fecha:** 2026-12-10
 - **Contexto:** `Map_Studio` evoluciono desde un estudio monolitico hacia una suite especializada de herramientas locales. Mezclar chat agentico, marketing multimedia y analisis de codigo/UI en un solo proceso acoplaba dependencias, rutas UI y ciclos de entrega.
 

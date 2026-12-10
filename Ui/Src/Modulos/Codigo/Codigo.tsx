@@ -26,15 +26,10 @@ import {
   obtenerArquetiposApp,
 } from "../../Base/api";
 import { Avanzado, Aviso, Ayuda, Paso } from "../../Base/componentes";
-import {
-  leerProveedorIA,
-  suscribirProveedorIA,
-} from "../../Base/preferencias";
 import type {
   ArquetipoApp,
   EntradaArbolProyecto,
   EstadoConexionMapa,
-  ProveedorCodigo,
   RespuestaAutoAnalisis,
   RespuestaGenerarApp,
   RespuestaLeerArchivo,
@@ -70,23 +65,18 @@ export function Codigo() {
   const [avisoCopiado, setAvisoCopiado] = useState<string | null>(null);
 
   const [arquetipos, setArquetipos] = useState<ArquetipoApp[]>([]);
-  const [proveedorActivo, setProveedorActivo] = useState<ProveedorCodigo>(() =>
-    leerProveedorIA()
-  );
 
   // Generador de apps
   const [nombreApp, setNombreApp] = useState("MiApp");
   const [rutaDestino, setRutaDestino] = useState("C:\\Proyectos\\MiApp");
   const [arquetipo, setArquetipo] = useState("fullstack-modular");
   const [descripcionApp, setDescripcionApp] = useState("");
-  const [modeloGenerador, setModeloGenerador] = useState("");
   const [generando, setGenerando] = useState(false);
   const [errorGenerador, setErrorGenerador] = useState<string | null>(null);
   const [resultadoGenerador, setResultadoGenerador] = useState<RespuestaGenerarApp | null>(null);
 
   // Modo Automatico
   const [rutaAuto, setRutaAuto] = useState("");
-  const [usarIaAuto, setUsarIaAuto] = useState(false);
   const [analizandoAuto, setAnalizandoAuto] = useState(false);
   const [errorAuto, setErrorAuto] = useState<string | null>(null);
   const [resultadoAuto, setResultadoAuto] = useState<RespuestaAutoAnalisis | null>(null);
@@ -151,7 +141,7 @@ export function Codigo() {
   async function copiarTextoContexto(texto: string) {
     try {
       await navigator.clipboard.writeText(texto);
-      setAvisoCopiado("Copiado para Antigravity / Claude / Map_Chat");
+      setAvisoCopiado("Copiado para Antigravity / Claude");
     } catch {
       setAvisoCopiado("No se pudo acceder al portapapeles del navegador.");
     }
@@ -215,10 +205,6 @@ export function Codigo() {
     void cargarDatosCodigo();
   }, []);
 
-  useEffect(() => {
-    return suscribirProveedorIA(setProveedorActivo);
-  }, []);
-
   const arquetipoSeleccionado = arquetipos.find((a) => a.codigo === arquetipo) ?? null;
 
   async function manejarGenerarApp(evento: FormEvent) {
@@ -236,8 +222,6 @@ export function Codigo() {
         ruta_destino: rutaDestino,
         arquetipo,
         descripcion: descripcionApp,
-        proveedor: proveedorActivo,
-        modelo: modeloGenerador || undefined,
       });
       if (!res.ok) {
         setErrorGenerador(res.error);
@@ -257,8 +241,6 @@ export function Codigo() {
     try {
       const res = await autoAnalizarApp({
         ruta_app: rutaAuto || undefined,
-        proveedor: proveedorActivo,
-        usar_ia: usarIaAuto,
       });
       if (!res.ok) {
         setErrorAuto(res.error);
@@ -422,27 +404,7 @@ export function Codigo() {
                 />
               </div>
 
-              <div className="campo-ancho-completo">
-                <Avanzado resumen="Opciones avanzadas del generador">
-                  <div className="campo-grupo">
-                    <label className="campo-etiqueta" htmlFor="gen-modelo">
-                      Modelo específico (opcional)
-                    </label>
-                    <input
-                      id="gen-modelo"
-                      className="campo-entrada"
-                      value={modeloGenerador}
-                      onChange={(e) => setModeloGenerador(e.target.value)}
-                      placeholder="Dejar vacío para usar el modelo por defecto del proveedor"
-                    />
-                  </div>
-                </Avanzado>
-              </div>
-
               <div className="campo-ancho-completo barra-acciones-linea">
-                <span className="ayuda-campo">
-                  Motor activo: <strong>{proveedorActivo}</strong>
-                </span>
                 <button type="submit" className="boton-primario" disabled={generando}>
                   <FolderGit2 size={15} />
                   <span>{generando ? "Generando estructura..." : "Generar aplicación"}</span>
@@ -506,17 +468,6 @@ export function Codigo() {
             </div>
 
             <div className="barra-acciones-linea">
-              <label className="opcion-checkbox">
-                <input
-                  type="checkbox"
-                  checked={usarIaAuto}
-                  onChange={(e) => setUsarIaAuto(e.target.checked)}
-                />
-                <span>
-                  Enriquecer con IA (motor activo: <strong>{proveedorActivo}</strong>)
-                </span>
-              </label>
-
               <button type="submit" className="boton-primario" disabled={analizandoAuto}>
                 <Sparkles size={15} />
                 <span>

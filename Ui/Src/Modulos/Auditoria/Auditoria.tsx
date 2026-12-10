@@ -16,7 +16,6 @@ import {
 import { ejecutarAuditoriaUi, ejecutarAutoAuditoria } from "../../Base/api";
 import { Aviso, Paso } from "../../Base/componentes";
 import type {
-  ProveedorCodigo,
   RespuestaAuditoria,
   RespuestaAuditoriaUi,
 } from "../../Base/tipos";
@@ -38,7 +37,6 @@ export function Auditoria() {
   const [incluirUi, setIncluirUi] = useState(true);
   const [incluirUiProfunda, setIncluirUiProfunda] = useState(false);
   const [analizarConIa, setAnalizarConIa] = useState(false);
-  const [proveedor, setProveedor] = useState<ProveedorCodigo>("ollama");
   const [ejecutando, setEjecutando] = useState(false);
   const [ejecutandoUi, setEjecutandoUi] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +54,6 @@ export function Auditoria() {
         incluir_ui: incluirUi,
         incluir_ui_profunda: incluirUiProfunda,
         analizar_con_ia: analizarConIa,
-        proveedor: analizarConIa ? proveedor : undefined,
         ruta_app: rutaApp.trim() || undefined,
         url_app: urlApp.trim() || undefined,
       });
@@ -166,24 +163,6 @@ export function Auditoria() {
             />
             <span>Incluir diagnóstico IA con recomendaciones</span>
           </label>
-
-          {analizarConIa && (
-            <div className="campo-grupo" style={{ maxWidth: 260 }}>
-              <label className="campo-etiqueta" htmlFor="audit-proveedor">
-                Proveedor IA para diagnóstico
-              </label>
-              <select
-                id="audit-proveedor"
-                className="campo-select"
-                value={proveedor}
-                onChange={(e) => setProveedor(e.target.value as ProveedorCodigo)}
-              >
-                <option value="ollama">Ollama Local</option>
-                <option value="gemini">Gemini</option>
-                <option value="claude">Claude</option>
-              </select>
-            </div>
-          )}
         </div>
 
         <div className="barra-acciones-linea">

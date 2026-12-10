@@ -645,7 +645,7 @@ def _construir_diagnostico_frontend(
 def analizar_aplicacion_frontend(datos: AnalizarAplicacionFrontendEntrada | None = None) -> dict[str, Any]:
     """Analiza una aplicacion local y devuelve acciones, componentes y diseno recomendado."""
     datos = datos or AnalizarAplicacionFrontendEntrada()
-    analisis = inspector_app.analizar_app_automatico(datos.ruta_app, usar_ia=False)
+    analisis = inspector_app.analizar_app_automatico(datos.ruta_app)
     ui = auditor_ui_externa.ejecutar_auditoria_ui(datos.ruta_app or None, incluir_proporciones=False)
     referentes = ingestor.listar_referentes()
 
@@ -859,7 +859,7 @@ def puntaje_proyecto_endpoint(datos: PuntajeProyectoEntrada | None = None) -> di
         base_ui = round((checks_ok / max(1, len(checks_ui))) * 85) if checks_ui else 50
         puntaje_front = max(0, min(100, base_ui + (15 if contraste_ok else 0)))
 
-        analisis_app = inspector_app.analizar_app_automatico(ruta_limpia, usar_ia=False)
+        analisis_app = inspector_app.analizar_app_automatico(ruta_limpia)
         stack_app = [str(s) for s in (analisis_app.get("stack") or [])]
         tipo_proyecto_app = inspector_app.clasificar_tipo_proyecto(stack_app)
         contexto_efectivo = (
@@ -1076,7 +1076,7 @@ def generar_app_codigo(datos: GenerarAppEntrada) -> dict[str, Any]:
 def auto_analizar_codigo(datos: AutoAnalizarEntrada | None = None) -> dict[str, Any]:
     """Modo Automatico: analiza una app y propone faltantes, mejoras y alcance."""
     datos = datos or AutoAnalizarEntrada()
-    return inspector_app.analizar_app_automatico(datos.ruta_app, usar_ia=False)
+    return inspector_app.analizar_app_automatico(datos.ruta_app)
 
 
 @app.post("/api/codigo/mapa")

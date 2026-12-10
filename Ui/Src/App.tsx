@@ -92,7 +92,6 @@ export function App() {
   const [salud, setSalud] = useState<SaludServidor>({
     estado: "cargando",
     servicio: "Map_Coding",
-    motor_gpu_activo: null,
     modo_offline: true,
   });
   const [tema, setTema] = useState<TemaEstudio>(() => leerTemaEstudio());
@@ -236,15 +235,6 @@ export function App() {
             <span className="familia-maps-titulo">
               Familia Maps
             </span>
-            <a
-              href="http://127.0.0.1:4317"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="nav-boton nav-enlace-externo"
-            >
-              <ExternalLink size={14} />
-              <span>Map_Chat</span>
-            </a>
             <a
               href="http://127.0.0.1:8766"
               target="_blank"

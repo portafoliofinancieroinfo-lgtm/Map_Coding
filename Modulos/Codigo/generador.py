@@ -2,7 +2,7 @@
 
 import re
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 _ARQUETIPOS: list[dict[str, Any]] = [
     {
@@ -25,7 +25,6 @@ _ARQUETIPOS: list[dict[str, Any]] = [
     },
 ]
 
-_SISTEMA_IA = "Eres un arquitecto de software senior. Responde en espanol, conciso y en Markdown."
 _RE_NOMBRE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{1,63}$")
 
 
@@ -123,22 +122,13 @@ def _plantilla_guia(nombre: str, arq: str, descripcion: str) -> str:
     )
 
 
-def _limpiar_codigo(texto: str) -> str:
-    """Quita vallas ``` de una respuesta que deberia ser solo codigo."""
-    m = re.search(r"```(?:python)?\s*\n(.*?)```", texto, re.S)
-    return (m.group(1) if m else texto).strip() + "\n"
-
-
 def generar_estructura_app(
     nombre: str,
     ruta_destino: str,
     arquetipo: str,
     descripcion: str,
-    proveedor: str = "ollama",
-    modelo: str | None = None,
-    funcion_ia: Callable[..., dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Crea la app en <ruta_destino>/<nombre>; la IA enriquece modulo y guia con fallback determinista."""
+    """Crea la app en <ruta_destino>/<nombre> usando plantillas deterministas."""
     nombre = (nombre or "").strip()
     if not _RE_NOMBRE.match(nombre):
         raise ValueError("Nombre invalido: usa letras, numeros, guion o guion bajo (2-64, empieza con letra).")
@@ -154,41 +144,8 @@ def generar_estructura_app(
         raise ValueError(f"La carpeta ya existe y no esta vacia: {proyecto}")
     descripcion = (descripcion or "").strip() or "Aplicacion generada con Map_Studio."
 
-    consulta = funcion_ia
     guia = _plantilla_guia(nombre, arquetipo, descripcion)
     modulo = _plantilla_modulo(nombre)
-    resumen_ia = ""
-    proveedor_usado = "plantilla"
-    if arquetipo != "landing-react-ts" and consulta is not None:
-        r_guia = consulta(
-            proveedor,
-            f"Redacta una guia de arquitectura (max 25 lineas, Markdown) para la app '{nombre}': {descripcion}. "
-            "Capas: Api -> Modulos -> Backend; Backend no importa Modulos; los Modulos no se importan entre si.",
-            modelo,
-            _SISTEMA_IA,
-        )
-        if r_guia.get("ok") and r_guia.get("respuesta"):
-            guia = f"# Arquitectura de {nombre}\n\n{r_guia['respuesta']}\n"
-            resumen_ia = r_guia["respuesta"][:500]
-            proveedor_usado = proveedor
-        r_mod = consulta(
-            proveedor,
-            f"Escribe SOLO codigo Python (sin explicaciones) de un modulo servicio.py para '{nombre}': {descripcion}. "
-            "Debe definir `def saludar() -> str:` y como maximo 2 funciones puras mas, sin imports externos.",
-            modelo,
-            "Eres un desarrollador Python. Responde unicamente con codigo.",
-        )
-        codigo = _limpiar_codigo(r_mod.get("respuesta", "")) if r_mod.get("ok") else ""
-        if "def saludar" in codigo:
-            try:
-                compile(codigo, "servicio.py", "exec")
-                modulo = codigo
-                proveedor_usado = proveedor
-            except SyntaxError:
-                pass
-        if not resumen_ia:
-            resumen_ia = "IA no disponible: se uso plantilla determinista." if proveedor_usado == "plantilla" \
-                else "Modulo inicial enriquecido por IA."
 
     archivos = _archivos_base(nombre, arquetipo, descripcion, guia, modulo)
     creados: list[str] = []
@@ -202,7 +159,7 @@ def generar_estructura_app(
         "ok": True,
         "ruta_proyecto": str(proyecto),
         "arquetipo": arquetipo,
-        "proveedor_usado": proveedor_usado,
+        "proveedor_usado": "plantilla",
         "archivos_creados": sorted(creados),
-        "resumen_ia": resumen_ia,
+        "resumen_ia": "",
     }
