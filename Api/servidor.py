@@ -431,6 +431,29 @@ def exportar_tokens_frontend(datos: ExportarTokensEntrada) -> dict[str, Any]:
     return tokens.exportar_tokens_codigo(datos.tokens, datos.formato)
 
 
+@app.post("/api/frontend/exportar-kit")
+def exportar_kit_web_frontend(datos: dict[str, Any]) -> dict[str, Any]:
+    """Exporta tokens.css y tailwind.tokens.json en la carpeta destino indicada."""
+    ruta_raw = str((datos or {}).get("ruta_destino") or "").strip()
+    if not ruta_raw:
+        raise ValueError("Debes indicar una carpeta destino valida.")
+    destino = Path(ruta_raw).expanduser().resolve()
+    if any(parte in {".git", ".venv", "node_modules"} for parte in destino.parts):
+        raise ValueError("Ruta destino no permitida para exportar kit.")
+    destino.mkdir(parents=True, exist_ok=True)
+    activos = tokens.cargar_tokens_personalizados()
+    css = tokens.exportar_tokens_codigo(activos, "css")["codigo"]
+    tailwind = tokens.exportar_tokens_codigo(activos, "tailwind")["codigo"]
+    archivos = []
+    for nombre, contenido in (("tokens.css", css), ("tailwind.tokens.js", tailwind)):
+        archivo = (destino / nombre).resolve()
+        if archivo.parent != destino:
+            raise ValueError("Nombre de archivo invalido.")
+        archivo.write_text(contenido, encoding="utf-8")
+        archivos.append(str(archivo))
+    return {"ok": True, "carpeta_salida": str(destino), "archivos": archivos}
+
+
 @app.post("/api/frontend/diseno-optimo")
 def calcular_diseno_optimo_frontend(datos: DisenoOptimoEntrada | None = None) -> dict[str, Any]:
     """Interpola paleta WCAG, tipografia y layout optimos a partir de referentes del contexto."""

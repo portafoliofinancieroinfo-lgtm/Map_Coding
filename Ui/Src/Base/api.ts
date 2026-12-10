@@ -396,7 +396,7 @@ export async function listarHerramientasMcp(): Promise<ResultadoApi<HerramientaM
 export function exportarKitWeb(
   rutaDestino: string
 ): Promise<ResultadoApi<RespuestaExportarKitWeb>> {
-  return enviarJson<RespuestaExportarKitWeb>("/api/diseno/exportar-web", {
+  return enviarJson<RespuestaExportarKitWeb>("/api/frontend/exportar-kit", {
     ruta_destino: rutaDestino.trim(),
   });
 }

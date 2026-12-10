@@ -4,6 +4,7 @@ import difflib
 import importlib.util
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -102,11 +103,14 @@ def inspeccionar_bd_estudio() -> dict[str, Any]:
         tablas: list[dict[str, Any]] = []
         for fila in tablas_raw:
             nombre = str(fila["name"])
+            if not re.fullmatch(r"[A-Za-z0-9_]+", nombre):
+                continue
             cols = [
                 {"nombre": str(c["name"]), "tipo": str(c["type"]), "pk": bool(c["pk"])}
-                for c in conn.execute(f'PRAGMA table_info("{nombre}")').fetchall()
+                for c in conn.execute("SELECT name, type, pk FROM pragma_table_info(?)", (nombre,)).fetchall()
             ]
-            total = conn.execute(f'SELECT COUNT(*) FROM "{nombre}"').fetchone()[0]
+            consulta_conteo = 'SELECT COUNT(*) FROM "' + nombre + '"'
+            total = conn.execute(consulta_conteo).fetchone()[0]
             tablas.append({"nombre": nombre, "filas": int(total), "columnas": cols})
     return {"db_path": str(rutas.DB_PATH), "tablas": tablas}
 

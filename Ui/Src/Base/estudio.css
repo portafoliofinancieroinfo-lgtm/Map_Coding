@@ -1161,3 +1161,26 @@ textarea {
   background: color-mix(in srgb, var(--color-fondo-elevado) 60%, transparent);
   font-size: 12px;
 }
+
+.familia-maps-divisor {
+  margin: 14px 0;
+}
+
+.familia-maps-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.familia-maps-titulo {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.65;
+}
+
+.nav-enlace-externo {
+  text-decoration: none;
+  font-size: 13px;
+}

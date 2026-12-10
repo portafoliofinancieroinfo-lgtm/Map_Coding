@@ -184,19 +184,24 @@ def actualizar_referente(
         fila = conn.execute("SELECT * FROM referentes_web WHERE id = ?", (referente_id,)).fetchone()
         if not fila:
             raise LookupError(f"Referente {referente_id} no encontrado.")
-        campos: list[str] = ["actualizado_en = datetime('now')"]
-        valores: list[Any] = []
-        if guardado is not None:
-            campos.append("guardado = ?")
-            valores.append(1 if guardado else 0)
-        if etiquetas is not None:
-            campos.append("etiquetas_json = ?")
-            valores.append(json.dumps(_normalizar_etiquetas(etiquetas), ensure_ascii=False))
-        if contexto_app is not None:
-            campos.append("contexto_app = ?")
-            valores.append(normalizar_contexto_app(contexto_app))
-        valores.append(referente_id)
-        conn.execute(f"UPDATE referentes_web SET {', '.join(campos)} WHERE id = ?", valores)
+        val_guardado = (1 if guardado else 0) if guardado is not None else None
+        val_etiquetas = (
+            json.dumps(_normalizar_etiquetas(etiquetas), ensure_ascii=False)
+            if etiquetas is not None
+            else None
+        )
+        val_contexto = normalizar_contexto_app(contexto_app) if contexto_app is not None else None
+        conn.execute(
+            """
+            UPDATE referentes_web
+            SET guardado = COALESCE(?, guardado),
+                etiquetas_json = COALESCE(?, etiquetas_json),
+                contexto_app = COALESCE(?, contexto_app),
+                actualizado_en = datetime('now')
+            WHERE id = ?
+            """,
+            (val_guardado, val_etiquetas, val_contexto, referente_id),
+        )
         actualizada = conn.execute("SELECT * FROM referentes_web WHERE id = ?", (referente_id,)).fetchone()
     return _serializar_referente(actualizada) if actualizada else {}
 

@@ -222,32 +222,17 @@ export function App() {
             })}
           </nav>
 
-          <div className="estado-divisor" style={{ margin: "14px 0" }} />
+          <div className="estado-divisor familia-maps-divisor" />
 
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              gap: "6px",
-              padding: "0 4px",
-            }}
-          >
-            <span
-              style={{
-                fontSize: "11px",
-                textTransform: "uppercase",
-                letterSpacing: "0.06em",
-                opacity: 0.65,
-              }}
-            >
+          <div className="familia-maps-grupo">
+            <span className="familia-maps-titulo">
               Familia Maps
             </span>
             <a
               href="http://127.0.0.1:4317"
               target="_blank"
               rel="noopener noreferrer"
-              className="nav-boton"
-              style={{ textDecoration: "none", fontSize: "13px" }}
+              className="nav-boton nav-enlace-externo"
             >
               <ExternalLink size={14} />
               <span>Map_Chat</span>
@@ -256,8 +241,7 @@ export function App() {
               href="http://127.0.0.1:8766"
               target="_blank"
               rel="noopener noreferrer"
-              className="nav-boton"
-              style={{ textDecoration: "none", fontSize: "13px" }}
+              className="nav-boton nav-enlace-externo"
             >
               <ExternalLink size={14} />
               <span>Map_Marketing</span>
