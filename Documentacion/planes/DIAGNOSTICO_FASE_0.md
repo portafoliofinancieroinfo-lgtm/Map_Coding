@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-10
 Rama: `fase-0-diagnostico`
-Plan de referencia: `docs/PLAN_MAP_CODING_CON_IA.md`
+Plan de referencia: `Documentacion/planes/PLAN_MAP_CODING_CON_IA.md`
 
 ---
 

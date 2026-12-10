@@ -1099,7 +1099,7 @@ def diagnosticar_estructura_proyecto(
         ("README.md", (raiz / "README.md").is_file(), 20),
         ("AGENTS.md", (raiz / "AGENTS.md").is_file(), 25),
         ("docs/ o Documentacion/", (raiz / "docs").is_dir() or (raiz / "Documentacion").is_dir(), 25),
-        ("docs/adr/", (raiz / "docs" / "adr").is_dir(), 15),
+        ("docs/adr/ o Documentacion/adr/", (raiz / "docs" / "adr").is_dir() or (raiz / "Documentacion" / "adr").is_dir(), 15),
         ("llms.txt", (raiz / "llms.txt").is_file(), 10),
         ("skills/", (raiz / "skills").is_dir(), 5),
     ]

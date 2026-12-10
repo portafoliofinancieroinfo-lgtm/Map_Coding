@@ -72,7 +72,7 @@ Hechos leidos del codigo el 2026-12-10 (re-verificalos en la Fase 0):
   relaciones`) imita la pantalla principal de Map_editor.
 - Tests: `Tests/test_api.py`, `test_arquitectura.py`, `test_ci.py`, `test_cobertura_modulos.py`. Cobertura minima
   configurada: `fail_under = 85` en `pyproject.toml`.
-- ADR vigente: `docs/adr/0001-familia-maps-y-fronteras.md` (Map_Chat y Map_Marketing son apps aparte).
+- ADR vigente: `Documentacion/adr/0001-familia-maps-y-fronteras.md` (Map_Chat y Map_Marketing son apps aparte).
 
 ---
 
@@ -160,7 +160,7 @@ Tareas:
 7. Leer `Tests/test_arquitectura.py` y `Tests/test_api.py`: como prueban fronteras y como llaman a la API
    (probablemente `TestClient` de FastAPI).
 
-**Entregable:** `docs/DIAGNOSTICO_FASE_0.md` con: resultado de tests, lista de rutas, tabla de dependencias usadas /
+**Entregable:** `Documentacion/planes/DIAGNOSTICO_FASE_0.md` con: resultado de tests, lista de rutas, tabla de dependencias usadas /
 sin usar, tablas usadas / sin usar, estado del MCP y decisiones que el usuario debe confirmar.
 
 **Hecho cuando:** el informe existe y el usuario confirmo los supuestos S1-S3 de la seccion 10.
@@ -498,7 +498,7 @@ playbook en un proyecto de prueba sin instrucciones extra.
 ---
 
 ### Fase 8 - Seguridad, documentacion y cierre
-1. **ADR-0002** `docs/adr/0002-visor-y-mundo-con-ia.md`: decisiones (modo visor/IA, sin FastAPI, sin llamadas a
+1. **ADR-0002** `Documentacion/adr/0002-visor-y-mundo-con-ia.md`: decisiones (modo visor/IA, sin FastAPI, sin llamadas a
    modelos, mundo en SQLite, Map_Chat fuera, tablas retiradas del esquema, riesgos).
 2. Revision de seguridad completa (seccion 8) con tests de abuso.
 3. Actualizar `Documentacion/1_PROGRAMA.md` (vision, espacios de la UI, inventario de botones), `README.md`,
@@ -508,7 +508,7 @@ playbook en un proyecto de prueba sin instrucciones extra.
 6. Cobertura >= 85 %.
 
 **Hecho cuando:** verificacion 3.2 en verde, instalacion en venv nuevo sin FastAPI, y un recorrido manual completo
-(Visor sin IA -> conectar Claude/Antigravity -> playbook completo) documentado en `docs/PRUEBA_MANUAL.md`.
+(Visor sin IA -> conectar Claude/Antigravity -> playbook completo) documentado en `Documentacion/planes/PRUEBA_MANUAL.md`.
 
 ---
 

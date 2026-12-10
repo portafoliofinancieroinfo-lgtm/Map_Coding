@@ -29,4 +29,5 @@ Pilar de **Documentacion, Front y Back** de la familia Maps (`Map_Coding` + `Map
 - Identificadores, archivos Python/SQL, rutas API y tablas en **espanol sin tildes**.
 - Carpetas principales en `PascalCase`; archivos Python/SQL en `minusculas`.
 - Documentacion viva: conservar `## Vision general` e `## Inventario detallado de pantallas y botones` en `Documentacion/1_PROGRAMA.md` (validado por `cohesion_y_poda`).
+- Toda la documentacion vive en `Documentacion/` (no existe `docs/`): decisiones en `Documentacion/adr/` y planes de trabajo en `Documentacion/planes/`.
 - Nunca exponer `.env`, `.db` ni claves privadas fuera de `Datos/`.
