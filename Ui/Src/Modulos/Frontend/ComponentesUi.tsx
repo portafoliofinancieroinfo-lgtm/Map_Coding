@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
+  BookOpen,
   Check,
   CheckCircle2,
+  Code2,
   Copy,
   Crosshair,
   Globe,
@@ -15,25 +18,71 @@ import {
   Palette,
   RefreshCw,
   RotateCcw,
+  Save,
+  Search,
   Send,
+  ShieldCheck,
   Sliders,
   Smartphone,
   Sparkles,
   Sun,
   Trash2,
 } from "lucide-react";
-import { generarCambiosMapa, iniciarSesionInspectorVivo } from "../../Base/api";
+import {
+  generarCambiosMapa,
+  guardarPiezaCatalogoVivo,
+  iniciarSesionInspectorVivo,
+  listarCatalogoVivo,
+  sincronizarCatalogoVivo,
+  validarCatalogoVivo,
+} from "../../Base/api";
 import { Aviso, Ayuda, Paso } from "../../Base/componentes";
 import type {
   BorradorChat,
+  EstadoPiezaCatalogoVivo,
   MarcadorInspectorVivo,
   MensajeElementoInspectorVivo,
+  PiezaCatalogoVivo,
+  RespuestaCatalogoVivo,
   RespuestaSesionInspectorVivo,
+  RespuestaValidarCatalogoVivo,
+  TipoPiezaCatalogoVivo,
 } from "../../Base/tipos";
 
-type ModoVistaComponentes = "playground" | "vivo";
+type ModoVistaComponentes = "playground" | "vivo" | "catalogo";
+type FiltroTipoCatalogo = "todos" | TipoPiezaCatalogoVivo;
 type ModoViewportVivo = "escritorio" | "movil";
 type PropEstiloVivo = "color" | "backgroundColor" | "fontSize" | "padding";
+
+const ESTILO_ESTADO_CATALOGO: Record<
+  EstadoPiezaCatalogoVivo,
+  { etiqueta: string; bg: string; fg: string; borde: string }
+> = {
+  sincronizado: {
+    etiqueta: "sincronizado",
+    bg: "rgba(16, 185, 129, 0.16)",
+    fg: "#34d399",
+    borde: "rgba(16, 185, 129, 0.35)",
+  },
+  modificado_en_codigo: {
+    etiqueta: "modificado_en_codigo",
+    bg: "rgba(245, 158, 11, 0.18)",
+    fg: "#fbbf24",
+    borde: "rgba(245, 158, 11, 0.4)",
+  },
+  origen_inexistente: {
+    etiqueta: "origen_inexistente",
+    bg: "rgba(239, 68, 68, 0.18)",
+    fg: "#f87171",
+    borde: "rgba(239, 68, 68, 0.4)",
+  },
+  pendiente: {
+    etiqueta: "pendiente",
+    bg: "rgba(56, 189, 248, 0.16)",
+    fg: "#38bdf8",
+    borde: "rgba(56, 189, 248, 0.35)",
+  },
+};
 
 interface MarcadorVivoLocal {
   id: number;
@@ -266,6 +315,184 @@ export function ComponentesUi({ onEnviarAlChat }: PropsComponentesUi = {}) {
   const [ultimoBloqueCambios, setUltimoBloqueCambios] = useState<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const contadorMarcadorRef = useRef(1);
+
+  // Estado Catalogo vivo
+  const [rutaAppCatalogo, setRutaAppCatalogo] = useState("");
+  const [catalogoVivo, setCatalogoVivo] = useState<RespuestaCatalogoVivo | null>(null);
+  const [validacionCatalogo, setValidacionCatalogo] =
+    useState<RespuestaValidarCatalogoVivo | null>(null);
+  const [cargandoCatalogo, setCargandoCatalogo] = useState(false);
+  const [sincronizandoCatalogo, setSincronizandoCatalogo] = useState(false);
+  const [validandoCatalogo, setValidandoCatalogo] = useState(false);
+  const [errorCatalogo, setErrorCatalogo] = useState<string | null>(null);
+  const [avisoCatalogo, setAvisoCatalogo] = useState<string | null>(null);
+  const [filtroTipoCatalogo, setFiltroTipoCatalogo] =
+    useState<FiltroTipoCatalogo>("todos");
+  const [busquedaCatalogo, setBusquedaCatalogo] = useState("");
+  const [piezaEditandoId, setPiezaEditandoId] = useState<string | null>(null);
+  const [borradoresSnapshot, setBorradoresSnapshot] = useState<Record<string, string>>({});
+  const [guardandoPiezaId, setGuardandoPiezaId] = useState<string | null>(null);
+  const catalogoInicializadoRef = useRef(false);
+
+  const cargarCatalogoVivo = useCallback(async (rutaObjetivo?: string) => {
+    setCargandoCatalogo(true);
+    setErrorCatalogo(null);
+    try {
+      const res = await listarCatalogoVivo(rutaObjetivo);
+      if (!res.ok) {
+        setErrorCatalogo(res.error);
+        return;
+      }
+      setCatalogoVivo(res.datos);
+    } finally {
+      setCargandoCatalogo(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (vistaModo !== "catalogo" || catalogoInicializadoRef.current) return;
+    catalogoInicializadoRef.current = true;
+    void cargarCatalogoVivo(rutaAppCatalogo);
+  }, [vistaModo, rutaAppCatalogo, cargarCatalogoVivo]);
+
+  async function manejarSincronizarCatalogo(evento?: FormEvent) {
+    evento?.preventDefault();
+    setSincronizandoCatalogo(true);
+    setErrorCatalogo(null);
+    setAvisoCatalogo(null);
+    setValidacionCatalogo(null);
+    try {
+      const res = await sincronizarCatalogoVivo({
+        ruta_app: rutaAppCatalogo.trim() || undefined,
+      });
+      if (!res.ok) {
+        setErrorCatalogo(res.error);
+        return;
+      }
+      setCatalogoVivo(res.datos);
+      setAvisoCatalogo(
+        `Catalogo sincronizado (${res.datos.resumen.total} pieza(s) en ${res.datos.ruta_app || "Map_Studio"}).`
+      );
+    } finally {
+      setSincronizandoCatalogo(false);
+    }
+  }
+
+  async function manejarValidarCatalogo() {
+    setValidandoCatalogo(true);
+    setErrorCatalogo(null);
+    setAvisoCatalogo(null);
+    try {
+      const res = await validarCatalogoVivo(rutaAppCatalogo.trim() || undefined);
+      if (!res.ok) {
+        setErrorCatalogo(res.error);
+        return;
+      }
+      setValidacionCatalogo(res.datos);
+      setCatalogoVivo({
+        ok: res.datos.ok,
+        ruta_app: res.datos.ruta_app,
+        resumen: res.datos.resumen,
+        piezas: res.datos.piezas,
+      });
+      const totalHallazgos = res.datos.errores.length + res.datos.avisos.length;
+      setAvisoCatalogo(
+        totalHallazgos === 0
+          ? "Validacion completada sin errores ni avisos."
+          : `Validacion completada: ${res.datos.errores.length} error(es) y ${res.datos.avisos.length} aviso(s).`
+      );
+    } finally {
+      setValidandoCatalogo(false);
+    }
+  }
+
+  function alternarEditorSnapshot(pieza: PiezaCatalogoVivo) {
+    if (piezaEditandoId === pieza.id) {
+      setPiezaEditandoId(null);
+      return;
+    }
+    setPiezaEditandoId(pieza.id);
+    setBorradoresSnapshot((prev) =>
+      prev[pieza.id] !== undefined ? prev : { ...prev, [pieza.id]: pieza.html_snapshot ?? "" }
+    );
+  }
+
+  async function manejarGuardarPiezaCatalogo(pieza: PiezaCatalogoVivo) {
+    const htmlActual = borradoresSnapshot[pieza.id] ?? pieza.html_snapshot ?? "";
+    setGuardandoPiezaId(pieza.id);
+    setErrorCatalogo(null);
+    setAvisoCatalogo(null);
+    try {
+      const res = await guardarPiezaCatalogoVivo({
+        id: pieza.id,
+        ruta_app: rutaAppCatalogo.trim() || pieza.ruta_app || undefined,
+        tipo: pieza.tipo,
+        nombre: pieza.nombre,
+        grupo: pieza.grupo,
+        archivo_origen: pieza.archivo_origen,
+        html_snapshot: htmlActual,
+        variantes: pieza.variantes,
+        dialogos: pieza.dialogos,
+      });
+      if (!res.ok) {
+        setErrorCatalogo(res.error);
+        return;
+      }
+      const piezaGuardada = res.datos.pieza;
+      setBorradoresSnapshot((prev) => ({
+        ...prev,
+        [pieza.id]: piezaGuardada.html_snapshot ?? htmlActual,
+      }));
+      setCatalogoVivo((prev) => {
+        if (!prev) return prev;
+        const piezasActualizadas = prev.piezas.map((item) =>
+          item.id === piezaGuardada.id ? piezaGuardada : item
+        );
+        return {
+          ...prev,
+          piezas: piezasActualizadas,
+          resumen: {
+            total: piezasActualizadas.length,
+            objetos: piezasActualizadas.filter((p) => p.tipo === "objeto").length,
+            pantallas: piezasActualizadas.filter((p) => p.tipo === "pantalla").length,
+            sincronizados: piezasActualizadas.filter((p) => p.estado === "sincronizado").length,
+            modificados: piezasActualizadas.filter((p) => p.estado === "modificado_en_codigo")
+              .length,
+            origen_inexistente: piezasActualizadas.filter(
+              (p) => p.estado === "origen_inexistente"
+            ).length,
+            pendientes: piezasActualizadas.filter((p) => p.estado === "pendiente").length,
+          },
+        };
+      });
+      setAvisoCatalogo(`Pieza "${piezaGuardada.nombre}" guardada y marcada como ${piezaGuardada.estado}.`);
+    } finally {
+      setGuardandoPiezaId(null);
+    }
+  }
+
+  function manejarEnviarPiezaAlChat(pieza: PiezaCatalogoVivo) {
+    if (!onEnviarAlChat) return;
+    const motivo =
+      pieza.estado === "origen_inexistente"
+        ? "su archivo de origen no existe en disco"
+        : "su codigo origen fue modificado y el catalogo quedo desactualizado";
+    const objetivo = [
+      `Revisar y sincronizar pieza del Catalogo vivo (${pieza.tipo}): ${pieza.nombre}`,
+      `Grupo: ${pieza.grupo || "General"}`,
+      `Estado: ${pieza.estado} (${motivo})`,
+      `Archivo origen: ${pieza.archivo_origen}`,
+      pieza.html_snapshot?.trim()
+        ? `Snapshot HTML actual:\n\`\`\`html\n${pieza.html_snapshot.trim()}\n\`\`\``
+        : "Snapshot HTML actual: (vacio)",
+    ].join("\n");
+
+    onEnviarAlChat({
+      objetivo,
+      ruta_app: rutaAppCatalogo.trim() || pieza.ruta_app || undefined,
+      modo: "agente",
+    });
+  }
 
   const enviarMensajeIframe = useCallback((payload: Record<string, unknown>) => {
     iframeRef.current?.contentWindow?.postMessage(payload, "*");
@@ -575,6 +802,16 @@ export function ComponentesUi({ onEnviarAlChat }: PropsComponentesUi = {}) {
             <Globe size={14} style={{ marginRight: "6px", verticalAlign: "-2px" }} />
             App en vivo
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={vistaModo === "catalogo"}
+            className={`chip-formato ${vistaModo === "catalogo" ? "activo" : ""}`}
+            onClick={() => setVistaModo("catalogo")}
+          >
+            <BookOpen size={14} style={{ marginRight: "6px", verticalAlign: "-2px" }} />
+            Catalogo vivo
+          </button>
         </div>
 
         {vistaModo === "vivo" && sesionVivo && (
@@ -582,9 +819,581 @@ export function ComponentesUi({ onEnviarAlChat }: PropsComponentesUi = {}) {
             Proxy activo: <code>{sesionVivo.url_app}</code>
           </span>
         )}
+        {vistaModo === "catalogo" && catalogoVivo && (
+          <span style={{ fontSize: "12px", opacity: 0.78 }}>
+            Proyecto: <code>{catalogoVivo.ruta_app || "Map_Studio"}</code>
+          </span>
+        )}
       </div>
 
-      {vistaModo === "vivo" ? (
+      {vistaModo === "catalogo" ? (
+        <div style={{ display: "grid", gap: "16px" }}>
+          <Paso
+            numero={1}
+            titulo="Catalogo vivo sincronizado con origen"
+            ayuda="Sincroniza objetos y pantallas desde el codigo fuente, valida cambios respecto al hash guardado y actualiza snapshots HTML."
+          >
+            <form
+              onSubmit={(e) => void manejarSincronizarCatalogo(e)}
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "10px",
+                alignItems: "flex-end",
+              }}
+            >
+              <label className="campo-grupo" style={{ flex: "1 1 260px", margin: 0 }}>
+                <span className="campo-etiqueta">ruta_app (opcional, vacio = Map_Studio)</span>
+                <input
+                  type="text"
+                  className="campo-entrada"
+                  value={rutaAppCatalogo}
+                  onChange={(e) => setRutaAppCatalogo(e.target.value)}
+                  placeholder="Vacio = Map_Studio (ej. C:\Proyectos\MiApp)"
+                />
+              </label>
+
+              <button
+                type="submit"
+                className="boton-primario"
+                disabled={sincronizandoCatalogo || cargandoCatalogo}
+              >
+                {sincronizandoCatalogo ? (
+                  <>
+                    <Loader2 size={15} className="icono-girando" />
+                    <span>Sincronizando…</span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw size={15} />
+                    <span>Sincronizar</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                className="boton-secundario"
+                disabled={validandoCatalogo || cargandoCatalogo}
+                onClick={() => void manejarValidarCatalogo()}
+              >
+                {validandoCatalogo ? (
+                  <>
+                    <Loader2 size={15} className="icono-girando" />
+                    <span>Validando…</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck size={15} />
+                    <span>Validar cambios</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                className="boton-secundario"
+                disabled={cargandoCatalogo}
+                onClick={() => void cargarCatalogoVivo(rutaAppCatalogo.trim() || undefined)}
+                title="Recargar catalogo guardado"
+                aria-label="Recargar catalogo guardado"
+              >
+                {cargandoCatalogo ? (
+                  <Loader2 size={15} className="icono-girando" />
+                ) : (
+                  <RotateCcw size={15} />
+                )}
+              </button>
+            </form>
+
+            {errorCatalogo && (
+              <div style={{ marginTop: "10px" }}>
+                <Aviso tipo="alerta">{errorCatalogo}</Aviso>
+              </div>
+            )}
+            {avisoCatalogo && !errorCatalogo && (
+              <div style={{ marginTop: "10px" }}>
+                <Aviso tipo="exito">{avisoCatalogo}</Aviso>
+              </div>
+            )}
+
+            {catalogoVivo && (
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
+                  gap: "10px",
+                  marginTop: "14px",
+                }}
+              >
+                {[
+                  { etiqueta: "Total", valor: catalogoVivo.resumen.total, color: "#e2e8f0" },
+                  { etiqueta: "Objetos", valor: catalogoVivo.resumen.objetos, color: "#93c5fd" },
+                  { etiqueta: "Pantallas", valor: catalogoVivo.resumen.pantallas, color: "#c4b5fd" },
+                  {
+                    etiqueta: "Sincronizados",
+                    valor: catalogoVivo.resumen.sincronizados,
+                    color: "#34d399",
+                  },
+                  {
+                    etiqueta: "Modificados",
+                    valor: catalogoVivo.resumen.modificados,
+                    color: "#fbbf24",
+                  },
+                  {
+                    etiqueta: "Origen inexistente",
+                    valor: catalogoVivo.resumen.origen_inexistente,
+                    color: "#f87171",
+                  },
+                  ...(catalogoVivo.resumen.pendientes > 0
+                    ? [
+                        {
+                          etiqueta: "Pendientes",
+                          valor: catalogoVivo.resumen.pendientes,
+                          color: "#38bdf8",
+                        },
+                      ]
+                    : []),
+                ].map((metrica) => (
+                  <div
+                    key={metrica.etiqueta}
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "10px",
+                      border: "1px solid rgba(148, 163, 184, 0.22)",
+                      backgroundColor: "rgba(15, 23, 42, 0.45)",
+                      display: "grid",
+                      gap: "2px",
+                    }}
+                  >
+                    <span style={{ fontSize: "11px", opacity: 0.74 }}>{metrica.etiqueta}</span>
+                    <strong style={{ fontSize: "20px", color: metrica.color }}>
+                      {metrica.valor}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {validacionCatalogo &&
+              (validacionCatalogo.errores.length > 0 ||
+                validacionCatalogo.avisos.length > 0 ||
+                validacionCatalogo.cambios.length > 0) && (
+                <div style={{ display: "grid", gap: "10px", marginTop: "14px" }}>
+                  {validacionCatalogo.errores.length > 0 && (
+                    <div
+                      role="alert"
+                      style={{
+                        padding: "12px",
+                        borderRadius: "10px",
+                        border: "1px solid rgba(239, 68, 68, 0.45)",
+                        backgroundColor: "rgba(239, 68, 68, 0.12)",
+                        display: "grid",
+                        gap: "6px",
+                      }}
+                    >
+                      <strong
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "6px",
+                          fontSize: "13px",
+                          color: "#fca5a5",
+                        }}
+                      >
+                        <AlertCircle size={15} />
+                        Errores de validacion ({validacionCatalogo.errores.length})
+                      </strong>
+                      <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px" }}>
+                        {validacionCatalogo.errores.map((err, idx) => (
+                          <li key={`err-${idx}`}>{err}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {validacionCatalogo.avisos.length > 0 && (
+                    <div
+                      role="status"
+                      style={{
+                        padding: "12px",
+                        borderRadius: "10px",
+                        border: "1px solid rgba(245, 158, 11, 0.45)",
+                        backgroundColor: "rgba(245, 158, 11, 0.12)",
+                        display: "grid",
+                        gap: "6px",
+                      }}
+                    >
+                      <strong
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "6px",
+                          fontSize: "13px",
+                          color: "#fcd34d",
+                        }}
+                      >
+                        <AlertTriangle size={15} />
+                        Avisos de validacion ({validacionCatalogo.avisos.length})
+                      </strong>
+                      <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px" }}>
+                        {validacionCatalogo.avisos.map((av, idx) => (
+                          <li key={`av-${idx}`}>{av}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {validacionCatalogo.cambios.length > 0 && (
+                    <div
+                      style={{
+                        padding: "10px 12px",
+                        borderRadius: "10px",
+                        border: "1px solid rgba(148, 163, 184, 0.24)",
+                        backgroundColor: "rgba(15, 23, 42, 0.45)",
+                        display: "grid",
+                        gap: "6px",
+                        fontSize: "12px",
+                      }}
+                    >
+                      <strong>Cambios detectados ({validacionCatalogo.cambios.length})</strong>
+                      <div style={{ display: "grid", gap: "4px" }}>
+                        {validacionCatalogo.cambios.map((cambio) => (
+                          <div
+                            key={`${cambio.id}-${cambio.estado}`}
+                            style={{
+                              display: "flex",
+                              flexWrap: "wrap",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: "8px",
+                            }}
+                          >
+                            <span>
+                              <strong>{cambio.nombre}</strong> — <code>{cambio.archivo_origen}</code>
+                            </span>
+                            <span style={{ opacity: 0.85 }}>{cambio.estado}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+          </Paso>
+
+          <Paso
+            numero={2}
+            titulo="Piezas del catalogo"
+            ayuda="Filtra por tipo o texto, edita el html_snapshot para resincronizar o envia piezas modificadas/rotas al Chat."
+          >
+            <div
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "12px",
+                marginBottom: "14px",
+              }}
+            >
+              <div className="grupo-chips" role="group" aria-label="Filtrar piezas por tipo">
+                {(
+                  [
+                    { id: "todos", etiqueta: "Todos" },
+                    { id: "objeto", etiqueta: "Objetos" },
+                    { id: "pantalla", etiqueta: "Pantallas" },
+                  ] as Array<{ id: FiltroTipoCatalogo; etiqueta: string }>
+                ).map((opcion) => (
+                  <button
+                    key={opcion.id}
+                    type="button"
+                    className={`chip-formato ${filtroTipoCatalogo === opcion.id ? "activo" : ""}`}
+                    onClick={() => setFiltroTipoCatalogo(opcion.id)}
+                  >
+                    {opcion.etiqueta}
+                  </button>
+                ))}
+              </div>
+
+              <label
+                className="campo-grupo"
+                style={{
+                  flex: "1 1 240px",
+                  maxWidth: "360px",
+                  margin: 0,
+                  position: "relative",
+                }}
+              >
+                <span className="campo-etiqueta" style={{ display: "inline-flex", gap: "6px" }}>
+                  <Search size={13} />
+                  Buscar por nombre, grupo o archivo
+                </span>
+                <input
+                  type="search"
+                  className="campo-entrada"
+                  value={busquedaCatalogo}
+                  onChange={(e) => setBusquedaCatalogo(e.target.value)}
+                  placeholder="Ej. ComponentesUi, boton, Frontend…"
+                />
+              </label>
+            </div>
+
+            {(() => {
+              const piezas = catalogoVivo?.piezas ?? [];
+              const textoFiltro = busquedaCatalogo.trim().toLowerCase();
+              const piezasFiltradas = piezas.filter((pieza) => {
+                if (filtroTipoCatalogo !== "todos" && pieza.tipo !== filtroTipoCatalogo) {
+                  return false;
+                }
+                if (!textoFiltro) return true;
+                return (
+                  pieza.nombre.toLowerCase().includes(textoFiltro) ||
+                  pieza.grupo.toLowerCase().includes(textoFiltro) ||
+                  pieza.archivo_origen.toLowerCase().includes(textoFiltro) ||
+                  pieza.estado.toLowerCase().includes(textoFiltro)
+                );
+              });
+
+              if (cargandoCatalogo && !catalogoVivo) {
+                return (
+                  <Ayuda>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                      <Loader2 size={15} className="icono-girando" />
+                      Cargando catalogo vivo…
+                    </span>
+                  </Ayuda>
+                );
+              }
+
+              if (piezas.length === 0) {
+                return (
+                  <Ayuda>
+                    No hay piezas registradas todavia. Pulsa <strong>Sincronizar</strong> para
+                    descubrir objetos y pantallas desde el codigo origen.
+                  </Ayuda>
+                );
+              }
+
+              if (piezasFiltradas.length === 0) {
+                return (
+                  <Ayuda>
+                    Ninguna pieza coincide con el filtro actual ({filtroTipoCatalogo}
+                    {textoFiltro ? ` · "${busquedaCatalogo.trim()}"` : ""}).
+                  </Ayuda>
+                );
+              }
+
+              return (
+                <div style={{ display: "grid", gap: "12px" }}>
+                  {piezasFiltradas.map((pieza) => {
+                    const estiloEstado =
+                      ESTILO_ESTADO_CATALOGO[pieza.estado] ?? ESTILO_ESTADO_CATALOGO.pendiente;
+                    const estaEditando = piezaEditandoId === pieza.id;
+                    const estaGuardando = guardandoPiezaId === pieza.id;
+                    const requiereAtencion =
+                      pieza.estado === "modificado_en_codigo" ||
+                      pieza.estado === "origen_inexistente";
+                    const borradorActual =
+                      borradoresSnapshot[pieza.id] ?? pieza.html_snapshot ?? "";
+
+                    return (
+                      <article
+                        key={pieza.id}
+                        style={{
+                          display: "grid",
+                          gap: "10px",
+                          padding: "14px",
+                          borderRadius: "10px",
+                          border: `1px solid ${
+                            requiereAtencion
+                              ? estiloEstado.borde
+                              : "rgba(148, 163, 184, 0.24)"
+                          }`,
+                          backgroundColor: "rgba(15, 23, 42, 0.45)",
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: "10px",
+                          }}
+                        >
+                          <div
+                            style={{
+                              display: "flex",
+                              flexWrap: "wrap",
+                              alignItems: "center",
+                              gap: "8px",
+                              minWidth: 0,
+                            }}
+                          >
+                            <strong style={{ fontSize: "14px" }}>{pieza.nombre}</strong>
+                            <span
+                              style={{
+                                padding: "2px 8px",
+                                borderRadius: "999px",
+                                fontSize: "11px",
+                                fontWeight: 600,
+                                textTransform: "uppercase",
+                                backgroundColor: "rgba(148, 163, 184, 0.16)",
+                                color: "#cbd5e1",
+                              }}
+                            >
+                              {pieza.tipo}
+                            </span>
+                            <span
+                              style={{
+                                padding: "2px 9px",
+                                borderRadius: "999px",
+                                fontSize: "11px",
+                                fontWeight: 600,
+                                backgroundColor: estiloEstado.bg,
+                                color: estiloEstado.fg,
+                                border: `1px solid ${estiloEstado.borde}`,
+                              }}
+                            >
+                              {estiloEstado.etiqueta}
+                            </span>
+                            {pieza.grupo && (
+                              <span style={{ fontSize: "12px", opacity: 0.78 }}>
+                                Grupo: <strong>{pieza.grupo}</strong>
+                              </span>
+                            )}
+                          </div>
+
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                            <button
+                              type="button"
+                              className="boton-secundario"
+                              onClick={() => alternarEditorSnapshot(pieza)}
+                              style={{ padding: "6px 10px", fontSize: "12px" }}
+                            >
+                              <Code2 size={14} />
+                              <span>{estaEditando ? "Ocultar snapshot" : "Editar snapshot"}</span>
+                            </button>
+
+                            {requiereAtencion && onEnviarAlChat && (
+                              <button
+                                type="button"
+                                className="boton-primario"
+                                onClick={() => manejarEnviarPiezaAlChat(pieza)}
+                                style={{ padding: "6px 10px", fontSize: "12px" }}
+                              >
+                                <MessageSquare size={14} />
+                                <span>Enviar al Chat</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div
+                          style={{
+                            display: "flex",
+                            flexWrap: "wrap",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: "8px",
+                            fontSize: "12px",
+                            opacity: 0.84,
+                          }}
+                        >
+                          <code
+                            style={{
+                              wordBreak: "break-all",
+                              padding: "3px 7px",
+                              borderRadius: "6px",
+                              backgroundColor: "rgba(15, 23, 42, 0.65)",
+                            }}
+                          >
+                            {pieza.archivo_origen}
+                          </code>
+                          {pieza.actualizado_en && (
+                            <span style={{ fontSize: "11px", opacity: 0.72 }}>
+                              Actualizado: {pieza.actualizado_en}
+                            </span>
+                          )}
+                        </div>
+
+                        {estaEditando && (
+                          <div
+                            style={{
+                              display: "grid",
+                              gap: "10px",
+                              paddingTop: "8px",
+                              borderTop: "1px solid rgba(148, 163, 184, 0.18)",
+                            }}
+                          >
+                            <label className="campo-grupo" style={{ margin: 0 }}>
+                              <span className="campo-etiqueta">html_snapshot</span>
+                              <textarea
+                                className="campo-entrada"
+                                rows={6}
+                                value={borradorActual}
+                                onChange={(e) =>
+                                  setBorradoresSnapshot((prev) => ({
+                                    ...prev,
+                                    [pieza.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="<div>Snapshot HTML de la pieza…</div>"
+                                style={{
+                                  fontFamily: "monospace",
+                                  fontSize: "12px",
+                                  lineHeight: 1.45,
+                                }}
+                              />
+                            </label>
+
+                            <div
+                              style={{
+                                display: "flex",
+                                flexWrap: "wrap",
+                                justifyContent: "flex-end",
+                                gap: "8px",
+                              }}
+                            >
+                              <button
+                                type="button"
+                                className="boton-secundario"
+                                onClick={() => setPiezaEditandoId(null)}
+                                disabled={estaGuardando}
+                              >
+                                Cancelar
+                              </button>
+                              <button
+                                type="button"
+                                className="boton-primario"
+                                disabled={estaGuardando}
+                                onClick={() => void manejarGuardarPiezaCatalogo(pieza)}
+                              >
+                                {estaGuardando ? (
+                                  <>
+                                    <Loader2 size={14} className="icono-girando" />
+                                    <span>Guardando…</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Save size={14} />
+                                    <span>Guardar y marcar sincronizado</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </Paso>
+        </div>
+      ) : vistaModo === "vivo" ? (
         <div style={{ display: "grid", gap: "16px" }}>
           <Paso
             numero={1}

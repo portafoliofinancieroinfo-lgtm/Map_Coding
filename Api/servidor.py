@@ -40,7 +40,7 @@ from Modulos.Mcp import servidor_mcp
 from Modulos.Multimedia import generador_visual, procesador
 from Modulos.Publicacion import canales
 from Modulos.Redaccion import cliente_ollama
-from Modulos.Referentes import exportador_frameworks, ingestor, proxy_vivo
+from Modulos.Referentes import catalogo_vivo, exportador_frameworks, ingestor, proxy_vivo
 from Modulos.Render import exportador
 
 
@@ -227,6 +227,23 @@ class ContrasteWcagEntrada(BaseModel):
 class ExportarTokensEntrada(BaseModel):
     formato: Literal["css", "tailwind"] = Field(default="css")
     tokens: dict[str, Any] | None = Field(default=None)
+
+
+class CatalogoRutaEntrada(BaseModel):
+    ruta_app: str = Field(default="")
+    recalcular_hash: bool = Field(default=False)
+
+
+class CatalogoPiezaEntrada(BaseModel):
+    id: str | None = Field(default=None)
+    ruta_app: str = Field(default="")
+    tipo: Literal["objeto", "pantalla"] | None = Field(default=None)
+    nombre: str | None = Field(default=None)
+    grupo: str | None = Field(default=None)
+    archivo_origen: str | None = Field(default=None)
+    html_snapshot: str | None = Field(default=None)
+    variantes: list[Any] | None = Field(default=None)
+    dialogos: list[Any] | None = Field(default=None)
 
 
 class AutoIterarEntrada(BaseModel):
@@ -872,6 +889,36 @@ def verificar_contraste_frontend(datos: ContrasteWcagEntrada) -> dict[str, Any]:
 def exportar_tokens_frontend(datos: ExportarTokensEntrada) -> dict[str, Any]:
     """Exporta tokens en CSS Variables o configuracion Tailwind."""
     return tokens.exportar_tokens_codigo(datos.tokens, datos.formato)
+
+
+@app.get("/api/frontend/catalogo")
+def obtener_catalogo_frontend(ruta_app: str = "") -> dict[str, Any]:
+    """Lista las piezas del catalogo vivo guardadas para el proyecto indicado."""
+    return catalogo_vivo.listar_catalogo_proyecto(ruta_app)
+
+
+@app.post("/api/frontend/catalogo/sincronizar")
+def sincronizar_catalogo_frontend(datos: CatalogoRutaEntrada | None = None) -> dict[str, Any]:
+    """Escanea componentes UI del proyecto y sincroniza el catalogo vivo."""
+    ruta_app = datos.ruta_app if datos is not None else ""
+    recalcular_hash = datos.recalcular_hash if datos is not None else False
+    return catalogo_vivo.sincronizar_catalogo_proyecto(
+        ruta_app=ruta_app,
+        recalcular_hash=recalcular_hash,
+    )
+
+
+@app.post("/api/frontend/catalogo/validar")
+def validar_catalogo_frontend(datos: CatalogoRutaEntrada | None = None) -> dict[str, Any]:
+    """Valida el catalogo vivo contra los archivos origen en disco."""
+    ruta_app = datos.ruta_app if datos is not None else ""
+    return catalogo_vivo.validar_catalogo_proyecto(ruta_app=ruta_app)
+
+
+@app.post("/api/frontend/catalogo/pieza")
+def guardar_pieza_catalogo_frontend(datos: CatalogoPiezaEntrada) -> dict[str, Any]:
+    """Guarda o actualiza HTML snapshot, variantes y dialogos de una pieza."""
+    return catalogo_vivo.guardar_pieza_catalogo(datos.model_dump(exclude_none=True))
 
 
 @app.post("/api/estudio/auto-iterar")

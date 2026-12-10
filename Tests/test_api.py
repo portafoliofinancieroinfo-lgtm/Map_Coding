@@ -521,7 +521,7 @@ def test_fase5_mcp_exportar_web_y_auto_iterar(tmp_path: Path, monkeypatch) -> No
         assert rpc_init["result"]["serverInfo"]["name"] == "map_studio_mcp"
 
         rpc_list = servidor_mcp.manejar_mensaje_mcp({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-        assert len(rpc_list["result"]["tools"]) == 15
+        assert len(rpc_list["result"]["tools"]) == 16
 
         rpc_call = servidor_mcp.manejar_mensaje_mcp(
             {
@@ -2830,6 +2830,92 @@ def test_inspector_vivo_sesion_proxy_y_cambios(tmp_path: Path, monkeypatch) -> N
         assert "#hero-cta" in bloque
         assert "BotonHero (src/Componentes/Hero.tsx:42)" in bloque
         assert "PIDE: Aumentar contraste y tamano de fuente" in bloque
+
+
+def test_catalogo_vivo_sincronizar_guardar_y_validar(tmp_path: Path, monkeypatch) -> None:
+    """Valida sincronizacion, guardado de pieza y deteccion de cambios/borrados en disco."""
+    db_temporal = tmp_path / "test_catalogo_vivo.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    proyecto = tmp_path / "mi_app"
+    carpeta_comp = proyecto / "src" / "components"
+    carpeta_pant = proyecto / "src" / "pages"
+    carpeta_ignored = proyecto / "node_modules" / "pkg"
+    carpeta_comp.mkdir(parents=True)
+    carpeta_pant.mkdir(parents=True)
+    carpeta_ignored.mkdir(parents=True)
+
+    archivo_objeto = carpeta_comp / "BotonPrimario.tsx"
+    archivo_pantalla = carpeta_pant / "Inicio.tsx"
+    archivo_ignorado = carpeta_ignored / "Ignorado.tsx"
+
+    archivo_objeto.write_text("export function BotonPrimario() { return <button>Ok</button>; }\n", encoding="utf-8")
+    archivo_pantalla.write_text("export function Inicio() { return <main>Inicio</main>; }\n", encoding="utf-8")
+    archivo_ignorado.write_text("export const Ignorado = () => null;\n", encoding="utf-8")
+
+    with TestClient(app) as cliente:
+        resp_sync = cliente.post(
+            "/api/frontend/catalogo/sincronizar",
+            json={"ruta_app": str(proyecto)},
+        )
+        assert resp_sync.status_code == 200
+        datos_sync = resp_sync.json()
+        assert datos_sync["ok"] is True
+        assert datos_sync["resumen"]["total"] == 2
+        assert datos_sync["resumen"]["objetos"] == 1
+        assert datos_sync["resumen"]["pantallas"] == 1
+
+        piezas_por_nombre = {p["nombre"]: p for p in datos_sync["piezas"]}
+        assert piezas_por_nombre["BotonPrimario"]["tipo"] == "objeto"
+        assert piezas_por_nombre["Inicio"]["tipo"] == "pantalla"
+
+        resp_lista = cliente.get(
+            "/api/frontend/catalogo",
+            params={"ruta_app": str(proyecto)},
+        )
+        assert resp_lista.status_code == 200
+        assert resp_lista.json()["resumen"]["total"] == 2
+
+        resp_pieza = cliente.post(
+            "/api/frontend/catalogo/pieza",
+            json={
+                "id": piezas_por_nombre["BotonPrimario"]["id"],
+                "html_snapshot": "<button class='btn'>Ok</button>",
+                "variantes": [{"nombre": "primario"}],
+                "dialogos": [{"titulo": "Confirmar"}],
+            },
+        )
+        assert resp_pieza.status_code == 200
+        pieza_guardada = resp_pieza.json()["pieza"]
+        assert pieza_guardada["estado"] == "sincronizado"
+        assert pieza_guardada["html_snapshot"] == "<button class='btn'>Ok</button>"
+        assert pieza_guardada["variantes"] == [{"nombre": "primario"}]
+        assert pieza_guardada["dialogos"] == [{"titulo": "Confirmar"}]
+
+        # Modificar 1 archivo en disco y borrar el otro
+        archivo_objeto.write_text(
+            "export function BotonPrimario() { return <button>Modificado</button>; }\n",
+            encoding="utf-8",
+        )
+        archivo_pantalla.unlink()
+
+        resp_validar = cliente.post(
+            "/api/frontend/catalogo/validar",
+            json={"ruta_app": str(proyecto)},
+        )
+        assert resp_validar.status_code == 200
+        datos_val = resp_validar.json()
+        assert datos_val["ok"] is False
+        assert datos_val["resumen"]["modificados"] == 1
+        assert datos_val["resumen"]["origen_inexistente"] == 1
+
+        estados_por_nombre = {p["nombre"]: p["estado"] for p in datos_val["piezas"]}
+        assert estados_por_nombre["BotonPrimario"] == "modificado_en_codigo"
+        assert estados_por_nombre["Inicio"] == "origen_inexistente"
+        assert any(a["estado"] == "modificado_en_codigo" for a in datos_val["avisos"])
+        assert any(e["estado"] == "origen_inexistente" for e in datos_val["errores"])
+
 
 
 

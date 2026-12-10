@@ -31,6 +31,7 @@ import type {
   RespuestaAutoAnalisis,
   RespuestaAutoIterarEstudio,
   RespuestaCambiosInspectorVivo,
+  RespuestaCatalogoVivo,
   RespuestaCompararArquitecturas,
   RespuestaConsultarCodigo,
   RespuestaEjecutarSwarm,
@@ -42,6 +43,7 @@ import type {
   RespuestaGenerarApp,
   RespuestaGenerarImagenIA,
   RespuestaGenerarVideoIA,
+  RespuestaGuardarPiezaCatalogoVivo,
   RespuestaIterarPieza,
   RespuestaLeerArchivo,
   RespuestaMapaProyecto,
@@ -54,6 +56,7 @@ import type {
   RespuestaSesionInspectorVivo,
   RespuestaTareas,
   RespuestaTendencias,
+  RespuestaValidarCatalogoVivo,
   RespuestaVerificarCruzada,
   ResultadoContrasteWcag,
   ResultadoElegirCarpeta,
@@ -70,6 +73,7 @@ import type {
   SolicitudCrearTareaFlujo,
   SolicitudEnviarPublicacion,
   SolicitudGenerarApp,
+  SolicitudGuardarPiezaCatalogoVivo,
   SolicitudIterarPieza,
   SolicitudProcesarClipVertical,
   SolicitudRepurposing,
@@ -1314,5 +1318,52 @@ export function generarCambiosMapa(
   return enviarJson<RespuestaCambiosInspectorVivo>("/api/inspector-vivo/cambios", {
     url_app: url_app.trim(),
     marcadores,
+  });
+}
+
+export function listarCatalogoVivo(
+  ruta_app?: string
+): Promise<ResultadoApi<RespuestaCatalogoVivo>> {
+  const sufijo = ruta_app?.trim()
+    ? `?ruta_app=${encodeURIComponent(ruta_app.trim())}`
+    : "";
+  return llamarApi<RespuestaCatalogoVivo>(`/api/frontend/catalogo${sufijo}`);
+}
+
+export function sincronizarCatalogoVivo(
+  entrada: { ruta_app?: string; recalcular_hash?: boolean } = {}
+): Promise<ResultadoApi<RespuestaCatalogoVivo>> {
+  return enviarJson<RespuestaCatalogoVivo>("/api/frontend/catalogo/sincronizar", {
+    ...(entrada.ruta_app?.trim() ? { ruta_app: entrada.ruta_app.trim() } : {}),
+    ...(typeof entrada.recalcular_hash === "boolean"
+      ? { recalcular_hash: entrada.recalcular_hash }
+      : {}),
+  });
+}
+
+export function validarCatalogoVivo(
+  ruta_app?: string
+): Promise<ResultadoApi<RespuestaValidarCatalogoVivo>> {
+  const cuerpo = ruta_app?.trim() ? { ruta_app: ruta_app.trim() } : {};
+  return enviarJson<RespuestaValidarCatalogoVivo>("/api/frontend/catalogo/validar", cuerpo);
+}
+
+export function guardarPiezaCatalogoVivo(
+  entrada: SolicitudGuardarPiezaCatalogoVivo
+): Promise<ResultadoApi<RespuestaGuardarPiezaCatalogoVivo>> {
+  return enviarJson<RespuestaGuardarPiezaCatalogoVivo>("/api/frontend/catalogo/pieza", {
+    ...(entrada.id !== undefined ? { id: entrada.id } : {}),
+    ...(entrada.ruta_app?.trim() ? { ruta_app: entrada.ruta_app.trim() } : {}),
+    ...(entrada.tipo ? { tipo: entrada.tipo } : {}),
+    ...(entrada.nombre !== undefined ? { nombre: entrada.nombre } : {}),
+    ...(entrada.grupo !== undefined ? { grupo: entrada.grupo } : {}),
+    ...(entrada.archivo_origen !== undefined
+      ? { archivo_origen: entrada.archivo_origen }
+      : {}),
+    ...(entrada.html_snapshot !== undefined
+      ? { html_snapshot: entrada.html_snapshot }
+      : {}),
+    ...(entrada.variantes !== undefined ? { variantes: entrada.variantes } : {}),
+    ...(entrada.dialogos !== undefined ? { dialogos: entrada.dialogos } : {}),
   });
 }

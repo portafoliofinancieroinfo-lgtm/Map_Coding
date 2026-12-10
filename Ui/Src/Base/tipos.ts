@@ -999,3 +999,77 @@ export interface MensajeElementoInspectorVivo {
   origen?: string;
   componente?: string;
 }
+
+export type TipoPiezaCatalogoVivo = "objeto" | "pantalla";
+
+export type EstadoPiezaCatalogoVivo =
+  | "sincronizado"
+  | "modificado_en_codigo"
+  | "origen_inexistente"
+  | "pendiente";
+
+export interface ResumenCatalogoVivo {
+  total: number;
+  objetos: number;
+  pantallas: number;
+  sincronizados: number;
+  modificados: number;
+  origen_inexistente: number;
+  pendientes: number;
+}
+
+export interface PiezaCatalogoVivo {
+  id: string;
+  ruta_app: string;
+  tipo: TipoPiezaCatalogoVivo;
+  nombre: string;
+  grupo: string;
+  archivo_origen: string;
+  hash_origen: string;
+  html_snapshot: string;
+  variantes: unknown[];
+  dialogos: unknown[];
+  estado: EstadoPiezaCatalogoVivo;
+  actualizado_en: string;
+}
+
+export interface RespuestaCatalogoVivo {
+  ok: boolean;
+  ruta_app: string;
+  resumen: ResumenCatalogoVivo;
+  piezas: PiezaCatalogoVivo[];
+}
+
+export interface CambioCatalogoVivo {
+  id: string;
+  nombre: string;
+  archivo_origen: string;
+  estado: EstadoPiezaCatalogoVivo | string;
+}
+
+export interface RespuestaValidarCatalogoVivo {
+  ok: boolean;
+  ruta_app: string;
+  resumen: ResumenCatalogoVivo;
+  errores: string[];
+  avisos: string[];
+  cambios: CambioCatalogoVivo[];
+  piezas: PiezaCatalogoVivo[];
+}
+
+export interface SolicitudGuardarPiezaCatalogoVivo {
+  id?: string;
+  ruta_app?: string;
+  tipo?: TipoPiezaCatalogoVivo;
+  nombre?: string;
+  grupo?: string;
+  archivo_origen?: string;
+  html_snapshot?: string;
+  variantes?: unknown[];
+  dialogos?: unknown[];
+}
+
+export interface RespuestaGuardarPiezaCatalogoVivo {
+  ok: boolean;
+  pieza: PiezaCatalogoVivo;
+}

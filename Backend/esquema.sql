@@ -151,3 +151,22 @@ CREATE TABLE IF NOT EXISTS mapas_proyectos (
     mapa_json TEXT NOT NULL,
     actualizado_en TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS catalogo_piezas_proyecto (
+    id TEXT PRIMARY KEY,
+    ruta_app TEXT NOT NULL,
+    tipo TEXT NOT NULL CHECK (tipo IN ('objeto', 'pantalla')),
+    nombre TEXT NOT NULL,
+    grupo TEXT NOT NULL DEFAULT '',
+    archivo_origen TEXT NOT NULL,
+    hash_origen TEXT NOT NULL DEFAULT '',
+    html_snapshot TEXT NOT NULL DEFAULT '',
+    variantes_json TEXT NOT NULL DEFAULT '[]',
+    dialogos_json TEXT NOT NULL DEFAULT '[]',
+    estado TEXT NOT NULL DEFAULT 'sincronizado'
+        CHECK (estado IN ('sincronizado', 'modificado_en_codigo', 'origen_inexistente', 'pendiente')),
+    actualizado_en TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_catalogo_piezas_ruta_app
+    ON catalogo_piezas_proyecto (ruta_app);
