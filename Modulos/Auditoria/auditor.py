@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from Backend import base_datos, rutas
+from Modulos.Auditoria import auditor_ui_externa
 
 CARPETAS_PROHIBIDAS = {"utils", "helpers", "common", "misc"}
 _IGNORAR = {".venv", "node_modules", "__pycache__", ".git", "dist", ".pytest_cache"}
@@ -182,7 +183,12 @@ def _medir(nombre: str, funcion: Callable[[], tuple[bool, str]]) -> dict[str, An
             "duracion_ms": int((time.perf_counter() - inicio) * 1000)}
 
 
-def _auditar_externo(ruta_destino: Path, incluir_ui: bool) -> list[dict[str, Any]]:
+def _auditar_externo(
+    ruta_destino: Path,
+    incluir_ui: bool,
+    incluir_ui_profunda: bool = False,
+    url_app: str | None = None,
+) -> list[dict[str, Any]]:
     checks: list[dict[str, Any]] = []
 
     def _chk_estructura() -> tuple[bool, str]:
@@ -214,6 +220,15 @@ def _auditar_externo(ruta_destino: Path, incluir_ui: bool) -> list[dict[str, Any
 
             checks.append(_medir("ui_build_externo", _chk_ui_ext))
 
+    if incluir_ui or incluir_ui_profunda:
+        checks.extend(
+            auditor_ui_externa.auditar_ui_proyecto(
+                ruta_destino,
+                url_app=url_app,
+                incluir_proporciones=bool(incluir_ui_profunda and url_app),
+            )
+        )
+
     return checks
 
 
@@ -223,6 +238,8 @@ def ejecutar_auto_auditoria(
     proveedor: str = "ollama",
     funcion_ia: Callable[..., dict[str, Any]] | None = None,
     ruta_app: str | None = None,
+    incluir_ui_profunda: bool = False,
+    url_app: str | None = None,
 ) -> dict[str, Any]:
     """Ejecuta los checks sobre Map_Studio o sobre un proyecto externo y devuelve {ok, puntaje, checks, resumen_ia, timestamp}."""
     ruta_limpia = (ruta_app or "").strip()
@@ -244,8 +261,21 @@ def ejecutar_auto_auditoria(
         ]
         if incluir_ui:
             checks.append(_medir("ui_build", _check_ui))
+        if incluir_ui_profunda:
+            checks.extend(
+                auditor_ui_externa.auditar_ui_proyecto(
+                    destino,
+                    url_app=url_app,
+                    incluir_proporciones=bool(url_app),
+                )
+            )
     else:
-        checks = _auditar_externo(destino, incluir_ui)
+        checks = _auditar_externo(
+            destino,
+            incluir_ui,
+            incluir_ui_profunda=incluir_ui_profunda,
+            url_app=url_app,
+        )
     puntaje = round(100 * sum(c["ok"] for c in checks) / len(checks)) if checks else 100
 
     resumen_ia = ""

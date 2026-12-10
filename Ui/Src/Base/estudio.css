@@ -2221,3 +2221,45 @@ textarea {
   border-color: var(--color-acento-suave);
   background: rgba(32, 111, 227, 0.18);
 }
+
+/* Auditoria UI profunda (Fase 2) */
+.auditoria-campos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.auditoria-acciones-grupo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.auditoria-ui-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 14px;
+}
+
+.auditoria-lista-hallazgos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.auditoria-hallazgo-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: var(--radio-control);
+  border: var(--borde-oscuro);
+  background: color-mix(in srgb, var(--color-fondo-elevado) 60%, transparent);
+  font-size: 12px;
+}

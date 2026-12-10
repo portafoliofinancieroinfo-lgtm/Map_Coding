@@ -26,6 +26,7 @@ import type {
   RespuestaAnalizarImagenGemma,
   RespuestaAsistente,
   RespuestaAuditoria,
+  RespuestaAuditoriaUi,
   RespuestaAutoAnalisis,
   RespuestaAutoIterarEstudio,
   RespuestaCompararArquitecturas,
@@ -59,6 +60,7 @@ import type {
   SaludServidor,
   SolicitudAsistente,
   SolicitudAuditoria,
+  SolicitudAuditoriaUi,
   SolicitudAutoAnalisis,
   SolicitudChatStream,
   SolicitudConsultarCodigo,
@@ -968,9 +970,21 @@ export function ejecutarAutoAuditoria(
 ): Promise<ResultadoApi<RespuestaAuditoria>> {
   return enviarJson<RespuestaAuditoria>("/api/auditoria/ejecutar", {
     incluir_ui: datos.incluir_ui ?? true,
+    incluir_ui_profunda: datos.incluir_ui_profunda ?? false,
     analizar_con_ia: datos.analizar_con_ia ?? false,
     ...(datos.proveedor ? { proveedor: datos.proveedor } : {}),
     ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
+    ...(datos.url_app?.trim() ? { url_app: datos.url_app.trim() } : {}),
+  });
+}
+
+export function ejecutarAuditoriaUi(
+  datos: SolicitudAuditoriaUi = {}
+): Promise<ResultadoApi<RespuestaAuditoriaUi>> {
+  return enviarJson<RespuestaAuditoriaUi>("/api/auditoria/ui", {
+    ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
+    ...(datos.url_app?.trim() ? { url_app: datos.url_app.trim() } : {}),
+    incluir_proporciones: datos.incluir_proporciones ?? Boolean(datos.url_app?.trim()),
   });
 }
 

@@ -2601,3 +2601,96 @@ def test_codigo_mapa_proyecto(tmp_path: Path, monkeypatch) -> None:
         assert mcp_res["resumen"]["total_esquemas_sql"] == 1
 
 
+def test_auditoria_ui_externa_y_ejecutar_profunda(tmp_path: Path, monkeypatch) -> None:
+    """Valida POST /api/auditoria/ui y POST /api/auditoria/ejecutar con incluir_ui_profunda=True."""
+    db_temporal = tmp_path / "test_aud_ui.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    proyecto = tmp_path / "app_ui"
+    (proyecto / "Base").mkdir(parents=True)
+    (proyecto / "ModuloA").mkdir()
+    (proyecto / "ModuloB").mkdir()
+
+    (proyecto / "estilos.css").write_text(
+        "/* comentario */\n"
+        "button { cursor: pointer; }\n"
+        ".activa { color: #ff00aa; font-family: Inter, sans-serif; }\n"
+        ".clase_muerta { display: none; }\n"
+        "#id_muerto { margin: 0; }\n",
+        encoding="utf-8",
+    )
+    (proyecto / "Base" / "componentes.tsx").write_text(
+        "export function BotonBase() { return <button>Ok</button>; }\n",
+        encoding="utf-8",
+    )
+    jsx_repetido = (
+        'import { BotonBase } from "../Base/componentes";\n'
+        "export function TarjetaUsuario() {\n"
+        '  return <section className="activa"><div><h2>Hola</h2><p>Txt</p><BotonBase /><input /></div></section>;\n'
+        "}\n"
+    )
+    (proyecto / "ModuloA" / "VistaA.tsx").write_text(jsx_repetido, encoding="utf-8")
+    (proyecto / "ModuloB" / "VistaB.tsx").write_text(
+        "export function TarjetaUsuario() {\n"
+        '  return <section className="activa"><div><h2>Hola</h2><p>Txt</p><button>Ir</button><input /></div></section>;\n'
+        "}\n",
+        encoding="utf-8",
+    )
+
+    with TestClient(app) as cliente:
+        # 1) Endpoint dedicado /api/auditoria/ui
+        resp_ui = cliente.post(
+            "/api/auditoria/ui",
+            json={"ruta_app": str(proyecto), "incluir_proporciones": True},
+        )
+        assert resp_ui.status_code == 200
+        datos_ui = resp_ui.json()
+        assert datos_ui["ok"] is False
+        assert datos_ui["css_muerto"]["total_muertos"] == 2
+        clases_muertas = {c["nombre"] for c in datos_ui["css_muerto"]["clases_muertas"]}
+        ids_muertos = {i["nombre"] for i in datos_ui["css_muerto"]["ids_muertos"]}
+        assert clases_muertas == {"clase_muerta"}
+        assert ids_muertos == {"id_muerto"}
+        assert any(d["nombre"] == "TarjetaUsuario" for d in datos_ui["duplicados_jsx"]["nombres_repetidos"])
+        assert len(datos_ui["duplicados_jsx"]["similitud_estructural"]) >= 1
+        assert datos_ui["paridad_estilos"]["ok"] is False
+        assert datos_ui["usos_componentes"]["etiquetas_crudas"]["button"] == 1
+        assert datos_ui["usos_componentes"]["etiquetas_crudas"]["input"] == 2
+        assert datos_ui["proporciones_responsive"]["ejecutado"] is False
+
+        checks_ui = {c["nombre"]: c for c in datos_ui["checks"]}
+        assert checks_ui["ui_css_muerto"]["ok"] is False
+        assert checks_ui["ui_duplicados_jsx"]["ok"] is False
+        assert checks_ui["ui_paridad_estilos"]["ok"] is False
+        assert checks_ui["ui_proporciones_responsive"]["ok"] is True
+
+        # 2) Validacion de url_app no local -> rechazado
+        resp_url_bad = cliente.post(
+            "/api/auditoria/ui",
+            json={"ruta_app": str(proyecto), "url_app": "https://externo.ejemplo.com"},
+        )
+        assert resp_url_bad.status_code == 422
+
+        # 3) Integracion en /api/auditoria/ejecutar con incluir_ui_profunda=True
+        resp_exec = cliente.post(
+            "/api/auditoria/ejecutar",
+            json={
+                "ruta_app": str(proyecto),
+                "incluir_ui": False,
+                "incluir_ui_profunda": True,
+                "url_app": "http://127.0.0.1:59999",
+            },
+        )
+        assert resp_exec.status_code == 200
+        datos_exec = resp_exec.json()
+        nombres_exec = {c["nombre"]: c for c in datos_exec["checks"]}
+        assert "estructura_proyecto" in nombres_exec
+        assert "ui_css_muerto" in nombres_exec
+        assert "ui_duplicados_jsx" in nombres_exec
+        assert "ui_proporciones_responsive" in nombres_exec
+        assert nombres_exec["ui_css_muerto"]["ok"] is False
+        assert datos_exec["ok"] is False
+
+
+

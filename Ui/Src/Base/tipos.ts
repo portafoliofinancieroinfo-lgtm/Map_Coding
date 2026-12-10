@@ -519,9 +519,11 @@ export interface CheckAuditoria {
 
 export interface SolicitudAuditoria {
   incluir_ui?: boolean;
+  incluir_ui_profunda?: boolean;
   analizar_con_ia?: boolean;
   proveedor?: string;
   ruta_app?: string;
+  url_app?: string;
 }
 
 export interface RespuestaAuditoria {
@@ -529,6 +531,84 @@ export interface RespuestaAuditoria {
   puntaje: number;
   checks: CheckAuditoria[];
   resumen_ia: string;
+  timestamp: string;
+}
+
+export interface SolicitudAuditoriaUi {
+  ruta_app?: string;
+  url_app?: string;
+  incluir_proporciones?: boolean;
+}
+
+export interface SelectorCssMuerto {
+  nombre: string;
+  archivo: string;
+}
+
+export interface ResumenCssMuerto {
+  archivos_css: number;
+  total_definidos: number;
+  clases_muertas: SelectorCssMuerto[];
+  ids_muertos: SelectorCssMuerto[];
+  total_muertos: number;
+}
+
+export interface NombreComponenteRepetido {
+  nombre: string;
+  archivos: string[];
+}
+
+export interface SimilitudEstructuralJsx {
+  archivo_a: string;
+  archivo_b: string;
+  similitud: number;
+}
+
+export interface ResumenDuplicadosJsx {
+  nombres_repetidos: NombreComponenteRepetido[];
+  similitud_estructural: SimilitudEstructuralJsx[];
+  total_duplicados: number;
+}
+
+export interface ResumenParidadEstilos {
+  fuentes_detectadas: string[];
+  reglas_globales_etiquetas: Record<string, string[]>;
+  asimetrias: string[];
+  ok: boolean;
+}
+
+export interface ResumenUsosComponentes {
+  etiquetas_crudas: Record<string, number>;
+  total_crudas: number;
+  componentes_compartidos_detectados: string[];
+  usos_compartidos: number;
+}
+
+export interface ViewportProporciones {
+  viewport: string;
+  desborde_horizontal: boolean;
+  scroll_width: number;
+  inner_width: number;
+  zonas_recortadas: number;
+}
+
+export interface ResumenProporcionesResponsive {
+  ejecutado: boolean;
+  disponible: boolean;
+  motivo: string;
+  viewports: ViewportProporciones[];
+}
+
+export interface RespuestaAuditoriaUi {
+  ok: boolean;
+  ruta_app: string;
+  url_app: string;
+  checks: CheckAuditoria[];
+  css_muerto: ResumenCssMuerto;
+  duplicados_jsx: ResumenDuplicadosJsx;
+  paridad_estilos: ResumenParidadEstilos;
+  usos_componentes: ResumenUsosComponentes;
+  proporciones_responsive: ResumenProporcionesResponsive;
   timestamp: string;
 }
 

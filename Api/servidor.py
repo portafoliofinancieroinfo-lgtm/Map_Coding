@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from Backend.formatos import FORMATOS_REDES
 from Backend import base_datos, cola_gpu, colores, configuracion, rutas
-from Modulos.Auditoria import auditor
+from Modulos.Auditoria import auditor, auditor_ui_externa
 from Modulos.Codigo import (
     agente_stream,
     asistente_router,
@@ -990,6 +990,24 @@ class AuditoriaEntrada(BaseModel):
     analizar_con_ia: bool = Field(default=False)
     proveedor: str = Field(default="ollama")
     ruta_app: str | None = Field(default=None)
+    incluir_ui_profunda: bool = Field(default=False)
+    url_app: str | None = Field(default=None)
+
+    @field_validator("url_app")
+    @classmethod
+    def _validar_url_app(cls, valor: str | None) -> str | None:
+        return auditor_ui_externa.validar_url_local(valor)
+
+
+class AuditoriaUiEntrada(BaseModel):
+    ruta_app: str | None = Field(default=None)
+    url_app: str | None = Field(default=None)
+    incluir_proporciones: bool = Field(default=False)
+
+    @field_validator("url_app")
+    @classmethod
+    def _validar_url_app(cls, valor: str | None) -> str | None:
+        return auditor_ui_externa.validar_url_local(valor)
 
 
 class ExplorarProyectoEntrada(BaseModel):
@@ -1872,6 +1890,19 @@ def ejecutar_auditoria(datos: AuditoriaEntrada | None = None) -> dict[str, Any]:
         proveedor=datos.proveedor,
         funcion_ia=_consultar_ia,
         ruta_app=datos.ruta_app,
+        incluir_ui_profunda=datos.incluir_ui_profunda,
+        url_app=datos.url_app,
+    )
+
+
+@app.post("/api/auditoria/ui")
+def ejecutar_auditoria_ui(datos: AuditoriaUiEntrada | None = None) -> dict[str, Any]:
+    """Ejecuta la auditoria tecnica de UI (CSS muerto, duplicados JSX, paridad, usos y proporciones)."""
+    datos = datos or AuditoriaUiEntrada()
+    return auditor_ui_externa.ejecutar_auditoria_ui(
+        ruta_app=datos.ruta_app,
+        url_app=datos.url_app,
+        incluir_proporciones=datos.incluir_proporciones,
     )
 
 
