@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from Backend.rutas import RAIZ
-from Modulos.Codigo import proveedores_ia
+from Modulos.Codigo import cartografia, proveedores_ia
 
 IGNORADAS = {".git", ".venv", "node_modules", "__pycache__", "dist", ".pytest_cache", "build"}
 PROHIBIDAS = {"utils", "helpers", "common", "misc"}
@@ -209,6 +209,10 @@ def analizar_app_automatico(
             mejoras_ia, alcance_ia, resumen_ia = enriquecido
             mejoras = mejoras_ia or mejoras
             alcance = alcance_ia or alcance
+    try:
+        cartografia_resumen = cartografia.generar_mapa_proyecto(str(raiz)).get("resumen", {})
+    except (OSError, ValueError):
+        cartografia_resumen = {}
     return {
         "ok": True,
         "ruta_app": str(raiz),
@@ -219,6 +223,7 @@ def analizar_app_automatico(
         "mejoras": mejoras,
         "alcance": alcance,
         "resumen_ia": resumen_ia,
+        "cartografia_resumen": cartografia_resumen,
     }
 
 

@@ -304,6 +304,27 @@ _CATALOGO_HERRAMIENTAS_MCP: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "nombre": "generar_mapa_proyecto",
+        "modulo": "codigo",
+        "escritura": False,
+        "descripcion": "Genera la cartografia Front <-> API <-> Back <-> SQL del proyecto (con cache en SQLite).",
+        "parametros": {
+            "ruta_app": "string (opcional)",
+            "filtro": "string (opcional)",
+            "forzar": "boolean (opcional)",
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ruta_app": {"type": "string"},
+                "filtro": {"type": "string", "default": ""},
+                "forzar": {"type": "boolean", "default": False},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 _NUCLEO_OLLAMA = (

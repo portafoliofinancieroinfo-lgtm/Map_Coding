@@ -2030,3 +2030,194 @@ textarea {
     transform: translateX(300%);
   }
 }
+
+/* Cartografia Front <-> API <-> Back <-> SQL */
+.mapa-resumen-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+  gap: 8px;
+}
+
+.mapa-metrica {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radio-control);
+  border: var(--borde-oscuro);
+  background: color-mix(in srgb, var(--color-fondo-profundo) 82%, transparent);
+}
+
+.mapa-metrica-valor {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--color-superficie-clara);
+}
+
+.mapa-metrica-etiqueta {
+  font-size: 11px;
+  color: var(--color-texto-frio);
+}
+
+.mapa-metrica.metrica-exito {
+  border-color: rgba(112, 232, 168, 0.35);
+}
+
+.mapa-metrica.metrica-exito .mapa-metrica-valor {
+  color: #70e8a8;
+}
+
+.mapa-metrica.metrica-aviso {
+  border-color: rgba(232, 184, 70, 0.38);
+}
+
+.mapa-metrica.metrica-aviso .mapa-metrica-valor {
+  color: #e8b846;
+}
+
+.mapa-metrica.metrica-alerta {
+  border-color: rgba(249, 175, 237, 0.42);
+}
+
+.mapa-metrica.metrica-alerta .mapa-metrica-valor {
+  color: #f9afed;
+}
+
+.mapa-tabs-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mapa-tabs-grupo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mapa-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: var(--radio-control);
+  border: var(--borde-oscuro);
+  background: color-mix(in srgb, var(--color-fondo-profundo) 78%, transparent);
+  color: var(--color-texto-frio);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.mapa-tab-btn:hover {
+  border-color: var(--color-acento-suave);
+  color: var(--color-superficie-clara);
+}
+
+.mapa-tab-btn.activo {
+  background: color-mix(in srgb, var(--color-acento-primario) 22%, transparent);
+  border-color: color-mix(in srgb, var(--color-acento-primario) 60%, transparent);
+  color: var(--color-superficie-clara);
+  font-weight: 600;
+}
+
+.mapa-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 440px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.mapa-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radio-control);
+  border: var(--borde-oscuro);
+  background: color-mix(in srgb, var(--color-fondo-profundo) 84%, transparent);
+}
+
+.mapa-item-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mapa-meta-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-texto-frio);
+}
+
+.mapa-badge-estado {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radio-pildora);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.mapa-badge-estado.estado-conectada {
+  color: #70e8a8;
+  background: rgba(112, 232, 168, 0.14);
+  border: 1px solid rgba(112, 232, 168, 0.35);
+}
+
+.mapa-badge-estado.estado-sin-consumidor {
+  color: #e8b846;
+  background: rgba(232, 184, 70, 0.14);
+  border: 1px solid rgba(232, 184, 70, 0.38);
+}
+
+.mapa-badge-estado.estado-sin-handler {
+  color: #f9afed;
+  background: rgba(249, 175, 237, 0.14);
+  border: 1px solid rgba(249, 175, 237, 0.42);
+}
+
+.mapa-metodo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: var(--fuente-mono, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(32, 111, 227, 0.18);
+  border: 1px solid rgba(112, 144, 232, 0.35);
+  color: var(--color-superficie-clara);
+}
+
+.mapa-archivo-enlace {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: var(--borde-oscuro);
+  background: color-mix(in srgb, var(--color-fondo-elevado) 75%, transparent);
+  color: var(--color-superficie-clara);
+  font-family: var(--fuente-mono, monospace);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.mapa-archivo-enlace:hover {
+  border-color: var(--color-acento-suave);
+  background: rgba(32, 111, 227, 0.18);
+}

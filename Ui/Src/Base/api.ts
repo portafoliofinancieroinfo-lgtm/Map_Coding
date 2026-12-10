@@ -41,6 +41,7 @@ import type {
   RespuestaGenerarVideoIA,
   RespuestaIterarPieza,
   RespuestaLeerArchivo,
+  RespuestaMapaProyecto,
   RespuestaPlanSwarm,
   RespuestaPlantillas,
   RespuestaProcesarClipVertical,
@@ -990,6 +991,16 @@ export function leerArchivoProyectoCodigo(
   return enviarJson<RespuestaLeerArchivo>("/api/codigo/leer-archivo", {
     ruta_relativa: rutaRelativa,
     ...(rutaApp?.trim() ? { ruta_app: rutaApp.trim() } : {}),
+  });
+}
+
+export function generarMapaProyecto(
+  entrada: { ruta_app?: string; filtro?: string; forzar?: boolean } = {}
+): Promise<ResultadoApi<RespuestaMapaProyecto>> {
+  return enviarJson<RespuestaMapaProyecto>("/api/codigo/mapa", {
+    ...(entrada.ruta_app?.trim() ? { ruta_app: entrada.ruta_app.trim() } : {}),
+    ...(entrada.filtro?.trim() ? { filtro: entrada.filtro.trim() } : {}),
+    ...(typeof entrada.forzar === "boolean" ? { forzar: entrada.forzar } : {}),
   });
 }
 

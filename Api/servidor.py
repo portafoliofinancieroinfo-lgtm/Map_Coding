@@ -21,6 +21,7 @@ from Modulos.Auditoria import auditor
 from Modulos.Codigo import (
     agente_stream,
     asistente_router,
+    cartografia,
     explorador,
     generador,
     historial_chat,
@@ -1007,6 +1008,12 @@ class AutoAnalizarEntrada(BaseModel):
     usar_ia: bool = Field(default=True)
 
 
+class MapaProyectoEntrada(BaseModel):
+    ruta_app: str = Field(default="")
+    filtro: str = Field(default="")
+    forzar: bool = Field(default=False)
+
+
 class SwarmPlanEntrada(BaseModel):
     objetivo: str = Field(..., min_length=1)
     ruta_app: str | None = Field(default=None)
@@ -1137,6 +1144,17 @@ def auto_analizar_codigo(datos: AutoAnalizarEntrada | None = None) -> dict[str, 
     if datos.usar_ia and datos.proveedor == "ollama":
         _asegurar_ia()
     return inspector_app.analizar_app_automatico(datos.ruta_app, datos.proveedor, datos.usar_ia)
+
+
+@app.post("/api/codigo/mapa")
+def generar_mapa_codigo(datos: MapaProyectoEntrada | None = None) -> dict[str, Any]:
+    """Genera o recupera de cache la cartografia Front <-> API <-> Back <-> SQL de un proyecto."""
+    datos = datos or MapaProyectoEntrada()
+    return cartografia.generar_mapa_proyecto(
+        ruta_app=datos.ruta_app or None,
+        filtro=datos.filtro,
+        forzar=datos.forzar,
+    )
 
 
 @app.post("/api/codigo/swarm/plan")
@@ -1916,6 +1934,7 @@ def _registrar_herramientas_mcp_estudio() -> None:
             ),
             "consultar_ia_codigo": lambda args: consultar_ia_codigo(ConsultarIaEntrada(**args)),
             "analizar_app_automatico": lambda args: auto_analizar_codigo(AutoAnalizarEntrada(**args)),
+            "generar_mapa_proyecto": lambda args: generar_mapa_codigo(MapaProyectoEntrada(**args)),
             "ejecutar_swarm_codigo": lambda args: ejecutar_swarm_codigo(SwarmEjecutarEntrada(**args)),
             "auditar_estudio": lambda args: ejecutar_auditoria(AuditoriaEntrada(**args)),
             "obtener_config_mcp_clientes": lambda _args: {

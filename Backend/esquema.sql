@@ -144,3 +144,10 @@ CREATE TABLE IF NOT EXISTS referentes_arquitectura (
     es_base INTEGER NOT NULL DEFAULT 0,
     creado_en TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS mapas_proyectos (
+    ruta_app TEXT PRIMARY KEY,
+    hash_proyecto TEXT NOT NULL,
+    mapa_json TEXT NOT NULL,
+    actualizado_en TEXT NOT NULL DEFAULT (datetime('now'))
+);

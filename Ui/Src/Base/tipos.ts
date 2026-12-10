@@ -561,6 +561,7 @@ export interface RespuestaAutoAnalisis {
   mejoras: MejoraApp[];
   alcance: FaseAlcanceApp[];
   resumen_ia: string;
+  cartografia_resumen?: ResumenMapaProyecto;
 }
 
 export interface TareaSwarmPlan {
@@ -821,4 +822,64 @@ export interface RespuestaLeerArchivo {
   tamano_bytes: number;
   truncado: boolean;
   contenido: string;
+}
+
+export interface ResumenMapaProyecto {
+  total_front: number;
+  total_endpoints_back: number;
+  total_conexiones: number;
+  total_esquemas_sql: number;
+  conectadas: number;
+  sin_consumidor: number;
+  sin_handler: number;
+}
+
+export interface EntradaFrontMapa {
+  archivo: string;
+  imports: string[];
+  llamadas_api: string[];
+}
+
+export interface EndpointBackMapa {
+  archivo: string;
+  linea: number;
+  metodo: string;
+  ruta: string;
+  funcion: string;
+}
+
+export type EstadoConexionMapa = "conectada" | "sin_consumidor" | "sin_handler";
+
+export interface EndpointConexionMapa {
+  archivo: string;
+  linea: number;
+  metodo: string;
+  funcion: string;
+}
+
+export interface ConexionMapaProyecto {
+  ruta: string;
+  estado: EstadoConexionMapa;
+  metodos_back: string[];
+  archivos_front: string[];
+  endpoints_back: EndpointConexionMapa[];
+}
+
+export interface EsquemaSqlMapa {
+  archivo: string;
+  linea: number;
+  tabla: string;
+}
+
+export interface RespuestaMapaProyecto {
+  ok: boolean;
+  ruta_app: string;
+  hash_proyecto: string;
+  cacheado: boolean;
+  filtro: string;
+  resumen: ResumenMapaProyecto;
+  front: EntradaFrontMapa[];
+  endpoints_back: EndpointBackMapa[];
+  conexiones: ConexionMapaProyecto[];
+  esquemas_sql: EsquemaSqlMapa[];
 }

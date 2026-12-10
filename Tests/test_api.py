@@ -2496,3 +2496,108 @@ def test_swarm_aislamiento_git_worktree_exito_y_fallo(tmp_path: Path, monkeypatc
     ramas = subprocess.run(["git", "branch", "--list", "automejora-*"], cwd=base, capture_output=True, text=True).stdout.strip()
     assert ramas == ""
 
+
+def test_codigo_mapa_proyecto(tmp_path: Path, monkeypatch) -> None:
+    """Valida POST /api/codigo/mapa: indexacion Front/Back/SQL, conexiones, filtro, cache y MCP."""
+    from Modulos.Mcp import servidor_mcp
+
+    db_temporal = tmp_path / "test_mapa.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+
+    proyecto = tmp_path / "app_mapa"
+    (proyecto / "Ui" / "src").mkdir(parents=True)
+    (proyecto / "Api").mkdir(parents=True)
+    (proyecto / "Backend").mkdir(parents=True)
+    (proyecto / "node_modules" / "pkg").mkdir(parents=True)
+
+    (proyecto / "Ui" / "src" / "App.tsx").write_text(
+        'import { Panel } from "./Panel";\n'
+        'export function App() {\n'
+        '  fetch("/api/usuarios");\n'
+        '  fetch("/api/fantasma");\n'
+        '  return <Panel />;\n'
+        '}\n',
+        encoding="utf-8",
+    )
+    (proyecto / "node_modules" / "pkg" / "ignorado.tsx").write_text(
+        'fetch("/api/ignorado");\n',
+        encoding="utf-8",
+    )
+    (proyecto / "Api" / "rutas.py").write_text(
+        '@app.get("/api/usuarios")\n'
+        'def listar_usuarios():\n'
+        '    return []\n\n'
+        '@app.post("/api/ordenes")\n'
+        'async def crear_orden():\n'
+        '    return {}\n',
+        encoding="utf-8",
+    )
+    (proyecto / "Backend" / "esquema.sql").write_text(
+        "CREATE TABLE IF NOT EXISTS usuarios (id INTEGER PRIMARY KEY);\n"
+        "CREATE TABLE ordenes (id INTEGER PRIMARY KEY);\n",
+        encoding="utf-8",
+    )
+
+    with TestClient(app) as cliente:
+        # 1) Primera llamada: genera mapa sin cache
+        resp = cliente.post("/api/codigo/mapa", json={"ruta_app": str(proyecto)})
+        assert resp.status_code == 200
+        mapa = resp.json()
+        assert mapa["ok"] is True
+        assert mapa["cacheado"] is False
+        assert mapa["resumen"]["total_front"] == 1
+        assert mapa["resumen"]["total_endpoints_back"] == 2
+        assert mapa["resumen"]["total_esquemas_sql"] == 2
+        assert mapa["resumen"]["conectadas"] == 1
+        assert mapa["resumen"]["sin_consumidor"] == 1
+        assert mapa["resumen"]["sin_handler"] == 1
+
+        front_item = mapa["front"][0]
+        assert front_item["archivo"] == "Ui/src/App.tsx"
+        assert "./Panel" in front_item["imports"]
+        assert "/api/usuarios" in front_item["llamadas_api"]
+
+        estados_con = {c["ruta"]: c["estado"] for c in mapa["conexiones"]}
+        assert estados_con["/api/usuarios"] == "conectada"
+        assert estados_con["/api/ordenes"] == "sin_consumidor"
+        assert estados_con["/api/fantasma"] == "sin_handler"
+
+        tablas = {s["tabla"] for s in mapa["esquemas_sql"]}
+        assert tablas == {"usuarios", "ordenes"}
+
+        # 2) Segunda llamada sin cambios: viene cacheada desde SQLite
+        resp_cache = cliente.post("/api/codigo/mapa", json={"ruta_app": str(proyecto)})
+        assert resp_cache.status_code == 200
+        assert resp_cache.json()["cacheado"] is True
+
+        # 3) Filtro case-insensitive + forzar=True
+        resp_filtro = cliente.post(
+            "/api/codigo/mapa",
+            json={"ruta_app": str(proyecto), "filtro": "ORDENES", "forzar": True},
+        )
+        assert resp_filtro.status_code == 200
+        filtrado = resp_filtro.json()
+        assert filtrado["cacheado"] is False
+        assert filtrado["filtro"] == "ORDENES"
+        assert filtrado["resumen"]["total_endpoints_back"] == 1
+        assert filtrado["endpoints_back"][0]["funcion"] == "crear_orden"
+        assert filtrado["resumen"]["total_esquemas_sql"] == 1
+        assert filtrado["esquemas_sql"][0]["tabla"] == "ordenes"
+
+        # 4) Ruta inexistente -> 400
+        resp_err = cliente.post("/api/codigo/mapa", json={"ruta_app": str(tmp_path / "no_existe")})
+        assert resp_err.status_code == 400
+
+        # 5) Integracion en auto-analizar (cartografia_resumen) y herramienta MCP
+        resp_auto = cliente.post("/api/codigo/auto-analizar", json={"ruta_app": str(proyecto), "usar_ia": False})
+        assert resp_auto.status_code == 200
+        assert resp_auto.json()["cartografia_resumen"]["total_endpoints_back"] == 2
+
+        mcp_res = servidor_mcp.ejecutar_herramienta_mcp(
+            "generar_mapa_proyecto",
+            {"ruta_app": str(proyecto), "filtro": "usuarios"},
+        )
+        assert mcp_res["ok"] is True
+        assert mcp_res["resumen"]["total_esquemas_sql"] == 1
+
+
