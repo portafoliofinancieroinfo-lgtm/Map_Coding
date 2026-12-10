@@ -9,8 +9,8 @@
 .mapa-barra {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 12px;
+  padding: 12px 16px;
   border-radius: var(--radio-panel);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-elevado) 86%, transparent);
@@ -28,7 +28,7 @@
   min-width: 200px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .mapa-campo-url {
@@ -36,12 +36,12 @@
   min-width: 180px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .mapa-input {
   width: 100%;
-  padding: 7px 10px;
+  padding: 8px 12px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 85%, transparent);
@@ -51,8 +51,12 @@
 }
 
 .mapa-input:focus {
-  outline: none;
   border-color: var(--color-acento-primario);
+}
+
+.mapa-input:focus-visible {
+  outline: 2px solid var(--color-acento-primario);
+  outline-offset: 2px;
 }
 
 .mapa-modos {
@@ -66,8 +70,8 @@
 .mapa-modo-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
+  gap: 8px;
+  padding: 8px 12px;
   border: 0;
   background: transparent;
   color: var(--color-texto-frio);
@@ -94,15 +98,15 @@
 .mapa-metricas {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin-left: auto;
 }
 
 .mapa-pildora {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
+  gap: 4px;
+  padding: 4px 8px;
   border-radius: var(--radio-pildora);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 70%, transparent);
@@ -119,7 +123,7 @@
 .mapa-espacio {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 370px;
-  gap: 14px;
+  gap: 16px;
   flex: 1;
   min-height: 620px;
 }
@@ -146,8 +150,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
+  gap: 12px;
+  padding: 12px 16px;
   border-bottom: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-elevado) 92%, transparent);
 }
@@ -156,14 +160,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .mapa-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
+  gap: 4px;
+  padding: 4px 12px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: transparent;
@@ -194,7 +198,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 14px;
+  padding: 16px;
 }
 
 .mapa-iframe-envoltorio {
@@ -213,7 +217,6 @@
   border: var(--borde-oscuro);
   background: var(--color-blanco);
   box-shadow: 0 12px 32px color-mix(in srgb, var(--color-negro) 35%, transparent);
-  transition: max-width 0.2s ease;
   overflow: hidden;
 }
 
@@ -227,7 +230,7 @@
 .mapa-propuesta-vista {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   height: 100%;
   min-height: 560px;
 }
@@ -237,7 +240,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 12px;
+  padding: 12px 12px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 80%, transparent);
@@ -262,7 +265,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px;
+  padding: 12px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 70%, transparent);
@@ -277,7 +280,7 @@
 .mapa-propuesta-item {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   padding: 8px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
@@ -313,7 +316,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 10px;
+  gap: 12px;
   min-height: 360px;
   padding: 28px;
   color: var(--color-texto-frio);
@@ -336,7 +339,7 @@
 .mapa-catalogo-grilla {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 .mapa-pieza-tarjeta {
@@ -380,10 +383,8 @@
 .mapa-estado-badge {
   font-size: 10.5px;
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 4px 8px;
   border-radius: var(--radio-pildora);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   flex-shrink: 0;
 }
 
@@ -436,7 +437,7 @@
 .mapa-relaciones-grid {
   display: grid;
   grid-template-columns: 270px minmax(0, 1fr);
-  gap: 14px;
+  gap: 16px;
   min-height: 540px;
 }
 
@@ -458,9 +459,9 @@
 .mapa-archivo-btn {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: var(--radio-control);
   border: 1px solid transparent;
   background: color-mix(in srgb, var(--color-fondo-profundo) 65%, transparent);
@@ -495,7 +496,7 @@
 .mapa-detalle-archivo {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .mapa-bloque-relacion {
@@ -508,15 +509,13 @@
 .mapa-bloque-relacion h4 {
   margin: 0 0 8px;
   font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--color-acento-suave);
 }
 
 .mapa-lista-codigo {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -525,7 +524,7 @@
 .mapa-codigo-item {
   font-family: var(--fuente-mono);
   font-size: 12px;
-  padding: 5px 8px;
+  padding: 4px 8px;
   border-radius: 6px;
   background: color-mix(in srgb, var(--color-fondo-elevado) 75%, transparent);
   border: var(--borde-oscuro);
@@ -537,7 +536,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px;
+  padding: 16px;
   border-radius: var(--radio-panel);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-elevado) 86%, transparent);
@@ -561,7 +560,7 @@
 }
 
 .mapa-caja-origen {
-  padding: 10px;
+  padding: 12px;
   border-radius: var(--radio-control);
   border: var(--borde-acento);
   background: color-mix(in srgb, var(--color-acento-primario) 12%, transparent);
@@ -585,14 +584,14 @@
 .mapa-marcadores-lista {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .mapa-marcador-item {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 9px;
+  padding: 8px 8px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 75%, transparent);
@@ -609,7 +608,7 @@
   place-items: center;
   min-width: 22px;
   height: 22px;
-  padding: 0 6px;
+  padding: 0 8px;
   border-radius: 999px;
   background: var(--color-magenta-profundo);
   color: var(--color-blanco);
@@ -644,7 +643,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px;
+  padding: 12px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 70%, transparent);
@@ -665,7 +664,7 @@
 .mapa-textarea {
   width: 100%;
   min-height: 58px;
-  padding: 7px 9px;
+  padding: 8px 8px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 85%, transparent);
@@ -679,6 +678,6 @@
   flex-direction: column;
   gap: 8px;
   margin-top: auto;
-  padding-top: 10px;
+  padding-top: 12px;
   border-top: var(--borde-oscuro);
 }

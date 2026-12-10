@@ -1,6 +1,8 @@
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   ArrowLeft,
+  Check,
+  Circle,
   ExternalLink,
   LayoutTemplate,
   Loader2,
@@ -498,7 +500,7 @@ export function Referentes({
                             <div className="etiqueta-lista">
                               {referenteActivo.scorecard.criterios.map((crit, idx) => (
                                 <span key={idx} className="etiqueta-item">
-                                  {crit.ok ? "✓" : "○"} {crit.nombre}
+                                  {crit.ok ? <Check size={12} aria-hidden="true" /> : <Circle size={12} aria-hidden="true" />} {crit.nombre}
                                 </span>
                               ))}
                             </div>

@@ -47,8 +47,8 @@ textarea {
 .marca-estudio {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 8px 18px;
+  gap: 12px;
+  padding: 8px 8px 20px;
   border-bottom: var(--borde-oscuro);
 }
 
@@ -74,7 +74,7 @@ textarea {
 .marca-sub {
   font-size: 11px;
   color: var(--color-texto-frio);
-  margin: 2px 0 0;
+  margin: 4px 0 0;
 }
 
 .nav-lista {
@@ -87,9 +87,9 @@ textarea {
 .nav-boton {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  padding: 10px 12px;
+  padding: 12px 12px;
   border-radius: var(--radio-control);
   border: 1px solid transparent;
   background: transparent;
@@ -134,7 +134,7 @@ textarea {
 .estado-divisor {
   height: 1px;
   background: color-mix(in srgb, var(--color-texto-frio) 16%, transparent);
-  margin: 2px 0;
+  margin: 4px 0;
 }
 
 .selector-tema-fila {
@@ -148,7 +148,7 @@ textarea {
 .selector-tema-bolitas {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .boton-tema {
@@ -173,8 +173,8 @@ textarea {
 .pildora-estado {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
+  gap: 8px;
+  padding: 4px 8px;
   border-radius: var(--radio-pildora);
   font-size: 11px;
   font-weight: 600;
@@ -262,7 +262,7 @@ textarea {
 }
 
 .subtitulo-vista {
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   font-size: 13.5px;
   color: var(--color-texto-frio);
 }
@@ -280,7 +280,7 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 9px 14px;
+  padding: 8px 16px;
   border-radius: var(--radio-control);
   font-size: 13px;
   font-weight: 600;
@@ -312,14 +312,12 @@ textarea {
 .campo-grupo {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .campo-etiqueta {
   font-size: 11.5px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--color-texto-frio);
 }
 
@@ -327,7 +325,7 @@ textarea {
 .campo-area,
 .campo-select {
   width: 100%;
-  padding: 9px 12px;
+  padding: 8px 12px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 82%, transparent);
@@ -338,7 +336,6 @@ textarea {
 .campo-entrada:focus,
 .campo-area:focus,
 .campo-select:focus {
-  outline: none;
   border-color: var(--color-acento-primario);
 }
 
@@ -347,7 +344,7 @@ textarea {
   background: color-mix(in srgb, var(--color-fondo-elevado) 78%, transparent);
   border: var(--borde-oscuro);
   border-radius: var(--radio-panel);
-  padding: 18px;
+  padding: 20px;
 }
 
 /* Lienzo */
@@ -355,14 +352,14 @@ textarea {
 .grupo-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .chip-formato {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 11px;
+  gap: 8px;
+  padding: 8px 12px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: transparent;
@@ -391,10 +388,13 @@ textarea {
 .etiqueta-lista {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .etiqueta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 4px 8px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
@@ -476,7 +476,7 @@ textarea {
 .modulo-columna {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
 .barra-acciones-linea {
@@ -496,7 +496,7 @@ textarea {
 .formulario-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 .campo-ancho-completo {
@@ -505,7 +505,7 @@ textarea {
 
 .bloque-codigo {
   margin: 0;
-  padding: 14px;
+  padding: 16px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 90%, var(--color-negro));
@@ -532,7 +532,7 @@ textarea {
 
 .lista-archivos {
   margin: 0;
-  padding: 10px 14px 10px 28px;
+  padding: 12px 16px 12px 28px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 72%, transparent);
@@ -548,13 +548,13 @@ textarea {
 .auditoria-opciones {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .opcion-checkbox {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   font-size: 13.5px;
   cursor: pointer;
 }
@@ -617,13 +617,13 @@ textarea {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .lista-checks {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .check-item {
@@ -646,7 +646,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   cursor: pointer;
   list-style: none;
   font-size: 13.5px;
@@ -656,7 +656,7 @@ textarea {
 .check-estado-nombre {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
 
 .icono-check-ok {
@@ -672,28 +672,28 @@ textarea {
 .check-duracion {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   font-family: var(--fuente-mono);
   font-size: 11.5px;
   color: var(--color-texto-frio);
 }
 
 .check-detalle {
-  padding: 0 14px 14px;
+  padding: 0 16px 16px;
 }
 
 /* Sub-pestanas de modulo Codigo, Modo Automatico y Modo /swarm */
 .subtabs-codigo {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .subtab-boton {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: 12px;
+  padding: 12px 16px;
   border-radius: var(--radio-tarjeta);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-elevado) 68%, transparent);
@@ -717,7 +717,7 @@ textarea {
 .subtab-texto {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -735,14 +735,14 @@ textarea {
 .auto-resumen-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 .tarjeta-diagnostico {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
+  gap: 12px;
+  padding: 16px;
   border-radius: var(--radio-tarjeta);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 74%, transparent);
@@ -758,7 +758,7 @@ textarea {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border-radius: var(--radio-control);
   border: 1px solid color-mix(in srgb, var(--color-rosa) 40%, transparent);
   background: color-mix(in srgb, var(--color-rosa) 10%, transparent);
@@ -770,7 +770,7 @@ textarea {
 .badge-faltante svg {
   color: var(--color-acento-creativo);
   flex-shrink: 0;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .grid-mejoras {
@@ -783,7 +783,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px;
+  padding: 16px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 78%, transparent);
@@ -803,12 +803,10 @@ textarea {
 
 .badge-impacto {
   flex-shrink: 0;
-  padding: 2px 8px;
+  padding: 4px 8px;
   border-radius: var(--radio-pildora);
   font-size: 11px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   border: 1px solid color-mix(in srgb, var(--color-azul-lavanda) 45%, transparent);
   background: color-mix(in srgb, var(--color-azul-vivo) 20%, transparent);
   color: var(--color-superficie-clara);
@@ -835,14 +833,14 @@ textarea {
 .lista-fases {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .tarjeta-fase {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px;
+  padding: 16px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 76%, transparent);
@@ -876,7 +874,7 @@ textarea {
 
 .tabla-swarm th,
 .tabla-swarm td {
-  padding: 10px 12px;
+  padding: 12px 12px;
   text-align: left;
   vertical-align: top;
   border-bottom: var(--borde-oscuro);
@@ -885,8 +883,6 @@ textarea {
 .tabla-swarm th {
   font-size: 11px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--color-texto-frio);
   background: color-mix(in srgb, var(--color-fondo-elevado) 82%, transparent);
 }
@@ -907,7 +903,7 @@ textarea {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 16px 16px;
   border-radius: var(--radio-tarjeta);
   border: 1px solid color-mix(in srgb, var(--color-azul-vivo) 50%, transparent);
   background: color-mix(in srgb, var(--color-azul-vivo) 14%, transparent);
@@ -970,8 +966,8 @@ textarea {
 .mapa-metrica {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
+  gap: 4px;
+  padding: 12px 12px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 82%, transparent);
@@ -1024,14 +1020,14 @@ textarea {
 .mapa-tabs-grupo {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .mapa-tab-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 11px;
+  gap: 8px;
+  padding: 8px 12px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 78%, transparent);
@@ -1066,8 +1062,8 @@ textarea {
 .mapa-item {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
+  gap: 8px;
+  padding: 12px 12px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 84%, transparent);
@@ -1085,7 +1081,7 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 12px;
   color: var(--color-texto-frio);
 }
@@ -1093,12 +1089,10 @@ textarea {
 .mapa-badge-estado {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 4px 8px;
   border-radius: var(--radio-pildora);
   font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 .mapa-badge-estado.estado-conectada {
@@ -1122,7 +1116,7 @@ textarea {
 .mapa-metodo-badge {
   display: inline-flex;
   align-items: center;
-  padding: 1px 6px;
+  padding: 4px 8px;
   border-radius: 4px;
   font-family: var(--fuente-mono, monospace);
   font-size: 11px;
@@ -1136,7 +1130,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 7px;
+  padding: 4px 8px;
   border-radius: 4px;
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-elevado) 75%, transparent);
@@ -1163,19 +1157,19 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .auditoria-ui-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 .auditoria-lista-hallazgos {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   max-height: 220px;
   overflow-y: auto;
   padding-right: 4px;
@@ -1186,7 +1180,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 9px;
+  padding: 8px 8px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-elevado) 60%, transparent);
@@ -1194,20 +1188,18 @@ textarea {
 }
 
 .familia-maps-divisor {
-  margin: 14px 0;
+  margin: 16px 0;
 }
 
 .familia-maps-grupo {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   padding: 0 4px;
 }
 
 .familia-maps-titulo {
   font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   opacity: 0.65;
 }
 
@@ -1220,7 +1212,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 18px 20px;
+  padding: 20px 20px;
   border-radius: var(--radio-panel);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-elevado) 68%, transparent);
@@ -1229,7 +1221,7 @@ textarea {
 .bloqueo-modo-ia-cabecera {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   color: var(--color-superficie-clara);
 }
 
@@ -1241,7 +1233,7 @@ textarea {
 
 .bloqueo-modo-ia-codigo {
   margin: 0;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 85%, transparent);
@@ -1262,7 +1254,7 @@ textarea {
 .bloqueo-modo-ia-instruccion code {
   font-family: var(--fuente-mono);
   font-size: 12px;
-  padding: 2px 6px;
+  padding: 4px 8px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--color-fondo-profundo) 80%, transparent);
 }
@@ -1270,7 +1262,7 @@ textarea {
 .bloqueo-modo-ia-acciones {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
@@ -1323,14 +1315,12 @@ textarea {
 .mundo-proyecto-etiqueta {
   font-size: 12px;
   color: var(--color-texto-frio);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .mundo-proyecto-ruta {
   font-family: var(--fuente-mono);
   font-size: 12px;
-  padding: 3px 8px;
+  padding: 4px 8px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 75%, transparent);
@@ -1340,7 +1330,7 @@ textarea {
 .mundo-resumen-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .mundo-tarjeta-conteo {
@@ -1348,7 +1338,7 @@ textarea {
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: var(--radio-tarjeta);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-elevado) 70%, transparent);
@@ -1387,26 +1377,26 @@ textarea {
 .mundo-tabs .chip-formato {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .mundo-lista-panel {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .mundo-lista {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .mundo-registro-tarjeta {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px 16px;
+  padding: 16px 16px;
   border-radius: var(--radio-tarjeta);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-elevado) 65%, transparent);
@@ -1423,7 +1413,7 @@ textarea {
 .mundo-registro-titular {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -1442,19 +1432,19 @@ textarea {
 .mundo-registro-acciones {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
 }
 
 .mundo-boton-compacto {
-  padding: 5px 10px;
+  padding: 4px 12px;
   font-size: 12px;
 }
 
 .mundo-boton-peligro {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   border-radius: var(--radio-control);
   border: 1px solid color-mix(in srgb, var(--color-peligro-claro) 55%, transparent);
   background: color-mix(in srgb, var(--color-peligro-profundo) 25%, transparent);
@@ -1478,12 +1468,12 @@ textarea {
 .mundo-registro-metas {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .mundo-meta-pildora {
   font-size: 11.5px;
-  padding: 2px 8px;
+  padding: 4px 8px;
   border-radius: 999px;
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 75%, transparent);
@@ -1506,8 +1496,8 @@ textarea {
 .sello-tarjeta-inspector {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
+  gap: 12px;
+  padding: 16px;
   border-radius: var(--radio-tarjeta);
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 78%, transparent);
@@ -1536,13 +1526,13 @@ textarea {
 .sello-desglose {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .sello-nivel {
   font-size: 11.5px;
   font-weight: 600;
-  padding: 3px 8px;
+  padding: 4px 8px;
   border-radius: 999px;
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-elevado) 75%, transparent);
@@ -1560,8 +1550,8 @@ textarea {
 .sello-hallazgo {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 8px 10px;
+  gap: 4px;
+  padding: 8px 12px;
   border-radius: 8px;
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-elevado) 68%, transparent);
@@ -1571,14 +1561,14 @@ textarea {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .sello-nivel-badge {
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
-  padding: 2px 6px;
+  padding: 4px 8px;
   border-radius: 6px;
   border: var(--borde-oscuro);
   color: var(--color-acento-suave);
@@ -1593,7 +1583,7 @@ textarea {
 
 .sello-ruta-btn {
   align-self: flex-start;
-  padding: 2px 6px;
+  padding: 4px 8px;
   border-radius: 6px;
   border: var(--borde-oscuro);
   background: color-mix(in srgb, var(--color-fondo-profundo) 80%, transparent);
@@ -1615,4 +1605,21 @@ textarea {
   font-size: 12px;
   line-height: 1.4;
   color: var(--color-texto-frio);
+}
+
+/* Accesibilidad: anillo de foco visible para teclado y movimiento reducido */
+:focus-visible {
+  outline: 2px solid var(--color-acento-primario);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -495,13 +495,22 @@ def _detectar_r03(archivos_jsx: list[tuple[str, str]]) -> list[str]:
 def _detectar_r04(archivos_jsx: list[tuple[str, str]]) -> list[str]:
     evidencia: list[str] = []
     patron_card = re.compile(r"<(div|article|section)\b([^>]*(?:card|tarjeta|shadow)[^>]*)>", re.IGNORECASE)
+    # partes internas de una tarjeta (cabecera, cuerpo...) no son otra tarjeta
+    sub_elemento = re.compile(r"-(?:cabecera|titulo|cuerpo|pie|header|body|footer|contenido|acciones|meta|etiqueta|icono|lista|item)\b", re.I)
+
+    def es_tarjeta(atributos: str) -> bool:
+        tokens = re.split(r"[\s\"'{}`=]+", atributos)
+        return any(re.search(r"card|tarjeta|shadow", tk, re.I) and not sub_elemento.search(tk) for tk in tokens)
+
     for rel, texto in archivos_jsx:
         for m in patron_card.finditer(texto):
+            if not es_tarjeta(m.group(2)):
+                continue
             inicio = m.end()
             sub = texto[inicio : inicio + 600]
             cierre = sub.find(f"</{m.group(1)}>")
             bloque = sub[:cierre] if cierre != -1 else sub
-            if patron_card.search(bloque):
+            if any(es_tarjeta(h.group(2)) for h in patron_card.finditer(bloque)):
                 evidencia.append(f"{rel}: tarjeta anidada")
                 break
     return evidencia

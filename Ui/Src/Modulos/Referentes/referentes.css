@@ -1,7 +1,7 @@
 .ref-muestras { display: flex; flex-wrap: wrap; gap: 8px; }
-.ref-muestra { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: var(--radio-control); border: var(--borde-oscuro); font-family: var(--fuente-mono); font-size: 11px; }
-.ref-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
-.ref-tarjeta { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: var(--radio-control); border: var(--borde-oscuro); background: color-mix(in srgb, var(--color-tinta) 40%, transparent); }
+.ref-muestra { display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--radio-control); border: var(--borde-oscuro); font-family: var(--fuente-mono); font-size: 11px; }
+.ref-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.ref-tarjeta { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--radio-control); border: var(--borde-oscuro); background: color-mix(in srgb, var(--color-tinta) 40%, transparent); }
 .ref-tarjeta-interactiva { cursor: pointer; transition: border-color 140ms ease, transform 140ms ease, background 140ms ease; }
 .ref-tarjeta-interactiva:hover { border-color: var(--color-acento-primario); transform: translateY(-1px); }
 .ref-tarjeta-interactiva:focus-visible { outline: 2px solid var(--color-acento-primario); outline-offset: 2px; }
@@ -21,15 +21,15 @@
 .ref-modal-acciones { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
 .ref-detalle { display: flex; flex-direction: column; gap: 16px; }
-.ref-detalle-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border-radius: var(--radio-control); border: var(--borde-oscuro); background: color-mix(in srgb, var(--color-tinta) 35%, transparent); }
+.ref-detalle-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border-radius: var(--radio-control); border: var(--borde-oscuro); background: color-mix(in srgb, var(--color-tinta) 35%, transparent); }
 .ref-detalle-info { display: flex; flex-direction: column; gap: 4px; min-width: 240px; }
 .ref-detalle-titulo { margin: 0; font-size: 20px; }
-.ref-detalle-panel { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: var(--radio-control); border: var(--borde-oscuro); background: color-mix(in srgb, var(--color-tinta) 25%, transparent); }
+.ref-detalle-panel { display: flex; flex-direction: column; gap: 16px; padding: 16px; border-radius: var(--radio-control); border: var(--borde-oscuro); background: color-mix(in srgb, var(--color-tinta) 25%, transparent); }
 .ref-detalle-captura { width: 100%; max-height: 260px; border-radius: var(--radio-control); overflow: hidden; border: var(--borde-oscuro); background: color-mix(in srgb, var(--color-blanco) 3%, transparent); display: flex; align-items: center; justify-content: center; }
 .ref-detalle-captura img { width: 100%; max-height: 260px; object-fit: cover; display: block; }
 .ref-detalle-captura .ref-captura-paleta { height: 140px; }
 
-.ref-acciones-iconos { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: auto; padding-top: 4px; }
+.ref-acciones-iconos { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: auto; padding-top: 4px; }
 .ref-boton-icono { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--radio-control); border: var(--borde-oscuro); background: color-mix(in srgb, var(--color-blanco) 4%, transparent); color: var(--color-texto-frio); cursor: pointer; transition: border-color 140ms ease, background 140ms ease, color 140ms ease; }
 .ref-boton-icono:hover:not(:disabled) { border-color: var(--color-acento-primario); color: var(--color-superficie-clara); background: color-mix(in srgb, var(--color-acento-primario) 12%, transparent); }
 .ref-boton-icono:disabled { opacity: 0.55; cursor: not-allowed; }

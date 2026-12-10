@@ -88,6 +88,19 @@ def test_p01_exime_paletas_y_mezclas_con_token(tmp_path: Path) -> None:
         assert "P01" not in _ids_hallazgos(evaluar_sello(base))
 
 
+def test_r04_ignora_partes_internas_de_tarjeta(tmp_path: Path) -> None:
+    interna = _crear_proyecto(
+        tmp_path / "interna",
+        tsx='export const A = () => (<article className="tarjeta-x"><div className="tarjeta-x-cabecera">t</div></article>);',
+    )
+    assert "R04" not in _ids_hallazgos(evaluar_sello(interna))
+    anidada = _crear_proyecto(
+        tmp_path / "anidada",
+        tsx='export const A = () => (<article className="tarjeta-x"><div className="tarjeta-y">t</div></article>);',
+    )
+    assert "R04" in _ids_hallazgos(evaluar_sello(anidada))
+
+
 def test_p02_transition_all_y_layout(tmp_path: Path) -> None:
     pos = _crear_proyecto(tmp_path / "pos", css=".a { transition: all 0.2s; }")
     neg = _crear_proyecto(tmp_path / "neg", css=".a { transition: transform 0.2s, opacity 0.2s; }")
