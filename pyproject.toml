@@ -19,3 +19,7 @@ omit = ["*/__init__.py"]
 show_missing = true
 skip_empty = true
 fail_under = 85
+
+[tool.ruff.lint.per-file-ignores]
+# copia adaptada de mapa.py (stdlib, estilo propio): se mantiene sincronizable a mano
+"Modulos/Mapa/motor.py" = ["E731", "E741"]

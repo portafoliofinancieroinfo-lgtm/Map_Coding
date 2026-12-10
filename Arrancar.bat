@@ -19,6 +19,13 @@ if not exist "%PY_CMD%" set "PY_CMD=python"
 echo Iniciando Backend Map_Coding en http://127.0.0.1:8765 ...
 start "Map_Studio_Api" cmd /k ""%PY_CMD%" -m Api.servidor"
 
+if exist "Ui\package.json" if not exist "Ui\node_modules" (
+    echo Instalando dependencias de Ui\ ...
+    pushd Ui
+    call npm ci
+    popd
+)
+
 if exist "Ui\package.json" (
     echo Iniciando Frontend Vite en Ui\ ...
     start "Map_Studio_Ui" cmd /k "cd /d "%~dp0Ui" && npm run dev"
