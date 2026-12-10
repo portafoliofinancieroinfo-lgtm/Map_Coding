@@ -1,14 +1,11 @@
 import { useState, type FormEvent } from "react";
 import {
   Check,
-  Code2,
   Copy,
-  Database,
   FolderOpen,
   Layout,
   Loader2,
   ShieldAlert,
-  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import {
@@ -16,7 +13,7 @@ import {
   obtenerPuntajeProyecto,
   proponerFrontendsInteractivos,
 } from "../../Base/api";
-import { Aviso } from "../../Base/componentes";
+import { Avanzado, Aviso } from "../../Base/componentes";
 import type {
   ContextoAppDiseno,
   EjeAlcanceProyecto,
@@ -25,9 +22,7 @@ import type {
 } from "../../Base/tipos";
 import { Auditoria } from "../Auditoria/Auditoria";
 import { Codigo } from "../Codigo/Codigo";
-import { EntornoBackend } from "../Codigo/EntornoBackend";
 
-type TabAnalisis = "scorecard" | "auditoria" | "proyectos" | "entorno";
 type FiltroEjePisa = "todos" | "seguridad" | "documentacion" | "front" | "back";
 type FiltroEstadoPisa = "todas" | "reprobadas" | "aprobadas";
 
@@ -56,8 +51,6 @@ const EJES_DISPONIBLES: Array<{ id: EjeAlcanceProyecto; etiqueta: string }> = [
 ];
 
 export function Analisis() {
-  const [tabAnalisis, setTabAnalisis] = useState<TabAnalisis>("scorecard");
-
   const [rutaApp, setRutaApp] = useState("");
   const [patronObjetivo, setPatronObjetivo] = useState("monolito_modular");
   const [contextoApp, setContextoApp] = useState<ContextoAppDiseno>("herramienta_dev");
@@ -180,62 +173,7 @@ export function Analisis() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div className="grupo-chips" role="tablist" aria-label="Herramientas de Análisis">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tabAnalisis === "scorecard"}
-          className={`chip-formato ${tabAnalisis === "scorecard" ? "activo" : ""}`}
-          onClick={() => setTabAnalisis("scorecard")}
-        >
-          <Sparkles size={13} />
-          <span>Scorecard y Diagnóstico (0–100)</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tabAnalisis === "auditoria"}
-          className={`chip-formato ${tabAnalisis === "auditoria" ? "activo" : ""}`}
-          onClick={() => setTabAnalisis("auditoria")}
-        >
-          <ShieldCheck size={13} />
-          <span>Auditoría Técnica UI y Cohesión</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tabAnalisis === "proyectos"}
-          className={`chip-formato ${tabAnalisis === "proyectos" ? "activo" : ""}`}
-          onClick={() => setTabAnalisis("proyectos")}
-        >
-          <Code2 size={13} />
-          <span>Explorador y Cartografía</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tabAnalisis === "entorno"}
-          className={`chip-formato ${tabAnalisis === "entorno" ? "activo" : ""}`}
-          onClick={() => setTabAnalisis("entorno")}
-        >
-          <Database size={13} />
-          <span>Entorno y BD</span>
-        </button>
-      </div>
-
-      <div hidden={tabAnalisis !== "auditoria"}>
-        <Auditoria />
-      </div>
-
-      <div hidden={tabAnalisis !== "proyectos"}>
-        <Codigo />
-      </div>
-
-      <div hidden={tabAnalisis !== "entorno"}>
-        <EntornoBackend />
-      </div>
-
-      <div hidden={tabAnalisis !== "scorecard"}>
+      <div>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <form
             className="panel-oscuro"
@@ -936,6 +874,13 @@ export function Analisis() {
           </div>
         </div>
       </div>
+
+      <Avanzado resumen="Herramientas detalladas (Auditoría UI Playwright, Explorador de archivos y Generador)">
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <Auditoria />
+          <Codigo />
+        </div>
+      </Avanzado>
     </div>
   );
 }

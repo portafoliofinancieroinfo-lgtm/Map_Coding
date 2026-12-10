@@ -29,6 +29,7 @@ import type {
   VistaEstudio,
 } from "./Base/tipos";
 import { Analisis } from "./Modulos/Analisis/Analisis";
+import { EntornoBackend } from "./Modulos/Codigo/EntornoBackend";
 import { ReferentesArquitectura } from "./Modulos/Codigo/ReferentesArquitectura";
 import { Documentacion } from "./Modulos/Documentacion/Documentacion";
 import { Referentes } from "./Modulos/Referentes/Referentes";
@@ -54,13 +55,13 @@ const ELEMENTOS_NAV: Array<{
   {
     id: "back",
     etiqueta: "Back",
-    subtitulo: "Arquitecturas de referencia, seguridad estructural e interconexiones.",
+    subtitulo: "Arquitecturas de referencia, seguridad estructural, entorno y base de datos.",
     icono: Code2,
   },
   {
     id: "analisis",
     etiqueta: "Análisis",
-    subtitulo: "Scorecard 0–100, Examen PISA, auditoría técnica, cartografía y entorno BD.",
+    subtitulo: "Diagnóstico unificado: Scorecard 0–100, Examen PISA, seguridad y propuestas de Frontend.",
     icono: Activity,
   },
 ];
@@ -78,6 +79,7 @@ const TEMAS_ESTUDIO: Array<{
 
 export function App() {
   const [vista, setVista] = useState<VistaEstudio>("documentacion");
+  const [tabBack, setTabBack] = useState<"arquitecturas" | "entorno">("arquitecturas");
 
   const [salud, setSalud] = useState<SaludServidor>({
     estado: "cargando",
@@ -341,7 +343,28 @@ export function App() {
           </div>
 
           <div hidden={vista !== "back"}>
-            <ReferentesArquitectura />
+            <div className="grupo-chips" style={{ marginBottom: 14 }}>
+              <button
+                type="button"
+                className={`chip-formato ${tabBack === "arquitecturas" ? "activo" : ""}`}
+                onClick={() => setTabBack("arquitecturas")}
+              >
+                Arquitecturas de referencia
+              </button>
+              <button
+                type="button"
+                className={`chip-formato ${tabBack === "entorno" ? "activo" : ""}`}
+                onClick={() => setTabBack("entorno")}
+              >
+                Entorno y Base de Datos
+              </button>
+            </div>
+            <div hidden={tabBack !== "arquitecturas"}>
+              <ReferentesArquitectura />
+            </div>
+            <div hidden={tabBack !== "entorno"}>
+              <EntornoBackend />
+            </div>
           </div>
 
           <div hidden={vista !== "analisis"}>
