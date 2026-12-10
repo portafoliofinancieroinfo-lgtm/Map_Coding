@@ -1087,6 +1087,13 @@ def diagnosticar_estructura_proyecto(
                 carpetas_detectadas.append(f"{nivel1.name}/{nivel2.name}/")
 
     estructura_esperada: list[str] = list(por_patron[patron_limpio]["estructura"])
+    if patron_limpio == "monolito_modular" and not (raiz / "Api").is_dir():
+        if (raiz / "skills").is_dir() and (raiz / "rules").is_dir() and not (raiz / "App").is_dir():
+            patron_limpio = "catalogo_docs"
+            estructura_esperada = ["skills/", "rules/"]
+        elif (raiz / "App").is_dir() and not (raiz / "Backend").is_dir():
+            patron_limpio = "app_ligera"
+            estructura_esperada = ["App/"]
     piezas_existentes: list[str] = []
     carpetas_faltantes: list[str] = []
     for pieza in estructura_esperada:

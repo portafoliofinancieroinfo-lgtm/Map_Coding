@@ -216,7 +216,7 @@ def _analizar_js_back(rel: str, lineas: list[str]) -> list[dict[str, Any]]:
         re.IGNORECASE,
     )
     re_node_url = re.compile(
-        r"""\b(?:url|pathname|req\.url)\s*===\s*["'](/api/[^"']+)["']"""
+        r"""\b(?:urlPath|reqPath|pathname|path|ruta|req\.url|url)\s*===\s*["'](/api/[^"']+)["']"""
     )
     vistos: set[tuple[str, str]] = set()
     for idx, linea in enumerate(lineas):

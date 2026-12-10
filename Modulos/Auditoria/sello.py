@@ -300,7 +300,7 @@ def _limpiar_bloques_tema_css(css: str) -> str:
     """Elimina comentarios y bloques :root / tema para analizar solo estilos de componentes."""
     sin_com = _RE_COMENTARIO_CSS.sub(" ", css)
     return re.sub(
-        r"(?::root|@theme|\[data-theme[^\]]*\]|\.dark|\.theme-[A-Za-z0-9_-]+)\s*\{[^{}]*\}",
+        r"(?::root(?:\[[^\]]*\]|:not\([^)]*\))*|@theme|\[data-theme[^\]]*\]|\.dark|\.theme-[A-Za-z0-9_-]+)\s*\{[^{}]*\}",
         " ",
         sin_com,
     )
