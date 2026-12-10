@@ -22,7 +22,7 @@ CARPETAS_IGNORADAS = {
     "Datos_local",  # datos y perfiles del navegador de la app, no su codigo
 }
 
-EXTENSIONES_RELEVANTES = {".py", ".ts", ".tsx", ".jsx", ".vue", ".svelte", ".html", ".sql", ".go"}
+EXTENSIONES_RELEVANTES = {".py", ".js", ".ts", ".tsx", ".jsx", ".vue", ".svelte", ".html", ".sql", ".go"}
 EXTENSIONES_FRONT = {".ts", ".tsx", ".jsx", ".vue", ".svelte", ".html"}
 MAX_ARCHIVOS = 5000
 
@@ -440,6 +440,8 @@ def generar_mapa_proyecto(
             front.append(_analizar_front(rel, texto))
             if ext in (".js", ".ts"):
                 endpoints_back.extend(_analizar_js_back(rel, texto.splitlines()))
+        elif ext == ".js":
+            endpoints_back.extend(_analizar_js_back(rel, texto.splitlines()))
         elif ext == ".py":
             endpoints_back.extend(_analizar_python_back(rel, texto.splitlines()))
         elif ext == ".go":
