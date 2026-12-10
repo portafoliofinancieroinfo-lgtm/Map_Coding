@@ -1,6 +1,6 @@
 # AGENTS.md — Map_Coding
 
-Contrato operativo para agentes de codigo en `Map_Coding` (`c:\Proyectos\Map_Studio`).
+Contrato operativo para agentes de codigo en `Map_Coding` (`c:\Proyectos\Map_Coding`).
 
 ## Proposito del repositorio
 Pilar de **Documentacion, Front y Back** de la familia Maps (`Map_Coding` + `Map_Chat` + `Map_Marketing`).
@@ -21,7 +21,7 @@ Pilar de **Documentacion, Front y Back** de la familia Maps (`Map_Coding` + `Map
 ## Reglas estrictas de fronteras
 1. **Flujo unidireccional:** `Api/ -> Modulos/ -> Backend/`.
 2. **Backend aislado:** `Backend/` nunca importa `Modulos/`, `Api/` ni `Ui/`.
-3. **Cero imports cruzados entre `Modulos/*`:** `Modulos/Auditoria`, `Modulos/Codigo`, `Modulos/Mcp`, `Modulos/Mundo` y `Modulos/Referentes` no se importan entre si. La orquestacion transversal vive en `Api/servidor.py` y las utilidades compartidas en `Backend/`.
+3. **Cero imports cruzados entre `Modulos/*`:** `Modulos/Auditoria`, `Modulos/Codigo`, `Modulos/Mapa`, `Modulos/Mcp`, `Modulos/Mundo` y `Modulos/Referentes` no se importan entre si. La orquestacion transversal vive en `Api/servidor.py` y las utilidades compartidas en `Backend/`.
 4. **UI desacoplada:** `Ui/Src/Base/` nunca importa desde `Ui/Src/Modulos/`.
 5. **Prohibidas carpetas genericas:** no crear `utils/`, `helpers/`, `common/` ni `misc/`.
 

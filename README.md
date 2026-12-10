@@ -11,18 +11,21 @@ Stack: Python (servidor HTTP de libreria estandar en `Api/servidor.py`), SQLite 
 
 ## Vision general
 
-La interfaz consolida 3 espacios principales en `Ui/Src/App.tsx`:
+La interfaz consolida 6 espacios principales en `Ui/Src/App.tsx` (`ELEMENTOS_NAV`):
 
-1. **Documentacion** (`documentacion`, vista inicial): visor vivo de contratos en `Documentacion/`, Auto-Auditoria del estudio y auditoria tecnica de UI propia o externa (CSS muerto, duplicados JSX, paridad de estilos, uso de componentes frente a HTML crudo y proporciones responsive).
-2. **Front** (`front`): referentes web (carpeta local, Git, URL publica con Playwright), templates extraidas exportables a HTML/CSS, React, Vue y Svelte, Design Tokens con verificador WCAG 2.1, Componentes UI (Playground, **Inspector visual en vivo** mediante proxy `localhost` mismo-origen con marcadores `#n` y copia de `CAMBIOS MAPA` al portapapeles, y **Catalogo vivo** de objetos y pantallas sincronizado por hash con los archivos origen) y constructor de landings.
-3. **Back** (`back`): generador determinista de apps por arquetipo, diagnostico automatico de proyectos, explorador en solo lectura con **Cartografia Front-API-Back-SQL** (cacheada en SQLite y conectada a MCP, con boton para copiar contexto al portapapeles para Antigravity / Claude / Map_Chat), comparador de referentes de arquitectura e inspector de entorno y base de datos SQLite.
+1. **Mapa Visual** (`mapa`, vista inicial por defecto): lienzo vivo, catalogo de objetos visuales, evaluacion de Sello y relaciones front-back-SQL.
+2. **Documentacion** (`documentacion`): visor vivo de los `.md` en la raiz de `Documentacion/`, estandares documentales y referencias.
+3. **Front** (`front`): referentes web (carpeta local, Git, URL publica con Playwright), templates extraidas exportables a HTML/CSS, React, Vue y Svelte, Design Tokens con verificador WCAG 2.1, Componentes UI (Playground, **Inspector visual en vivo** mediante proxy `localhost` mismo-origen con marcadores `#n` y copia de `CAMBIOS MAPA`, y **Catalogo vivo** sincronizado por hash) y constructor de landings.
+4. **Back** (`back`): comparador de referentes de arquitectura e inspector de entorno y base de datos SQLite.
+5. **Analisis** (`analisis`): diagnostico unificado con Scorecard 0-100, Auto-Auditoria y auditoria tecnica de UI (`Auditoria.tsx`), Cartografia/generacion/diagnostico (`Codigo.tsx`), Examen PISA y propuestas de Frontend.
+6. **Mundo** (`mundo`): memoria persistente del proyecto en SQLite (referentes, documentos, hallazgos, decisiones y propuestas).
 
 ## Arquitectura
 
 Flujo unidireccional estricto: `Api/ -> Modulos/ -> Backend/` y `Ui/ -> Api/` (HTTP/JSON en `127.0.0.1:8765`).
 
 - `Backend/`: rutas, SQLite en modo WAL, validacion, colores, formatos y configuracion. Nunca importa `Modulos/`, `Api/` ni `Ui/`.
-- `Modulos/`: paquetes independientes que no se importan entre si (`Auditoria`, `Codigo`, `Mcp`, `Mundo`, `Referentes`).
+- `Modulos/`: paquetes independientes que no se importan entre si (`Auditoria`, `Codigo`, `Mapa`, `Mcp`, `Mundo`, `Referentes`).
 - Carpetas genericas prohibidas: `utils`, `helpers`, `common`, `misc`.
 
 Las fronteras se validan en `Tests/test_arquitectura.py`. Detalle completo en [Documentacion/1_PROGRAMA.md](Documentacion/1_PROGRAMA.md).
@@ -31,7 +34,7 @@ Las fronteras se validan en `Tests/test_arquitectura.py`. Detalle completo en [D
 
 ```
 python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r Backend/requirements.txt
+.venv\Scripts\python.exe -m pip install -r Backend/requirements.txt -r Backend/requirements-dev.txt
 cd Ui && npm ci
 ```
 
@@ -66,6 +69,6 @@ Backend/        Nucleo: rutas, SQLite, configuracion
 Modulos/        Auditoria (incl. Sello), Codigo, Mapa, Mcp, Mundo, Referentes
 Documentacion/  Documentacion del programa
 Tests/          Pruebas y validacion de arquitectura
-Ui/             React + TypeScript + Vite (Documentacion, Front, Back)
+Ui/             React + TypeScript + Vite (Mapa, Documentacion, Front, Back, Analisis, Mundo)
 Datos/          Datos locales (no versionar)
 ```

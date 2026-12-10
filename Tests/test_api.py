@@ -335,7 +335,14 @@ def test_auditoria_ejecutar_y_mcp(monkeypatch) -> None:
             "/api/auditoria/ejecutar", json={"incluir_ui": True, "analizar_con_ia": False}
         ).json()
         nombres = [c["nombre"] for c in datos["checks"]]
-        assert nombres == ["pytest", "fronteras_arquitectura", "salud_datos", "cohesion_y_poda", "ui_build"]
+        assert nombres == [
+            "pytest",
+            "fronteras_arquitectura",
+            "salud_datos",
+            "cohesion_y_poda",
+            "deriva_egm",
+            "ui_build",
+        ]
         assert len(llamadas) == 2 and 0 <= datos["puntaje"] <= 100 and datos["timestamp"]
         assert all({"nombre", "ok", "detalle", "duracion_ms"} <= set(c) for c in datos["checks"])
         assert datos["checks"][1]["ok"], datos["checks"][1]["detalle"]

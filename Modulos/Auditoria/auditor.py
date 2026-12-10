@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from Backend import base_datos, rutas
-from Modulos.Auditoria import auditor_ui_externa
+from Modulos.Auditoria import auditor_ui_externa, deriva_egm
 
 CARPETAS_PROHIBIDAS = {"utils", "helpers", "common", "misc"}
 _IGNORAR = {".venv", "node_modules", "__pycache__", ".git", "dist", ".pytest_cache"}
@@ -102,6 +102,16 @@ def _check_datos() -> tuple[bool, str]:
     if not rutas.ESQUEMA_PATH.exists():
         problemas.append("Falta Backend/esquema.sql")
     return (not problemas), ("Datos OK." if not problemas else "; ".join(problemas))
+
+
+def _check_deriva_egm() -> tuple[bool, str]:
+    """Verifica cobertura Peanuts & Hay de READMEs y deriva documental vs codigo."""
+    resultado = deriva_egm.detectar_deriva_egm(rutas.RAIZ)
+    hallazgos = resultado["hallazgos"]
+    if not hallazgos:
+        return True, "Cobertura README y coherencia documental EGM OK."
+    resumen = "; ".join(f"[{h['severidad']}] {h['archivo']}: {h['detalle']}" for h in hallazgos[:4])
+    return False, resumen
 
 
 def _check_ui() -> tuple[bool, str]:
@@ -251,6 +261,7 @@ def ejecutar_auto_auditoria(
             _medir("fronteras_arquitectura", _check_fronteras),
             _medir("salud_datos", _check_datos),
             _medir("cohesion_y_poda", _check_cohesion_y_poda),
+            _medir("deriva_egm", _check_deriva_egm),
         ]
         if incluir_ui:
             checks.append(_medir("ui_build", _check_ui))
