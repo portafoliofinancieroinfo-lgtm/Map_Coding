@@ -8,12 +8,14 @@ import type {
   MotorMcp,
   ReferenteArquitectura,
   ReferenteWeb,
+  RespuestaAnalizarAplicacionFrontend,
   RespuestaAuditoria,
   RespuestaAuditoriaUi,
   RespuestaAutoAnalisis,
   RespuestaCambiosInspectorVivo,
   RespuestaCatalogoVivo,
   RespuestaCompararArquitecturas,
+  RespuestaCrearReferente,
   RespuestaDiagnosticoEstructura,
   RespuestaDisenoOptimo,
   RespuestaExplorarProyecto,
@@ -31,6 +33,7 @@ import type {
   ResultadoValidarCarpeta,
   ResumenAnalisisReferente,
   SaludServidor,
+  SolicitudAnalizarAplicacionFrontend,
   SolicitudAuditoria,
   SolicitudAuditoriaUi,
   SolicitudAutoAnalisis,
@@ -202,12 +205,21 @@ export async function crearReferente(entrada: {
   tipo: TipoReferente | string;
   etiquetas?: string[];
   contexto_app?: string;
-}): Promise<ResultadoApi<ReferenteWeb>> {
-  const resultado = await enviarJson<{ referente: Record<string, unknown> }>(
-    "/api/referentes",
-    entrada
-  );
-  return transformar(resultado, (datos) => normalizarReferente(datos.referente));
+  auto_extraer?: boolean;
+}): Promise<ResultadoApi<RespuestaCrearReferente>> {
+  const resultado = await enviarJson<{
+    referente: Record<string, unknown>;
+    template_extraido?: unknown;
+    aviso_extraccion?: string | null;
+  }>("/api/referentes", {
+    ...entrada,
+    auto_extraer: entrada.auto_extraer ?? true,
+  });
+  return transformar(resultado, (datos) => ({
+    referente: normalizarReferente(datos.referente),
+    template_extraido: datos.template_extraido,
+    aviso_extraccion: datos.aviso_extraccion ?? null,
+  }));
 }
 
 export async function actualizarReferente(
@@ -635,4 +647,16 @@ export function obtenerDisenoOptimo(
   return enviarJson<RespuestaDisenoOptimo>("/api/frontend/diseno-optimo", {
     contexto_app: contextoApp,
   });
+}
+
+export function analizarAplicacionFrontend(
+  datos: SolicitudAnalizarAplicacionFrontend = {}
+): Promise<ResultadoApi<RespuestaAnalizarAplicacionFrontend>> {
+  return enviarJson<RespuestaAnalizarAplicacionFrontend>(
+    "/api/frontend/analizar-aplicacion",
+    {
+      ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
+      ...(datos.contexto_app !== undefined ? { contexto_app: datos.contexto_app } : {}),
+    }
+  );
 }

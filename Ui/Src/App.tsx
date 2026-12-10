@@ -116,12 +116,16 @@ export function App() {
     tipo: TipoReferente;
     etiquetas?: string[];
     contexto_app?: string;
-  }): Promise<string | null> {
-    const resultado = await crearReferente(entrada);
-    if (!resultado.ok) return resultado.error;
-    const referente = resultado.datos;
+    auto_extraer?: boolean;
+  }): Promise<{ error: string | null; aviso?: string | null }> {
+    const resultado = await crearReferente({
+      ...entrada,
+      auto_extraer: entrada.auto_extraer ?? true,
+    });
+    if (!resultado.ok) return { error: resultado.error };
+    const { referente, aviso_extraccion } = resultado.datos;
     setReferentes((previos) => [referente, ...previos]);
-    return null;
+    return { error: null, aviso: aviso_extraccion ?? null };
   }
 
   async function manejarActualizarReferente(

@@ -52,6 +52,44 @@ export interface ReferenteWeb {
   actualizado_en?: string;
 }
 
+export interface RespuestaCrearReferente {
+  referente: ReferenteWeb;
+  template_extraido?: unknown;
+  aviso_extraccion?: string | null;
+}
+
+export interface SolicitudAnalizarAplicacionFrontend {
+  ruta_app?: string;
+  contexto_app?: string;
+}
+
+export interface RecomendacionAplicacionFrontend {
+  prioridad: "alta" | "media" | "baja";
+  titulo: string;
+  detalle: string;
+}
+
+export interface ComponentesRecomendadosFrontend {
+  usos_compartidos: number;
+  total_crudas: number;
+  etiquetas_crudas: Record<string, number>;
+  duplicados: Array<Record<string, unknown>>;
+  sugerencias: string[];
+}
+
+export interface RespuestaAnalizarAplicacionFrontend {
+  ok: boolean;
+  nombre_app: string;
+  ruta_app: string;
+  stack: string[];
+  tipo_proyecto: string;
+  contexto_app: string;
+  que_debes_hacer: RecomendacionAplicacionFrontend[];
+  componentes_recomendados: ComponentesRecomendadosFrontend;
+  diseno_recomendado: RespuestaDisenoOptimo;
+  texto_para_ia: string;
+}
+
 export interface AssetTemplate {
   tipo: string;
   ruta: string;
