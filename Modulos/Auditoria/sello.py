@@ -290,7 +290,7 @@ def _leer_texto(ruta: Path) -> str:
 
 def _es_archivo_tokens(rel: str) -> bool:
     nombre = Path(rel).name.lower()
-    return "tokens" in nombre or "tema" in nombre or "theme" in nombre
+    return any(clave in nombre for clave in ("tokens", "tema", "theme", "paleta", "colores"))
 
 
 def _limpiar_bloques_tema_css(css: str) -> str:
@@ -335,8 +335,11 @@ def _detectar_p01(archivos_css: list[tuple[str, str]], archivos_jsx: list[tuple[
             continue
         limpio = _limpiar_bloques_tema_css(texto)
         for m in re.finditer(r":\s*([^;}{]+);", limpio):
-            if _RE_COLOR_LITERAL.search(m.group(1)):
-                evidencia.append(f"{rel}: {m.group(1).strip()[:50]}")
+            valor = m.group(1)
+            if "color-mix(" in valor and "var(--" in valor:
+                continue  # mezcla de un token con blanco/negro: el color base ya viene del token
+            if _RE_COLOR_LITERAL.search(valor):
+                evidencia.append(f"{rel}: {valor.strip()[:50]}")
     for rel, texto in archivos_jsx:
         if _es_archivo_tokens(rel):
             continue

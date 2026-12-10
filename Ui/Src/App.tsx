@@ -40,6 +40,7 @@ import { Documentacion } from "./Modulos/Documentacion/Documentacion";
 import { MapaVisual } from "./Modulos/Mapa/MapaVisual";
 import { Mundo } from "./Modulos/Mundo/Mundo";
 import { Referentes } from "./Modulos/Referentes/Referentes";
+import { MUESTRAS_TEMA } from "./Base/paletas";
 
 const ELEMENTOS_NAV: Array<{
   id: VistaEstudio;
@@ -90,10 +91,10 @@ const TEMAS_ESTUDIO: Array<{
   etiqueta: string;
   muestra: string;
 }> = [
-  { id: "grafito", etiqueta: "Grafito", muestra: "linear-gradient(135deg, #1e293b 50%, #3b82f6 50%)" },
-  { id: "negro", etiqueta: "Negro", muestra: "linear-gradient(135deg, #09090b 50%, #52525b 50%)" },
-  { id: "esmeralda", etiqueta: "Esmeralda", muestra: "linear-gradient(135deg, #064e3b 50%, #10b981 50%)" },
-  { id: "purpura", etiqueta: "Púrpura", muestra: "linear-gradient(135deg, #12084a 50%, #a855f7 50%)" },
+  { id: "grafito", etiqueta: "Grafito", muestra: MUESTRAS_TEMA.grafito },
+  { id: "negro", etiqueta: "Negro", muestra: MUESTRAS_TEMA.negro },
+  { id: "esmeralda", etiqueta: "Esmeralda", muestra: MUESTRAS_TEMA.esmeralda },
+  { id: "purpura", etiqueta: "Púrpura", muestra: MUESTRAS_TEMA.purpura },
 ];
 
 export function App() {

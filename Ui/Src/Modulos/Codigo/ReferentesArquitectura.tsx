@@ -223,10 +223,10 @@ export function ReferentesArquitectura() {
         {comparacion?.recomendada && (
           <div
             className="ref-tarjeta"
-            style={{ borderColor: "var(--acento, #206FE3)", marginTop: 8 }}
+            style={{ borderColor: "var(--acento, var(--color-azul-vivo))", marginTop: 8 }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <Award size={16} color="#F9AFED" />
+              <Award size={16} color="var(--color-rosa)" />
               <strong>Recomendada para {etiquetaTipo(comparacion.tipo_proyecto)}:</strong>
               <span className="etiqueta-item">{comparacion.recomendada.nombre}</span>
             </div>
@@ -320,7 +320,7 @@ export function ReferentesArquitectura() {
                 <article
                   key={ref.id}
                   className="ref-tarjeta"
-                  style={{ borderColor: esRecomendada ? "#F9AFED" : undefined }}
+                  style={{ borderColor: esRecomendada ? "var(--color-rosa)" : undefined }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <span className="etiqueta-item">{etiquetaTipo(ref.tipo_proyecto)}</span>

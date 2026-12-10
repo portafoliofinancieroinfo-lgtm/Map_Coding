@@ -76,6 +76,18 @@ def test_p01_colores_literales(tmp_path: Path) -> None:
     assert "P01" not in _ids_hallazgos(evaluar_sello(neg))
 
 
+def test_p01_exime_paletas_y_mezclas_con_token(tmp_path: Path) -> None:
+    mezcla = _crear_proyecto(tmp_path / "mezcla", css=".a { background: color-mix(in srgb, var(--c) 80%, #ffffff); }")
+    assert "P01" not in _ids_hallazgos(evaluar_sello(mezcla))
+    literal = _crear_proyecto(tmp_path / "literal", css=".a { background: color-mix(in srgb, #123456 80%, #ffffff); }")
+    assert "P01" in _ids_hallazgos(evaluar_sello(literal))
+    for nombre in ("paletas.ts", "colores.ts"):
+        base = _crear_proyecto(tmp_path / nombre.split(".")[0], css=".a { color: var(--c); }")
+        (base / "Src").mkdir(exist_ok=True)
+        (base / "Src" / nombre).write_text('export const P = { fondo: "#123456" };', encoding="utf-8")
+        assert "P01" not in _ids_hallazgos(evaluar_sello(base))
+
+
 def test_p02_transition_all_y_layout(tmp_path: Path) -> None:
     pos = _crear_proyecto(tmp_path / "pos", css=".a { transition: all 0.2s; }")
     neg = _crear_proyecto(tmp_path / "neg", css=".a { transition: transform 0.2s, opacity 0.2s; }")

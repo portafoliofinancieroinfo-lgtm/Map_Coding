@@ -415,7 +415,7 @@ export function Referentes({
                     disabled={ocupado}
                     onClick={() => void manejarAnalisis(referenteActivo.id)}
                   >
-                    {analizando ? <Loader2 size={14} /> : <Sparkles size={14} color="#F9AFED" />}
+                    {analizando ? <Loader2 size={14} /> : <Sparkles size={14} color="var(--color-rosa)" />}
                     <span>{analizando ? "Analizando…" : analizado ? "Re-analizar" : "Analizar"}</span>
                   </button>
                   {onEliminarReferente && (

@@ -778,7 +778,7 @@ export function Analisis({
                           style={{
                             padding: 12,
                             gap: 6,
-                            borderColor: q.aprobado ? "rgba(16, 185, 129, 0.35)" : "rgba(244, 63, 94, 0.45)",
+                            borderColor: q.aprobado ? "color-mix(in srgb, var(--color-ok) 35%, transparent)" : "color-mix(in srgb, var(--color-rosado) 45%, transparent)",
                           }}
                         >
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -888,7 +888,7 @@ export function Analisis({
                               height: 18,
                               borderRadius: 4,
                               display: "inline-block",
-                              border: "1px solid rgba(255,255,255,0.2)",
+                              border: "1px solid color-mix(in srgb, var(--color-blanco) 20%, transparent)",
                             }}
                             title={`${clave}: ${hex}`}
                           />
@@ -931,9 +931,9 @@ export function Analisis({
                       style={{
                         width: "100%",
                         height: 420,
-                        border: "1px solid rgba(148, 163, 184, 0.25)",
+                        border: "1px solid color-mix(in srgb, var(--color-pizarra) 25%, transparent)",
                         borderRadius: 10,
-                        backgroundColor: "#ffffff",
+                        backgroundColor: "var(--color-blanco)",
                       }}
                     />
                   </div>

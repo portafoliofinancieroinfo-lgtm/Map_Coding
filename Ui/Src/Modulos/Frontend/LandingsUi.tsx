@@ -11,6 +11,7 @@ import {
   Tablet,
 } from "lucide-react";
 import { Aviso, Ayuda, Paso } from "../../Base/componentes";
+import { PALETA_LANDING_INICIAL, TEXTO_BOTON_EXPORTADO } from "../../Base/paletas";
 
 type ViewportId = "escritorio" | "tablet" | "movil";
 
@@ -91,12 +92,7 @@ const ESTADO_INICIAL: EstadoLanding = {
   ],
   testimonio:
     "\"Pasamos de una idea en borrador a una landing publicada en menos de una hora y duplicamos las solicitudes de demo.\" — Valeria M., Directora de Producto",
-  colores: {
-    fondo: "#0f172a",
-    texto: "#f8fafc",
-    primario: "#2563eb",
-    acento: "#38bdf8",
-  },
+  colores: { ...PALETA_LANDING_INICIAL },
 };
 
 function escaparHtml(valor: string): string {
@@ -210,7 +206,7 @@ function generarHtmlLanding(estado: EstadoLanding): string {
       padding: 14px 28px;
       border-radius: 10px;
       background-color: var(--primary);
-      color: #ffffff;
+      color: ${TEXTO_BOTON_EXPORTADO};
       font-weight: 600;
       text-decoration: none;
       border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
@@ -390,7 +386,7 @@ export function LandingsUi() {
     border: "var(--borde-oscuro)",
     overflow: "hidden",
     transition: "width 0.2s ease, max-width 0.2s ease",
-    boxShadow: "0 14px 36px rgba(0, 0, 0, 0.35)",
+    boxShadow: "0 14px 36px color-mix(in srgb, var(--color-negro) 35%, transparent)",
   };
 
   const estiloGridBeneficios: CSSProperties = {
@@ -700,7 +696,7 @@ export function LandingsUi() {
                   padding: esMovil ? "7px 12px" : "8px 16px",
                   borderRadius: "8px",
                   backgroundColor: estado.colores.primario,
-                  color: "#ffffff",
+                  color: "var(--color-blanco)",
                   fontSize: "12.5px",
                   fontWeight: 600,
                   whiteSpace: "nowrap",
@@ -744,7 +740,7 @@ export function LandingsUi() {
                   padding: "12px 24px",
                   borderRadius: "10px",
                   backgroundColor: estado.colores.primario,
-                  color: "#ffffff",
+                  color: "var(--color-blanco)",
                   fontWeight: 600,
                   fontSize: "14px",
                   border: `1px solid color-mix(in srgb, ${estado.colores.acento} 55%, transparent)`,

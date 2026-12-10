@@ -26,6 +26,7 @@ import {
   sincronizarCatalogoVivo,
 } from "../../Base/api";
 import { Aviso } from "../../Base/componentes";
+import { IFRAME_VISTA_PREVIA } from "../../Base/paletas";
 import type {
   ConexionMapaProyecto,
   EntradaFrontMapa,
@@ -89,8 +90,8 @@ function coincidenRutas(a: string, b: string): boolean {
 function construirPreviewHtml(pieza: PiezaCatalogoVivo): string {
   const cuerpo = pieza.html_snapshot?.trim()
     ? pieza.html_snapshot
-    : `<div style="padding:12px;font-family:sans-serif;color:#475569;font-size:12px;">Sin snapshot HTML (${pieza.nombre})</div>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:8px;font-family:Inter,Segoe UI,sans-serif;background:#ffffff;color:#0f172a;box-sizing:border-box;}*,*::before,*::after{box-sizing:border-box;}</style></head><body>${cuerpo}</body></html>`;
+    : `<div style="padding:12px;font-family:sans-serif;color:${IFRAME_VISTA_PREVIA.aviso};font-size:12px;">Sin snapshot HTML (${pieza.nombre})</div>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:8px;font-family:Inter,Segoe UI,sans-serif;background:${IFRAME_VISTA_PREVIA.fondo};color:${IFRAME_VISTA_PREVIA.texto};box-sizing:border-box;}*,*::before,*::after{box-sizing:border-box;}</style></head><body>${cuerpo}</body></html>`;
 }
 
 function extraerOrigenTexto(crudo: MensajeElementoCrudo): { origen: string; componente: string } {

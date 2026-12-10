@@ -578,12 +578,12 @@ export function EntornoBackend() {
                   >
                     {herramienta.disponible ? (
                       <>
-                        <CheckCircle2 size={15} color="#10b981" />
+                        <CheckCircle2 size={15} color="var(--color-ok)" />
                         <span>Disponible</span>
                       </>
                     ) : (
                       <>
-                        <XCircle size={15} color="#ef4444" />
+                        <XCircle size={15} color="var(--color-peligro)" />
                         <span>No encontrada</span>
                       </>
                     )}
@@ -625,12 +625,12 @@ export function EntornoBackend() {
                   >
                     {variable.configurada ? (
                       <>
-                        <CheckCircle2 size={15} color="#10b981" />
+                        <CheckCircle2 size={15} color="var(--color-ok)" />
                         <span>Configurada</span>
                       </>
                     ) : (
                       <>
-                        <XCircle size={15} color="#94a3b8" />
+                        <XCircle size={15} color="var(--color-pizarra)" />
                         <span>No configurada</span>
                       </>
                     )}

@@ -36,6 +36,7 @@ import {
   validarCatalogoVivo,
 } from "../../Base/api";
 import { Aviso, Ayuda, Paso } from "../../Base/componentes";
+import { COLORES_CAMPO_DEFECTO, PALETA_PLAYGROUND_CLARA, PALETA_PLAYGROUND_OSCURA } from "../../Base/paletas";
 import type {
   EstadoPiezaCatalogoVivo,
   MarcadorInspectorVivo,
@@ -58,27 +59,27 @@ const ESTILO_ESTADO_CATALOGO: Record<
 > = {
   sincronizado: {
     etiqueta: "sincronizado",
-    bg: "rgba(16, 185, 129, 0.16)",
-    fg: "#34d399",
-    borde: "rgba(16, 185, 129, 0.35)",
+    bg: "color-mix(in srgb, var(--color-ok) 16%, transparent)",
+    fg: "var(--color-ok-claro)",
+    borde: "color-mix(in srgb, var(--color-ok) 35%, transparent)",
   },
   modificado_en_codigo: {
     etiqueta: "modificado_en_codigo",
-    bg: "rgba(245, 158, 11, 0.18)",
-    fg: "#fbbf24",
-    borde: "rgba(245, 158, 11, 0.4)",
+    bg: "color-mix(in srgb, var(--color-aviso) 18%, transparent)",
+    fg: "var(--color-aviso-claro)",
+    borde: "color-mix(in srgb, var(--color-aviso) 40%, transparent)",
   },
   origen_inexistente: {
     etiqueta: "origen_inexistente",
-    bg: "rgba(239, 68, 68, 0.18)",
-    fg: "#f87171",
-    borde: "rgba(239, 68, 68, 0.4)",
+    bg: "color-mix(in srgb, var(--color-peligro) 18%, transparent)",
+    fg: "var(--color-peligro-claro)",
+    borde: "color-mix(in srgb, var(--color-peligro) 40%, transparent)",
   },
   pendiente: {
     etiqueta: "pendiente",
-    bg: "rgba(56, 189, 248, 0.16)",
-    fg: "#38bdf8",
-    borde: "rgba(56, 189, 248, 0.35)",
+    bg: "color-mix(in srgb, var(--color-info) 16%, transparent)",
+    fg: "var(--color-info)",
+    borde: "color-mix(in srgb, var(--color-info) 35%, transparent)",
   },
 };
 
@@ -101,8 +102,8 @@ const CAMPOS_ESTILO_VIVO: Array<{
   placeholder: string;
   esColor?: boolean;
 }> = [
-  { clave: "color", etiqueta: "Color", placeholder: "#f8fafc", esColor: true },
-  { clave: "backgroundColor", etiqueta: "Fondo", placeholder: "#1e293b", esColor: true },
+  { clave: "color", etiqueta: "Color", placeholder: COLORES_CAMPO_DEFECTO.color, esColor: true },
+  { clave: "backgroundColor", etiqueta: "Fondo", placeholder: COLORES_CAMPO_DEFECTO.fondo, esColor: true },
   { clave: "fontSize", etiqueta: "Tamaño fuente", placeholder: "16px" },
   { clave: "padding", etiqueta: "Padding", placeholder: "8px 14px" },
 ];
@@ -155,23 +156,9 @@ interface VariablesTema {
   radio_px: number;
 }
 
-const TEMA_OSCURO: VariablesTema = {
-  fondo: "#0f172a",
-  superficie: "#1e293b",
-  texto: "#f1f5f9",
-  primario: "#3b82f6",
-  acento: "#38bdf8",
-  radio_px: 10,
-};
+const TEMA_OSCURO: VariablesTema = { ...PALETA_PLAYGROUND_OSCURA, radio_px: 10 };
 
-const TEMA_CLARO: VariablesTema = {
-  fondo: "#f8fafc",
-  superficie: "#ffffff",
-  texto: "#0f172a",
-  primario: "#2563eb",
-  acento: "#0284c7",
-  radio_px: 10,
-};
+const TEMA_CLARO: VariablesTema = { ...PALETA_PLAYGROUND_CLARA, radio_px: 10 };
 
 const SNIPPETS_JSX: Record<Exclude<BloqueId, "completo">, string> = {
   botones: `<div className="flex flex-wrap gap-3">
@@ -695,8 +682,8 @@ export function ComponentesUi() {
   }
 
   const esClaro = modo === "claro";
-  const bordeSutil = esClaro ? "rgba(15, 23, 42, 0.14)" : "rgba(148, 163, 184, 0.24)";
-  const textoTenue = esClaro ? "rgba(15, 23, 42, 0.68)" : "rgba(241, 245, 249, 0.72)";
+  const bordeSutil = esClaro ? "color-mix(in srgb, var(--color-fondo-profundo) 14%, transparent)" : "color-mix(in srgb, var(--color-pizarra) 24%, transparent)";
+  const textoTenue = esClaro ? "color-mix(in srgb, var(--color-fondo-profundo) 68%, transparent)" : "color-mix(in srgb, var(--color-gris-nieve) 72%, transparent)";
   const radio = `${vars.radio_px}px`;
   const radioControl = `${Math.max(4, Math.round(vars.radio_px * 0.75))}px`;
 
@@ -925,30 +912,30 @@ export function ComponentesUi() {
                 }}
               >
                 {[
-                  { etiqueta: "Total", valor: catalogoVivo.resumen.total, color: "#e2e8f0" },
-                  { etiqueta: "Objetos", valor: catalogoVivo.resumen.objetos, color: "#93c5fd" },
-                  { etiqueta: "Pantallas", valor: catalogoVivo.resumen.pantallas, color: "#c4b5fd" },
+                  { etiqueta: "Total", valor: catalogoVivo.resumen.total, color: "var(--color-gris-claro)" },
+                  { etiqueta: "Objetos", valor: catalogoVivo.resumen.objetos, color: "var(--color-acento-suave)" },
+                  { etiqueta: "Pantallas", valor: catalogoVivo.resumen.pantallas, color: "var(--color-lavanda)" },
                   {
                     etiqueta: "Sincronizados",
                     valor: catalogoVivo.resumen.sincronizados,
-                    color: "#34d399",
+                    color: "var(--color-ok-claro)",
                   },
                   {
                     etiqueta: "Modificados",
                     valor: catalogoVivo.resumen.modificados,
-                    color: "#fbbf24",
+                    color: "var(--color-aviso-claro)",
                   },
                   {
                     etiqueta: "Origen inexistente",
                     valor: catalogoVivo.resumen.origen_inexistente,
-                    color: "#f87171",
+                    color: "var(--color-peligro-claro)",
                   },
                   ...(catalogoVivo.resumen.pendientes > 0
                     ? [
                         {
                           etiqueta: "Pendientes",
                           valor: catalogoVivo.resumen.pendientes,
-                          color: "#38bdf8",
+                          color: "var(--color-info)",
                         },
                       ]
                     : []),
@@ -958,8 +945,8 @@ export function ComponentesUi() {
                     style={{
                       padding: "10px 12px",
                       borderRadius: "10px",
-                      border: "1px solid rgba(148, 163, 184, 0.22)",
-                      backgroundColor: "rgba(15, 23, 42, 0.45)",
+                      border: "1px solid color-mix(in srgb, var(--color-pizarra) 22%, transparent)",
+                      backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 45%, transparent)",
                       display: "grid",
                       gap: "2px",
                     }}
@@ -984,8 +971,8 @@ export function ComponentesUi() {
                       style={{
                         padding: "12px",
                         borderRadius: "10px",
-                        border: "1px solid rgba(239, 68, 68, 0.45)",
-                        backgroundColor: "rgba(239, 68, 68, 0.12)",
+                        border: "1px solid color-mix(in srgb, var(--color-peligro) 45%, transparent)",
+                        backgroundColor: "color-mix(in srgb, var(--color-peligro) 12%, transparent)",
                         display: "grid",
                         gap: "6px",
                       }}
@@ -996,7 +983,7 @@ export function ComponentesUi() {
                           alignItems: "center",
                           gap: "6px",
                           fontSize: "13px",
-                          color: "#fca5a5",
+                          color: "var(--color-peligro-pastel)",
                         }}
                       >
                         <AlertCircle size={15} />
@@ -1016,8 +1003,8 @@ export function ComponentesUi() {
                       style={{
                         padding: "12px",
                         borderRadius: "10px",
-                        border: "1px solid rgba(245, 158, 11, 0.45)",
-                        backgroundColor: "rgba(245, 158, 11, 0.12)",
+                        border: "1px solid color-mix(in srgb, var(--color-aviso) 45%, transparent)",
+                        backgroundColor: "color-mix(in srgb, var(--color-aviso) 12%, transparent)",
                         display: "grid",
                         gap: "6px",
                       }}
@@ -1028,7 +1015,7 @@ export function ComponentesUi() {
                           alignItems: "center",
                           gap: "6px",
                           fontSize: "13px",
-                          color: "#fcd34d",
+                          color: "var(--color-aviso-pastel)",
                         }}
                       >
                         <AlertTriangle size={15} />
@@ -1047,8 +1034,8 @@ export function ComponentesUi() {
                       style={{
                         padding: "10px 12px",
                         borderRadius: "10px",
-                        border: "1px solid rgba(148, 163, 184, 0.24)",
-                        backgroundColor: "rgba(15, 23, 42, 0.45)",
+                        border: "1px solid color-mix(in srgb, var(--color-pizarra) 24%, transparent)",
+                        backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 45%, transparent)",
                         display: "grid",
                         gap: "6px",
                         fontSize: "12px",
@@ -1206,9 +1193,9 @@ export function ComponentesUi() {
                           border: `1px solid ${
                             requiereAtencion
                               ? estiloEstado.borde
-                              : "rgba(148, 163, 184, 0.24)"
+                              : "color-mix(in srgb, var(--color-pizarra) 24%, transparent)"
                           }`,
-                          backgroundColor: "rgba(15, 23, 42, 0.45)",
+                          backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 45%, transparent)",
                         }}
                       >
                         <div
@@ -1237,8 +1224,8 @@ export function ComponentesUi() {
                                 fontSize: "11px",
                                 fontWeight: 600,
                                 textTransform: "uppercase",
-                                backgroundColor: "rgba(148, 163, 184, 0.16)",
-                                color: "#cbd5e1",
+                                backgroundColor: "color-mix(in srgb, var(--color-pizarra) 16%, transparent)",
+                                color: "var(--color-texto-frio)",
                               }}
                             >
                               {pieza.tipo}
@@ -1304,7 +1291,7 @@ export function ComponentesUi() {
                               wordBreak: "break-all",
                               padding: "3px 7px",
                               borderRadius: "6px",
-                              backgroundColor: "rgba(15, 23, 42, 0.65)",
+                              backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 65%, transparent)",
                             }}
                           >
                             {pieza.archivo_origen}
@@ -1322,7 +1309,7 @@ export function ComponentesUi() {
                               display: "grid",
                               gap: "10px",
                               paddingTop: "8px",
-                              borderTop: "1px solid rgba(148, 163, 184, 0.18)",
+                              borderTop: "1px solid color-mix(in srgb, var(--color-pizarra) 18%, transparent)",
                             }}
                           >
                             <label className="campo-grupo" style={{ margin: 0 }}>
@@ -1523,8 +1510,8 @@ export function ComponentesUi() {
                   justifyItems: viewportVivo === "movil" ? "center" : "stretch",
                   padding: "12px",
                   borderRadius: "12px",
-                  border: "1px solid rgba(148, 163, 184, 0.24)",
-                  backgroundColor: "rgba(15, 23, 42, 0.35)",
+                  border: "1px solid color-mix(in srgb, var(--color-pizarra) 24%, transparent)",
+                  backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 35%, transparent)",
                 }}
               >
                 <div
@@ -1554,9 +1541,9 @@ export function ComponentesUi() {
                     width: viewportVivo === "movil" ? "375px" : "100%",
                     maxWidth: viewportVivo === "movil" ? "375px" : "1280px",
                     height: "680px",
-                    border: "1px solid rgba(148, 163, 184, 0.3)",
+                    border: "1px solid color-mix(in srgb, var(--color-pizarra) 30%, transparent)",
                     borderRadius: "10px",
-                    backgroundColor: "#ffffff",
+                    backgroundColor: "var(--color-blanco)",
                   }}
                 />
               </div>
@@ -1571,8 +1558,8 @@ export function ComponentesUi() {
                   gap: "12px",
                   padding: "14px",
                   borderRadius: "12px",
-                  border: "1px solid rgba(148, 163, 184, 0.24)",
-                  backgroundColor: "rgba(15, 23, 42, 0.35)",
+                  border: "1px solid color-mix(in srgb, var(--color-pizarra) 24%, transparent)",
+                  backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 35%, transparent)",
                 }}
               >
                 <div
@@ -1622,8 +1609,8 @@ export function ComponentesUi() {
                           gap: "10px",
                           padding: "12px",
                           borderRadius: "10px",
-                          border: "1px solid rgba(148, 163, 184, 0.24)",
-                          backgroundColor: "rgba(15, 23, 42, 0.55)",
+                          border: "1px solid color-mix(in srgb, var(--color-pizarra) 24%, transparent)",
+                          backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 55%, transparent)",
                         }}
                       >
                         <div
@@ -1651,8 +1638,8 @@ export function ComponentesUi() {
                                 borderRadius: "999px",
                                 fontSize: "12px",
                                 fontWeight: 700,
-                                backgroundColor: "rgba(59, 130, 246, 0.24)",
-                                color: "#93c5fd",
+                                backgroundColor: "color-mix(in srgb, var(--color-acento-primario) 24%, transparent)",
+                                color: "var(--color-acento-suave)",
                               }}
                             >
                               #{idx + 1}
@@ -1688,7 +1675,7 @@ export function ComponentesUi() {
                               wordBreak: "break-all",
                               padding: "4px 6px",
                               borderRadius: "6px",
-                              backgroundColor: "rgba(15, 23, 42, 0.65)",
+                              backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 65%, transparent)",
                             }}
                           >
                             {m.selector}
@@ -1740,7 +1727,7 @@ export function ComponentesUi() {
                                     type="color"
                                     value={normalizarHexColor(
                                       m.estilos_despues[campo.clave],
-                                      campo.clave === "color" ? "#f8fafc" : "#1e293b"
+                                      campo.clave === "color" ? COLORES_CAMPO_DEFECTO.color : COLORES_CAMPO_DEFECTO.fondo
                                     )}
                                     onChange={(e) =>
                                       actualizarEstiloMarcador(m.id, campo.clave, e.target.value)
@@ -1815,7 +1802,7 @@ export function ComponentesUi() {
                       fontSize: "11px",
                       whiteSpace: "pre-wrap",
                       borderRadius: "8px",
-                      backgroundColor: "rgba(15, 23, 42, 0.75)",
+                      backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 75%, transparent)",
                       maxHeight: "180px",
                       overflowY: "auto",
                     }}
@@ -2001,7 +1988,7 @@ export function ComponentesUi() {
                   borderRadius: radioControl,
                   border: "none",
                   backgroundColor: "var(--pg-primario)",
-                  color: "#ffffff",
+                  color: "var(--color-blanco)",
                   fontWeight: 600,
                   cursor: "pointer",
                 }}
@@ -2038,8 +2025,8 @@ export function ComponentesUi() {
                   padding: "9px 14px",
                   borderRadius: radioControl,
                   border: "none",
-                  backgroundColor: "#dc2626",
-                  color: "#ffffff",
+                  backgroundColor: "var(--color-peligro-intenso)",
+                  color: "var(--color-blanco)",
                   fontWeight: 600,
                   cursor: "pointer",
                 }}
@@ -2110,10 +2097,10 @@ export function ComponentesUi() {
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
               {[
-                { texto: "Publicado", bg: "rgba(16, 185, 129, 0.16)", fg: "#10b981" },
-                { texto: "En revision", bg: "rgba(245, 158, 11, 0.16)", fg: "#f59e0b" },
-                { texto: "Bloqueado", bg: "rgba(239, 68, 68, 0.16)", fg: "#ef4444" },
-                { texto: "Borrador", bg: "rgba(56, 189, 248, 0.16)", fg: vars.acento },
+                { texto: "Publicado", bg: "color-mix(in srgb, var(--color-ok) 16%, transparent)", fg: "var(--color-ok)" },
+                { texto: "En revision", bg: "color-mix(in srgb, var(--color-aviso) 16%, transparent)", fg: "var(--color-aviso)" },
+                { texto: "Bloqueado", bg: "color-mix(in srgb, var(--color-peligro) 16%, transparent)", fg: "var(--color-peligro)" },
+                { texto: "Borrador", bg: "color-mix(in srgb, var(--color-info) 16%, transparent)", fg: vars.acento },
               ].map((badge) => (
                 <span
                   key={badge.texto}
@@ -2154,7 +2141,7 @@ export function ComponentesUi() {
                   gap: "8px",
                   padding: "10px 12px",
                   borderRadius: radioControl,
-                  backgroundColor: "rgba(56, 189, 248, 0.14)",
+                  backgroundColor: "color-mix(in srgb, var(--color-info) 14%, transparent)",
                   border: `1px solid ${vars.acento}`,
                 }}
               >
@@ -2169,11 +2156,11 @@ export function ComponentesUi() {
                   gap: "8px",
                   padding: "10px 12px",
                   borderRadius: radioControl,
-                  backgroundColor: "rgba(16, 185, 129, 0.14)",
-                  border: "1px solid #10b981",
+                  backgroundColor: "color-mix(in srgb, var(--color-ok) 14%, transparent)",
+                  border: "1px solid var(--color-ok)",
                 }}
               >
-                <CheckCircle2 size={16} color="#10b981" />
+                <CheckCircle2 size={16} color="var(--color-ok)" />
                 <span>Compilacion completada sin advertencias de accesibilidad.</span>
               </div>
               <div
@@ -2184,11 +2171,11 @@ export function ComponentesUi() {
                   gap: "8px",
                   padding: "10px 12px",
                   borderRadius: radioControl,
-                  backgroundColor: "rgba(239, 68, 68, 0.14)",
-                  border: "1px solid #ef4444",
+                  backgroundColor: "color-mix(in srgb, var(--color-peligro) 14%, transparent)",
+                  border: "1px solid var(--color-peligro)",
                 }}
               >
-                <AlertCircle size={16} color="#ef4444" />
+                <AlertCircle size={16} color="var(--color-peligro)" />
                 <span>Falta definir el contraste minimo para el texto secundario.</span>
               </div>
             </div>

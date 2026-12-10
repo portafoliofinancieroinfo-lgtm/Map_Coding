@@ -112,8 +112,8 @@
 }
 
 .mapa-pildora.ok {
-  border-color: color-mix(in srgb, #10b981 45%, transparent);
-  color: #6ee7b7;
+  border-color: color-mix(in srgb, var(--color-ok) 45%, transparent);
+  color: var(--color-ok-pastel);
 }
 
 .mapa-espacio {
@@ -185,9 +185,9 @@
 }
 
 .mapa-chip.marcar-activo {
-  background: color-mix(in srgb, #ec4899 24%, transparent);
-  border-color: #ec4899;
-  color: #fbcfe8;
+  background: color-mix(in srgb, var(--color-magenta) 24%, transparent);
+  border-color: var(--color-magenta);
+  color: var(--color-rosa-palido);
 }
 
 .mapa-lienzo-cuerpo {
@@ -211,8 +211,8 @@
   height: 620px;
   border-radius: var(--radio-tarjeta);
   border: var(--borde-oscuro);
-  background: #ffffff;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  background: var(--color-blanco);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--color-negro) 35%, transparent);
   transition: max-width 0.2s ease;
   overflow: hidden;
 }
@@ -254,7 +254,7 @@
   min-height: 560px;
   border: var(--borde-oscuro);
   border-radius: var(--radio-tarjeta);
-  background: #ffffff;
+  background: var(--color-blanco);
   display: block;
 }
 
@@ -388,18 +388,18 @@
 }
 
 .mapa-estado-badge.sincronizado {
-  background: color-mix(in srgb, #10b981 20%, transparent);
-  color: #6ee7b7;
+  background: color-mix(in srgb, var(--color-ok) 20%, transparent);
+  color: var(--color-ok-pastel);
 }
 
 .mapa-estado-badge.modificado_en_codigo {
-  background: color-mix(in srgb, #f59e0b 22%, transparent);
-  color: #fcd34d;
+  background: color-mix(in srgb, var(--color-aviso) 22%, transparent);
+  color: var(--color-aviso-pastel);
 }
 
 .mapa-estado-badge.origen_inexistente {
-  background: color-mix(in srgb, #ef4444 22%, transparent);
-  color: #fca5a5;
+  background: color-mix(in srgb, var(--color-peligro) 22%, transparent);
+  color: var(--color-peligro-pastel);
 }
 
 .mapa-estado-badge.pendiente {
@@ -421,7 +421,7 @@
   height: 150px;
   border-radius: var(--radio-control);
   border: var(--borde-oscuro);
-  background: #ffffff;
+  background: var(--color-blanco);
   overflow: hidden;
 }
 
@@ -600,8 +600,8 @@
 }
 
 .mapa-marcador-item.activo {
-  border-color: #ec4899;
-  background: color-mix(in srgb, #ec4899 12%, transparent);
+  border-color: var(--color-magenta);
+  background: color-mix(in srgb, var(--color-magenta) 12%, transparent);
 }
 
 .mapa-marcador-num {
@@ -611,8 +611,8 @@
   height: 22px;
   padding: 0 6px;
   border-radius: 999px;
-  background: #db2777;
-  color: #ffffff;
+  background: var(--color-magenta-profundo);
+  color: var(--color-blanco);
   font-size: 11px;
   font-weight: 700;
 }

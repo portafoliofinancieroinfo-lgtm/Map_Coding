@@ -11,6 +11,42 @@
   --color-superficie-clara: #ffffff;
   --color-superficie-tenue: #f4f6fc;
 
+  /* Paleta fija de estado y apoyo (no cambia con el tema) */
+  --color-blanco: #ffffff;
+  --color-negro: #000000;
+  --color-tinta: #0d043a;
+  --color-noche: #020617;
+  --color-ok: #10b981;
+  --color-ok-claro: #34d399;
+  --color-ok-pastel: #6ee7b7;
+  --color-ok-menta: #70e8a8;
+  --color-ok-vivo: #22c55e;
+  --color-aviso: #f59e0b;
+  --color-aviso-claro: #fbbf24;
+  --color-aviso-pastel: #fcd34d;
+  --color-aviso-dorado: #e8b846;
+  --color-aviso-vivo: #facc15;
+  --color-peligro: #ef4444;
+  --color-peligro-claro: #f87171;
+  --color-peligro-pastel: #fca5a5;
+  --color-peligro-palido: #fecaca;
+  --color-peligro-profundo: #b91c1c;
+  --color-peligro-intenso: #dc2626;
+  --color-rosa: #f9afed;
+  --color-rosa-palido: #fbcfe8;
+  --color-rosado: #f43f5e;
+  --color-magenta: #ec4899;
+  --color-magenta-profundo: #db2777;
+  --color-info: #38bdf8;
+  --color-azul-vivo: #206fe3;
+  --color-azul-lavanda: #7090e8;
+  --color-lavanda: #c4b5fd;
+  --color-lavanda-fria: #b8c3e8;
+  --color-pizarra: #94a3b8;
+  --color-zinc: #a1a1aa;
+  --color-gris-claro: #e2e8f0;
+  --color-gris-nieve: #f1f5f9;
+
   /* Divisores 1px */
   --borde-oscuro: 1px solid rgba(148, 163, 184, 0.22);
   --borde-claro: 1px solid rgba(15, 23, 42, 0.12);

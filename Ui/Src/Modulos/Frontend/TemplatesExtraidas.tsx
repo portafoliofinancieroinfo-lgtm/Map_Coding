@@ -223,7 +223,7 @@ export function TemplatesExtraidas() {
                 <article
                   key={tpl.id}
                   className="ref-tarjeta"
-                  style={{ borderColor: activo ? "var(--acento, #206FE3)" : undefined }}
+                  style={{ borderColor: activo ? "var(--acento, var(--color-azul-vivo))" : undefined }}
                 >
                   {tpl.captura_url && (
                     <div className="ref-captura" style={{ height: 120 }}>

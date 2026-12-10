@@ -9,6 +9,7 @@ import {
   obtenerTokensFrontend,
 } from "../../Base/api";
 import { Aviso, Ayuda, Paso } from "../../Base/componentes";
+import { MUESTRA_WCAG } from "../../Base/paletas";
 import type {
   ContextoAppDiseno,
   RespuestaDisenoOptimo,
@@ -33,8 +34,8 @@ export function TokensUi() {
   const [error, setError] = useState<string | null>(null);
   const [mensajeOk, setMensajeOk] = useState<string | null>(null);
 
-  const [colorTexto, setColorTexto] = useState("#FFFFFF");
-  const [colorFondo, setColorFondo] = useState("#0D043A");
+  const [colorTexto, setColorTexto] = useState<string>(MUESTRA_WCAG.texto);
+  const [colorFondo, setColorFondo] = useState<string>(MUESTRA_WCAG.fondo);
   const [contraste, setContraste] = useState<ResultadoContrasteWcag | null>(null);
 
   const [formatoCodigo, setFormatoCodigo] = useState<"css" | "tailwind">("css");
@@ -62,7 +63,7 @@ export function TokensUi() {
       } else {
         setError(res.error);
       }
-      const resWcag = await calcularContrasteWcag("#FFFFFF", "#0D043A");
+      const resWcag = await calcularContrasteWcag(MUESTRA_WCAG.texto, MUESTRA_WCAG.fondo);
       if (resWcag.ok) setContraste(resWcag.datos);
       setCargando(false);
     })();
@@ -188,7 +189,7 @@ export function TokensUi() {
             <label key={clave} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
               <input
                 type="color"
-                value={/^#[0-9a-fA-F]{6}$/.test(valor) ? valor : "#206FE3"}
+                value={/^#[0-9a-fA-F]{6}$/.test(valor) ? valor : MUESTRA_WCAG.acento}
                 onChange={(e) =>
                   setTokens({
                     ...tokens,
@@ -261,7 +262,7 @@ export function TokensUi() {
             borderRadius: 10,
             backgroundColor: colorFondo,
             color: colorTexto,
-            border: "1px solid rgba(184,195,232,0.3)",
+            border: "1px solid color-mix(in srgb, var(--color-lavanda-fria) 30%, transparent)",
           }}
         >
           <strong>Vista previa de legibilidad</strong>
@@ -436,7 +437,7 @@ export function TokensUi() {
                     gap: 8,
                     padding: 8,
                     borderRadius: 8,
-                    border: "1px solid rgba(184,195,232,0.2)",
+                    border: "1px solid color-mix(in srgb, var(--color-lavanda-fria) 20%, transparent)",
                   }}
                 >
                   <span

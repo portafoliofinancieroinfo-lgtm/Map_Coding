@@ -95,16 +95,16 @@
 }
 
 .aviso-info {
-  background: rgba(32, 111, 227, 0.14);
-  border-color: rgba(112, 144, 232, 0.4);
+  background: color-mix(in srgb, var(--color-azul-vivo) 14%, transparent);
+  border-color: color-mix(in srgb, var(--color-azul-lavanda) 40%, transparent);
 }
 
 .aviso-exito {
-  background: rgba(112, 232, 168, 0.12);
-  border-color: rgba(112, 232, 168, 0.45);
+  background: color-mix(in srgb, var(--color-ok-menta) 12%, transparent);
+  border-color: color-mix(in srgb, var(--color-ok-menta) 45%, transparent);
 }
 
 .aviso-alerta {
-  background: rgba(232, 184, 70, 0.14);
-  border-color: rgba(232, 184, 70, 0.55);
+  background: color-mix(in srgb, var(--color-aviso-dorado) 14%, transparent);
+  border-color: color-mix(in srgb, var(--color-aviso-dorado) 55%, transparent);
 }
