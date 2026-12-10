@@ -1,5 +1,7 @@
 """Explorador seguro de proyectos, inspector de SQLite y diagnostico de entorno tecnico."""
 
+from collections import deque
+from datetime import datetime
 import difflib
 import importlib.util
 from pathlib import Path
@@ -8,13 +10,18 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from typing import Any
 
 from Backend import base_datos, rutas
 
 _IGNORAR_DIRS = {".git", ".venv", "node_modules", "__pycache__", "dist", ".pytest_cache"}
+_DIRECTORIOS_BLOQUEADOS_EDICION = {"datos", ".git", "node_modules"}
 _MAX_BYTES_LECTURA = 100 * 1024
 _MAX_BYTES_EDICION = 512 * 1024
+_MAX_EDICIONES_POR_VENTANA = 30
+_VENTANA_EDICIONES_SEG = 60.0
+_HISTORIAL_EDICIONES: deque[float] = deque()
 _EXTENSIONES_SENSIBLES = {".db", ".sqlite", ".sqlite3", ".pem", ".key"}
 
 
@@ -243,14 +250,32 @@ def _resolver_archivo_editable(ruta_app: str | None, ruta_relativa: str) -> tupl
     rel = (ruta_relativa or "").strip()
     if not rel:
         raise ValueError("Debes indicar una ruta relativa.")
+
+    ruta_rel = Path(rel)
+    if not ruta_rel.is_absolute():
+        actual = raiz
+        for parte in ruta_rel.parts:
+            actual = actual / parte
+            if actual.is_symlink():
+                try:
+                    actual.resolve().relative_to(raiz)
+                except ValueError as exc:
+                    raise ValueError(
+                        "Acceso denegado: symlink apunta fuera de la raiz del proyecto."
+                    ) from exc
+
     objetivo = (raiz / rel).resolve()
     try:
-        objetivo.relative_to(raiz)
+        rel_obj = objetivo.relative_to(raiz)
     except ValueError as exc:
         raise ValueError("Acceso denegado fuera de la raiz del proyecto.") from exc
+
+    if any(parte.lower() in _DIRECTORIOS_BLOQUEADOS_EDICION for parte in rel_obj.parts):
+        raise ValueError(f"Edicion bloqueada por seguridad en ruta protegida: {rel_obj.as_posix()}")
+
     if _es_archivo_sensible(objetivo):
         raise ValueError(f"Edicion bloqueada por seguridad para archivo sensible: {objetivo.name}")
-    rel_limpia = str(objetivo.relative_to(raiz)).replace("\\", "/")
+    rel_limpia = str(rel_obj).replace("\\", "/")
     return raiz, objetivo, rel_limpia
 
 
@@ -314,7 +339,16 @@ def aplicar_edicion_archivo(
     reemplazar: str | None = None,
     contenido_nuevo: str | None = None,
 ) -> dict[str, Any]:
-    """Aplica la edicion propuesta en disco tras validacion de ruta y calculo de diff."""
+    """Aplica la edicion propuesta en disco tras validacion de ruta, rate limit y copia previa."""
+    ahora = time.monotonic()
+    while _HISTORIAL_EDICIONES and (ahora - _HISTORIAL_EDICIONES[0]) > _VENTANA_EDICIONES_SEG:
+        _HISTORIAL_EDICIONES.popleft()
+    if len(_HISTORIAL_EDICIONES) >= _MAX_EDICIONES_POR_VENTANA:
+        return {
+            "ok": False,
+            "error": "Limite de tasa de ediciones alcanzado (maximo 30 en 60 segundos).",
+        }
+
     previa = generar_diff_archivo(
         ruta_app=ruta_app,
         ruta_relativa=ruta_relativa,
@@ -325,9 +359,31 @@ def aplicar_edicion_archivo(
     if not previa.get("ok"):
         return previa
     if not previa.get("cambios"):
-        return {"ok": True, "ruta": previa["ruta"], "diff": previa["diff"], "aplicado": False}
+        return {
+            "ok": True,
+            "ruta": previa["ruta"],
+            "diff": previa["diff"],
+            "aplicado": False,
+            "copia_ruta": None,
+        }
 
     _raiz, objetivo, rel = _resolver_archivo_editable(ruta_app, ruta_relativa)
+    copia_ruta_str: str | None = None
+    if objetivo.is_file():
+        copias_dir = rutas.DATOS / "copias"
+        copias_dir.mkdir(parents=True, exist_ok=True)
+        marca = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        copia_ruta = copias_dir / f"{marca}_{objetivo.name}"
+        shutil.copy2(objetivo, copia_ruta)
+        copia_ruta_str = str(copia_ruta)
+
     objetivo.parent.mkdir(parents=True, exist_ok=True)
     objetivo.write_text(str(previa["nuevo_contenido"]), encoding="utf-8")
-    return {"ok": True, "ruta": rel, "diff": previa["diff"], "aplicado": True}
+    _HISTORIAL_EDICIONES.append(time.monotonic())
+    return {
+        "ok": True,
+        "ruta": rel,
+        "diff": previa["diff"],
+        "aplicado": True,
+        "copia_ruta": copia_ruta_str,
+    }

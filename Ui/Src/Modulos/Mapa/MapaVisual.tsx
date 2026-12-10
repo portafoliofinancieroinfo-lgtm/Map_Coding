@@ -22,6 +22,7 @@ import {
   generarMapaProyecto,
   iniciarSesionInspectorVivo,
   listarCatalogoVivo,
+  listarMundo,
   sincronizarCatalogoVivo,
 } from "../../Base/api";
 import { Aviso } from "../../Base/componentes";
@@ -30,6 +31,7 @@ import type {
   EntradaFrontMapa,
   EsquemaSqlMapa,
   MarcadorInspectorVivo,
+  MundoPropuesta,
   PiezaCatalogoVivo,
   RespuestaMapaProyecto,
   ResultadoSello,
@@ -39,6 +41,22 @@ import "./mapa.css";
 type ModoLienzo = "vivo" | "catalogo" | "relaciones";
 type AnchoDispositivo = "1280px" | "768px" | "375px";
 type FiltroCatalogo = "todos" | "objeto" | "pantalla";
+type PropuestaPantalla = MundoPropuesta & {
+  nombre: string;
+  origen_archivo: string;
+  estado: string;
+  html: string;
+};
+
+function normalizarPropuesta(item: MundoPropuesta): PropuestaPantalla {
+  return {
+    ...item,
+    nombre: item.nombre || item.titulo || `Propuesta #${item.id}`,
+    origen_archivo: item.origen_archivo || item.alcance || item.proyecto_ruta || "Sin origen",
+    estado: item.estado || "borrador",
+    html: item.html || item.html_saneado || "",
+  };
+}
 
 interface MensajeElementoCrudo {
   tipo?: unknown;
@@ -126,6 +144,8 @@ export function MapaVisual() {
   const [cargandoVivo, setCargandoVivo] = useState(false);
   const [sello, setSello] = useState<ResultadoSello | null>(null);
   const [cargandoSello, setCargandoSello] = useState(false);
+  const [propuestas, setPropuestas] = useState<PropuestaPantalla[]>([]);
+  const [propuestaActiva, setPropuestaActiva] = useState<PropuestaPantalla | null>(null);
   const [estadoAviso, setEstadoAviso] = useState<{ tipo: "info" | "alerta" | "exito"; texto: string } | null>(null);
   const [copiadoReciente, setCopiadoReciente] = useState<"" | "cambios" | "contexto">("");
 
@@ -134,11 +154,20 @@ export function MapaVisual() {
   useEffect(() => {
     void (async () => {
       const resCatalogo = await listarCatalogoVivo();
+      let rutaInicial = "";
       if (resCatalogo.ok) {
         setPiezas(resCatalogo.datos.piezas);
-        if (resCatalogo.datos.ruta_app && !rutaApp) {
-          setRutaApp(resCatalogo.datos.ruta_app);
+        if (resCatalogo.datos.ruta_app) {
+          rutaInicial = resCatalogo.datos.ruta_app;
+          setRutaApp((actual) => actual || resCatalogo.datos.ruta_app);
         }
+      }
+      const resPropuestas = await listarMundo<MundoPropuesta>(
+        "propuestas",
+        rutaInicial || undefined
+      );
+      if (resPropuestas.ok) {
+        setPropuestas(resPropuestas.datos.map(normalizarPropuesta));
       }
     })();
   }, []);
@@ -244,9 +273,16 @@ export function MapaVisual() {
         setPiezas(resCatalogo.datos.piezas);
       }
 
-      const resSello = await evaluarSello((resMapa.datos.ruta_app || rutaApp).trim());
+      const rutaDestino = (resMapa.datos.ruta_app || rutaApp).trim();
+      const [resSello, resPropuestas] = await Promise.all([
+        evaluarSello(rutaDestino),
+        listarMundo<MundoPropuesta>("propuestas", rutaDestino || undefined),
+      ]);
       if (resSello.ok) {
         setSello(resSello.datos);
+      }
+      if (resPropuestas.ok) {
+        setPropuestas(resPropuestas.datos.map(normalizarPropuesta));
       }
 
       setEstadoAviso({
@@ -683,7 +719,28 @@ export function MapaVisual() {
           </div>
 
           <div className="mapa-lienzo-cuerpo">
-            {modo === "vivo" && (
+            {propuestaActiva ? (
+              <div className="mapa-propuesta-vista">
+                <div className="mapa-propuesta-barra">
+                  <strong>{propuestaActiva.nombre}</strong>
+                  <button
+                    type="button"
+                    className="boton-secundario"
+                    onClick={() => setPropuestaActiva(null)}
+                  >
+                    Volver a la app
+                  </button>
+                </div>
+                <iframe
+                  title={propuestaActiva.nombre}
+                  sandbox=""
+                  srcDoc={propuestaActiva.html}
+                  className="mapa-iframe"
+                />
+              </div>
+            ) : (
+              <>
+                {modo === "vivo" && (
               urlProxy ? (
                 <div className="mapa-iframe-envoltorio">
                   <div className="mapa-iframe-marco" style={{ maxWidth: anchoDispositivo }}>
@@ -874,6 +931,8 @@ export function MapaVisual() {
                   </p>
                 </div>
               )
+            )}
+              </>
             )}
           </div>
         </section>
@@ -1100,6 +1159,42 @@ export function MapaVisual() {
             ) : (
               <p className="ayuda-campo" style={{ margin: 0 }}>
                 Pulsa <strong>Evaluar Sello</strong> o actualiza el mapa para medir originalidad sin IA.
+              </p>
+            )}
+          </div>
+
+          <div className="mapa-propuestas-tarjeta">
+            <div className="sello-cabecera">
+              <strong>Propuestas de pantalla</strong>
+              <span className="etiqueta-item">{propuestas.length}</span>
+            </div>
+            {propuestas.length > 0 ? (
+              <div className="mapa-propuestas-lista">
+                {propuestas.map((propuesta) => (
+                  <div
+                    key={propuesta.id}
+                    className={`mapa-propuesta-item ${
+                      propuestaActiva?.id === propuesta.id ? "activa" : ""
+                    }`}
+                  >
+                    <div className="mapa-propuesta-cabecera">
+                      <strong>{propuesta.nombre}</strong>
+                      <span className="sello-nivel-badge">{propuesta.estado}</span>
+                    </div>
+                    <div className="mapa-propuesta-origen">{propuesta.origen_archivo}</div>
+                    <button
+                      type="button"
+                      className="mapa-chip"
+                      onClick={() => setPropuestaActiva(propuesta)}
+                    >
+                      Abrir propuesta
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="ayuda-campo" style={{ margin: 0 }}>
+                Sin propuestas guardadas en <code>mundo_propuestas</code>.
               </p>
             )}
           </div>

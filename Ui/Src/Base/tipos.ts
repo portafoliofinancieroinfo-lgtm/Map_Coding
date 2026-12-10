@@ -899,7 +899,13 @@ export interface MundoDecision {
 export interface MundoPropuesta {
   id: number;
   proyecto?: string;
+  proyecto_ruta?: string;
   titulo: string;
+  nombre?: string;
+  origen_archivo?: string;
+  resumen?: string;
+  html?: string;
+  html_saneado?: string;
   objetivo?: string;
   alcance?: string;
   prioridad?: string;

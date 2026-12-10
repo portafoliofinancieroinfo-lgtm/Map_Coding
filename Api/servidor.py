@@ -21,6 +21,7 @@ from Modulos.Codigo import (
 )
 from Modulos.Mcp import servidor_mcp
 from Modulos.Mundo import (
+    conservacion,
     decisiones,
     documentos,
     hallazgos,
@@ -1365,6 +1366,44 @@ def _mcp_sello_comparar_referentes(args: dict[str, Any]) -> dict[str, Any]:
     return sello.comparar_referentes_sello(ruta_obj, refs)
 
 
+def _mcp_pantalla_proponer(args: dict[str, Any]) -> dict[str, Any]:
+    origen = str(args.get("origen_archivo") or "").strip()
+    nota = str(args.get("nota") or "").strip()
+    partes_resumen: list[str] = []
+    if origen:
+        partes_resumen.append(f"Origen: {origen}")
+    if nota:
+        partes_resumen.append(nota)
+    item = propuestas.guardar_propuesta(
+        proyecto_ruta=str(args["proyecto_ruta"]),
+        titulo=str(args["nombre"]),
+        html=str(args["html"]),
+        resumen="\n".join(partes_resumen),
+    )
+    return {
+        "ok": True,
+        "agente": str(args.get("agente") or "mcp"),
+        "propuesta": item,
+    }
+
+
+def _mcp_conservar_instantanea(args: dict[str, Any]) -> dict[str, Any]:
+    return conservacion.guardar_instantanea(
+        proyecto_ruta=str(args["proyecto_ruta"]),
+        archivos=args["archivos"],
+        etapa=str(args.get("etapa") or "antes"),
+        grupo=str(args.get("grupo") or ""),
+    )
+
+
+def _mcp_conservar_verificar(args: dict[str, Any]) -> dict[str, Any]:
+    return conservacion.verificar_conservacion(
+        proyecto_ruta=str(args["proyecto_ruta"]),
+        grupo=str(args["grupo"]),
+        retirados=args.get("retirados"),
+    )
+
+
 def _registrar_herramientas_mcp_estudio() -> None:
     """Conecta los ejecutores reales de Map_Coding al registro MCP."""
     servidor_mcp.registrar_ejecutores_mcp(
@@ -1416,6 +1455,9 @@ def _registrar_herramientas_mcp_estudio() -> None:
             "mundo_listar": _mcp_mundo_listar,
             "sello_evaluar": _mcp_sello_evaluar,
             "sello_comparar_referentes": _mcp_sello_comparar_referentes,
+            "pantalla_proponer": _mcp_pantalla_proponer,
+            "conservar_instantanea": _mcp_conservar_instantanea,
+            "conservar_verificar": _mcp_conservar_verificar,
         }
     )
 

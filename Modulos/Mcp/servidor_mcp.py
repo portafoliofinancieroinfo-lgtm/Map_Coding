@@ -347,6 +347,75 @@ _CATALOGO_HERRAMIENTAS_MCP: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "nombre": "pantalla_proponer",
+        "modulo": "mundo",
+        "escritura": True,
+        "descripcion": "Guarda una propuesta de pantalla HTML saneada (sin scripts ni remotos) en el mundo del proyecto.",
+        "parametros": {
+            "proyecto_ruta": "string",
+            "nombre": "string",
+            "html": "string",
+            "origen_archivo": "string (opcional)",
+            "nota": "string (opcional)",
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "proyecto_ruta": {"type": "string"},
+                "nombre": {"type": "string"},
+                "html": {"type": "string"},
+                "origen_archivo": {"type": "string"},
+                "nota": {"type": "string"},
+            },
+            "required": ["proyecto_ruta", "nombre", "html"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "nombre": "conservar_instantanea",
+        "modulo": "mundo",
+        "escritura": True,
+        "descripcion": "Extrae y guarda la huella funcional (enlaces, campos, handlers, encabezados, APIs) de archivos antes o despues de editar.",
+        "parametros": {
+            "proyecto_ruta": "string",
+            "archivos": "array (rutas relativas)",
+            "etapa": "antes|despues (opcional)",
+            "grupo": "string (opcional)",
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "proyecto_ruta": {"type": "string"},
+                "archivos": {"type": "array", "items": {"type": "string"}},
+                "etapa": {"type": "string", "enum": ["antes", "despues"], "default": "antes"},
+                "grupo": {"type": "string"},
+            },
+            "required": ["proyecto_ruta", "archivos"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "nombre": "conservar_verificar",
+        "modulo": "mundo",
+        "escritura": False,
+        "descripcion": "Verifica que los elementos funcionales de la instantanea 'antes' se conserven en disco, excluyendo los retirados.",
+        "parametros": {
+            "proyecto_ruta": "string",
+            "grupo": "string",
+            "retirados": "array (opcional)",
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "proyecto_ruta": {"type": "string"},
+                "grupo": {"type": "string"},
+                "retirados": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["proyecto_ruta", "grupo"],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 _MOTORES_MCP_DEFINICION: tuple[dict[str, str], ...] = (

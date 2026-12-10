@@ -39,7 +39,7 @@ Organizados en `ELEMENTOS_NAV` (vigilados por `cohesion_y_poda` con `MAX_VISTAS_
   - Cabecera superior: boton `Actualizar`.
 - **1. Mapa Visual (`Ui/Src/Modulos/Mapa/MapaVisual.tsx`):**
   - Modos de lienzo: `Vista en vivo`, `Objetos visuales`, `Relaciones (Codigo)`.
-  - Acciones: `Elegir carpeta`, `Actualizar mapa`, `Conectar en vivo`, `Marcar #n`, `Evaluar Sello` (`POST /api/auditoria/sello`, visible tambien en modo visor sin IA, con tarjeta de puntaje 0-100, desglose `piso`/`reflejo`/`acabado` y hallazgos clicables `archivo:linea`), `Copiar CAMBIOS MAPA` y `Copiar CONTEXTO MAPA`.
+  - Acciones: `Elegir carpeta`, `Actualizar mapa`, `Conectar en vivo`, `Marcar #n`, `Evaluar Sello` (`POST /api/auditoria/sello`, visible tambien en modo visor sin IA, con tarjeta de puntaje 0-100, desglose `piso`/`reflejo`/`acabado` y hallazgos clicables `archivo:linea`), `Abrir propuesta` (previsualiza en el lienzo una propuesta guardada en `mundo_propuestas` dentro de un iframe aislado), `Volver a la app` (cierra la previsualizacion de la propuesta activa y regresa al lienzo del mapa), `Copiar CAMBIOS MAPA` y `Copiar CONTEXTO MAPA`.
 - **2. Documentación (`Ui/Src/Modulos/Documentacion/Documentacion.tsx` + `Auditoria.tsx`):**
   - Sub-pestanas: `Manual del programa`, `Auto-Auditoría`, `Referencias`.
   - Acciones: selector de archivo `.md`, boton `Recargar`, y en Auto-Auditoría boton `Ejecutar auditoria` (checks de pytest, fronteras, SQLite, `cohesion_y_poda`, build UI y auditoria profunda opcional).
