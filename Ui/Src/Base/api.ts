@@ -222,6 +222,14 @@ export async function actualizarReferente(
   return transformar(resultado, (datos) => normalizarReferente(datos.referente));
 }
 
+export async function eliminarReferente(
+  referenteId: number
+): Promise<ResultadoApi<{ ok: boolean; eliminado_id: number }>> {
+  return llamarApi<{ ok: boolean; eliminado_id: number }>(`/api/referentes/${referenteId}`, {
+    method: "DELETE",
+  });
+}
+
 export async function listarTemplatesExtraidos(): Promise<ResultadoApi<TemplateExtraido[]>> {
   const res = await llamarApi<{ templates: TemplateExtraido[] }>("/api/templates-extraidos");
   return transformar(res, (crudo) => (Array.isArray(crudo.templates) ? crudo.templates : []));

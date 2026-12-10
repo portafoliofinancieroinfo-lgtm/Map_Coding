@@ -1085,4 +1085,9 @@ def test_contexto_app_referentes_y_diseno_optimo(tmp_path: Path, monkeypatch) ->
         assert r_patch.status_code == 200
         assert r_patch.json()["referente"]["contexto_app"] == "fintech"
 
+        r_del = cliente.delete(f"/api/referentes/{ref_id}")
+        assert r_del.status_code == 200
+        assert r_del.json()["eliminado_id"] == ref_id
+        assert cliente.delete(f"/api/referentes/{ref_id}").status_code == 404
+
 

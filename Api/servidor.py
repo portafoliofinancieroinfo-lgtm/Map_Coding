@@ -277,6 +277,12 @@ def actualizar_referente_endpoint(referente_id: int, datos: ReferenteActualizarE
     }
 
 
+@app.delete("/api/referentes/{referente_id}")
+def eliminar_referente_endpoint(referente_id: int) -> dict[str, Any]:
+    """Elimina un referente web por id."""
+    return ingestor.eliminar_referente(referente_id)
+
+
 @app.get("/api/referentes/capturas/{nombre_archivo}")
 def obtener_captura_referente(nombre_archivo: str) -> FileResponse:
     """Sirve la captura PNG de un referente o template validando que no escape de CAPTURAS_REFERENTES."""

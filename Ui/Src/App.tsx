@@ -12,6 +12,7 @@ import {
   actualizarReferente,
   analizarReferente,
   crearReferente,
+  eliminarReferente,
   obtenerReferentes,
   obtenerSalud,
 } from "./Base/api";
@@ -138,6 +139,13 @@ export function App() {
     setReferentes((previos) =>
       previos.map((item) => (item.id === referenteId ? resultado.datos : item))
     );
+    return null;
+  }
+
+  async function manejarEliminarReferente(referenteId: number): Promise<string | null> {
+    const resultado = await eliminarReferente(referenteId);
+    if (!resultado.ok) return resultado.error;
+    setReferentes((previos) => previos.filter((item) => item.id !== referenteId));
     return null;
   }
 
@@ -340,6 +348,7 @@ export function App() {
                 onAgregarReferente={manejarAgregarReferente}
                 onAnalizarReferente={manejarAnalizarReferente}
                 onActualizarReferente={manejarActualizarReferente}
+                onEliminarReferente={manejarEliminarReferente}
               />
             </div>
             <div hidden={tabFront !== "templates"}>

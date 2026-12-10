@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Bookmark, BookmarkCheck, ExternalLink, LayoutTemplate, Loader2, Plus, Sparkles } from "lucide-react";
+import { Bookmark, BookmarkCheck, ExternalLink, LayoutTemplate, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import type {
   RespuestaGenerarPlantillaReferente,
   ResultadoApi,
@@ -37,6 +37,7 @@ interface PropsReferentes {
     referenteId: number,
     cambios: { guardado?: boolean; etiquetas?: string[]; contexto_app?: string }
   ) => Promise<string | null>;
+  onEliminarReferente?: (referenteId: number) => Promise<string | null>;
   onGenerarPlantilla?: (
     referenteId: number
   ) => Promise<ResultadoApi<RespuestaGenerarPlantillaReferente>>;
@@ -71,6 +72,7 @@ export function Referentes({
   onAgregarReferente,
   onAnalizarReferente,
   onActualizarReferente,
+  onEliminarReferente,
   onGenerarPlantilla,
 }: PropsReferentes) {
   const [nombre, setNombre] = useState("");
@@ -82,6 +84,7 @@ export function Referentes({
   const [errorRegistro, setErrorRegistro] = useState<string | null>(null);
   const [analizandoId, setAnalizandoId] = useState<number | null>(null);
   const [guardandoId, setGuardandoId] = useState<number | null>(null);
+  const [eliminandoId, setEliminandoId] = useState<number | null>(null);
   const [errorAnalisisPorId, setErrorAnalisisPorId] = useState<Record<number, string>>({});
   const [creandoPlantillaId, setCreandoPlantillaId] = useState<number | null>(null);
   const [estadoPlantillaPorId, setEstadoPlantillaPorId] = useState<
@@ -470,6 +473,26 @@ export function Referentes({
                         {creando ? <Loader2 size={14} /> : <LayoutTemplate size={14} />}
                         <span>{creando ? "Creando…" : "Usar como referencia"}</span>
                       </button>
+                      {onEliminarReferente && (
+                        <button
+                          type="button"
+                          className="boton-secundario"
+                          disabled={ocupado || eliminandoId === ref.id}
+                          aria-label={`Eliminar ${ref.nombre}`}
+                          title="Eliminar referente"
+                          onClick={async () => {
+                            setEliminandoId(ref.id);
+                            const err = await onEliminarReferente(ref.id);
+                            if (err) {
+                              setErrorAnalisisPorId((prev) => ({ ...prev, [ref.id]: err }));
+                            }
+                            setEliminandoId(null);
+                          }}
+                        >
+                          {eliminandoId === ref.id ? <Loader2 size={14} /> : <Trash2 size={14} />}
+                          <span>Eliminar</span>
+                        </button>
+                      )}
                     </div>
                   </article>
                 );

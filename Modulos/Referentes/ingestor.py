@@ -158,6 +158,28 @@ def nombre_referente(referente_id: int, db_path: Path | None = None) -> str | No
     return fila["nombre"] if fila else None
 
 
+def eliminar_referente(referente_id: int, db_path: Path | None = None) -> dict[str, Any]:
+    """Elimina un referente web por id y su captura local si existe."""
+    with base_datos.obtener_conexion(db_path) as conn:
+        fila = conn.execute(
+            "SELECT id, captura_archivo FROM referentes_web WHERE id = ?",
+            (referente_id,),
+        ).fetchone()
+        if not fila:
+            raise LookupError(f"Referente {referente_id} no encontrado.")
+        captura = str(fila["captura_archivo"] or "").strip()
+        conn.execute("DELETE FROM referentes_web WHERE id = ?", (referente_id,))
+    if captura:
+        carpeta = rutas.CAPTURAS_REFERENTES.resolve()
+        archivo = (carpeta / Path(captura).name).resolve()
+        if archivo.parent == carpeta and archivo.is_file():
+            try:
+                archivo.unlink()
+            except OSError:
+                pass
+    return {"ok": True, "eliminado_id": referente_id}
+
+
 def _errores_playwright() -> tuple[type[Exception], ...]:
     """Excepcion base de Playwright (timeouts, red, navegador ausente), si el paquete esta instalado."""
     try:
