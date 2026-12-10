@@ -1,4 +1,5 @@
 export type VistaEstudio =
+  | "mapa"
   | "documentacion"
   | "front"
   | "back"

@@ -5,6 +5,7 @@ import {
   Code2,
   Compass,
   ExternalLink,
+  Map,
   Palette,
   RefreshCw,
   Sparkles,
@@ -32,6 +33,7 @@ import { Analisis } from "./Modulos/Analisis/Analisis";
 import { EntornoBackend } from "./Modulos/Codigo/EntornoBackend";
 import { ReferentesArquitectura } from "./Modulos/Codigo/ReferentesArquitectura";
 import { Documentacion } from "./Modulos/Documentacion/Documentacion";
+import { MapaVisual } from "./Modulos/Mapa/MapaVisual";
 import { Referentes } from "./Modulos/Referentes/Referentes";
 
 const ELEMENTOS_NAV: Array<{
@@ -40,6 +42,12 @@ const ELEMENTOS_NAV: Array<{
   subtitulo: string;
   icono: typeof Palette;
 }> = [
+  {
+    id: "mapa",
+    etiqueta: "Mapa Visual",
+    subtitulo: "Lienzo vivo, catálogo de objetos visuales y relaciones front-back-SQL.",
+    icono: Map,
+  },
   {
     id: "documentacion",
     etiqueta: "Documentación",
@@ -78,7 +86,7 @@ const TEMAS_ESTUDIO: Array<{
 ];
 
 export function App() {
-  const [vista, setVista] = useState<VistaEstudio>("documentacion");
+  const [vista, setVista] = useState<VistaEstudio>("mapa");
   const [tabBack, setTabBack] = useState<"arquitecturas" | "entorno">("arquitecturas");
 
   const [salud, setSalud] = useState<SaludServidor>({
@@ -302,6 +310,10 @@ export function App() {
         </header>
 
         <section className="cuerpo-vista">
+          <div hidden={vista !== "mapa"}>
+            <MapaVisual />
+          </div>
+
           <div hidden={vista !== "documentacion"}>
             <Documentacion />
           </div>

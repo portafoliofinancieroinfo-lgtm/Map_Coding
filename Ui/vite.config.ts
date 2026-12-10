@@ -16,6 +16,10 @@ function manualChunks(id: string): string | undefined {
     return "vendor-iconos";
   }
 
+  if (ruta.includes("/Src/Modulos/Mapa/")) {
+    return "modulo-mapa";
+  }
+
   if (
     ruta.includes("/Src/Modulos/Frontend/") ||
     ruta.includes("/Src/Modulos/Referentes/")
