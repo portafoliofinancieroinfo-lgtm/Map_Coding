@@ -137,12 +137,28 @@ def _compilar_patron(patron: str) -> tuple[re.Pattern[str], dict[str, Callable[[
 
 
 def _extraer_host_sin_puerto(host: str) -> str:
-    """Extrae el hostname sin puerto, soportando IPv6 entre corchetes."""
+    """Extrae y valida el hostname sin puerto, soportando IPv6 entre corchetes."""
     limpio = host.strip().lower()
+    if not limpio or any(c.isspace() or c in "@/\\" for c in limpio):
+        return ""
     if limpio.startswith("["):
         cierre = limpio.find("]")
-        return limpio[: cierre + 1] if cierre != -1 else limpio
-    return limpio.split(":", 1)[0].strip()
+        if cierre == -1:
+            return ""
+        resto = limpio[cierre + 1 :]
+        if resto:
+            if not resto.startswith(":") or not resto[1:].isdigit():
+                return ""
+            puerto = int(resto[1:])
+            if not (1 <= puerto <= 65535):
+                return ""
+        return limpio[: cierre + 1]
+    if ":" in limpio:
+        nombre, puerto_str = limpio.split(":", 1)
+        if not puerto_str.isdigit() or not (1 <= int(puerto_str) <= 65535):
+            return ""
+        return nombre.strip()
+    return limpio
 
 
 def _es_ruta_proxy(ruta: str) -> bool:
@@ -268,8 +284,12 @@ class Enrutador:
             return Respuesta(estado=400, cuerpo={"detail": "Host no permitido"})
 
         origen = peticion.cabecera("origin")
-        if peticion.metodo in METODOS_MUTACION and origen and origen not in ORIGENES_PERMITIDOS:
-            return Respuesta(estado=403, cuerpo={"detail": "Origen no permitido"})
+        sec_fetch_site = peticion.cabecera("sec-fetch-site").strip().lower()
+        if peticion.metodo in METODOS_MUTACION:
+            if origen and origen not in ORIGENES_PERMITIDOS:
+                return Respuesta(estado=403, cuerpo={"detail": "Origen no permitido"})
+            if sec_fetch_site == "cross-site":
+                return Respuesta(estado=403, cuerpo={"detail": "Peticion cross-site no permitida"})
 
         if peticion.metodo == "OPTIONS":
             if origen and origen not in ORIGENES_PERMITIDOS:
@@ -280,7 +300,7 @@ class Enrutador:
             return Respuesta(estado=413, cuerpo={"detail": "Cuerpo de peticion demasiado grande"})
 
         es_api_no_proxy = peticion.ruta.startswith("/api/") and not _es_ruta_proxy(peticion.ruta)
-        if peticion.metodo in {"POST", "PUT"} and peticion.cuerpo_bytes and es_api_no_proxy:
+        if peticion.metodo in {"POST", "PUT", "PATCH"} and peticion.cuerpo_bytes and es_api_no_proxy:
             tipo_contenido = peticion.cabecera("content-type").split(";", 1)[0].strip().lower()
             if tipo_contenido != "application/json" and not tipo_contenido.endswith("+json"):
                 return Respuesta(estado=415, cuerpo={"detail": "Content-Type debe ser application/json"})
@@ -349,12 +369,22 @@ class Enrutador:
             return None
 
         decodificada = unquote(ruta_url)
+        if decodificada == "/api" or decodificada.startswith("/api/"):
+            return None
         if "\x00" in decodificada or "\\" in decodificada:
             return Respuesta(estado=403, cuerpo={"detail": "Ruta no permitida"})
 
         segmentos = [seg for seg in decodificada.split("/") if seg]
-        if any(seg in {".", ".."} for seg in segmentos):
-            return Respuesta(estado=403, cuerpo={"detail": "Ruta no permitida"})
+        for seg in segmentos:
+            seg_bajo = seg.lower()
+            if (
+                seg in {".", ".."}
+                or seg.startswith(".")
+                or ":" in seg
+                or seg_bajo.startswith("id_rsa")
+                or seg_bajo.endswith((".db", ".db-wal", ".db-shm", ".sqlite", ".sqlite3", ".pem", ".key"))
+            ):
+                return Respuesta(estado=403, cuerpo={"detail": "Ruta no permitida"})
 
         raiz = self._directorio_estaticos.resolve()
         if not raiz.is_dir():

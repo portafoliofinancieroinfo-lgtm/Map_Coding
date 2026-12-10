@@ -9,6 +9,7 @@ from typing import Any
 from Backend import base_datos
 from Modulos.Mundo.saneado import (
     contiene_secreto,
+    envolver_contenido_externo,
     limpiar_texto_invisible,
     normalizar_etiquetas,
     normalizar_proyecto_ruta,
@@ -17,14 +18,21 @@ from Modulos.Mundo.saneado import (
 )
 
 
-def _fila_a_dict(fila: sqlite3.Row) -> dict[str, Any]:
+def _fila_a_dict(fila: sqlite3.Row, envolver: bool = False) -> dict[str, Any]:
+    notas = fila["notas"]
+    if envolver:
+        notas = envolver_contenido_externo(
+            notas,
+            origen=fila["url"] or fila["titulo"],
+            confianza=fila["confianza"],
+        )
     return {
         "id": fila["id"],
         "proyecto_ruta": fila["proyecto_ruta"],
         "url": fila["url"],
         "titulo": fila["titulo"],
         "categoria": fila["categoria"],
-        "notas": fila["notas"],
+        "notas": notas,
         "etiquetas": json.loads(fila["etiquetas_json"] or "[]"),
         "confianza": fila["confianza"],
         "creado_en": fila["creado_en"],
@@ -43,10 +51,10 @@ def guardar_referente(
     """Crea o actualiza un referente externo por (proyecto_ruta, url) con confianza='externo'."""
     ruta = normalizar_proyecto_ruta(proyecto_ruta)
     url_norm = normalizar_url_externa(url)
-    titulo_limpio = limpiar_texto_invisible(titulo).strip()
+    titulo_limpio = sanear_html_o_markdown(titulo, max_bytes=512).strip()
     categoria_limpia = limpiar_texto_invisible(categoria).strip() or "general"
     notas_limpias = sanear_html_o_markdown(notas, max_bytes=65536)
-    if contiene_secreto(notas_limpias) or contiene_secreto(titulo_limpio):
+    if contiene_secreto(notas) or contiene_secreto(titulo) or contiene_secreto(url_norm):
         raise ValueError("El referente contiene posibles secretos o credenciales y fue rechazado.")
     etiquetas_json = json.dumps(normalizar_etiquetas(etiquetas), ensure_ascii=False)
 
@@ -79,6 +87,7 @@ def listar_referentes(
     proyecto_ruta: str,
     filtro: str = "",
     limite: int = 50,
+    envolver: bool = False,
 ) -> list[dict[str, Any]]:
     """Lista referentes de un proyecto filtrando opcionalmente por url, titulo o categoria."""
     ruta = normalizar_proyecto_ruta(proyecto_ruta)
@@ -108,7 +117,7 @@ def listar_referentes(
                 """,
                 (ruta, tope),
             ).fetchall()
-    return [_fila_a_dict(f) for f in filas]
+    return [_fila_a_dict(f, envolver=envolver) for f in filas]
 
 
 def eliminar_referente(proyecto_ruta: str, referente_id: int) -> bool:

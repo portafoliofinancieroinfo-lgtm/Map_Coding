@@ -47,12 +47,12 @@ def guardar_documento(
 ) -> dict[str, Any]:
     """Valida URL y secretos, sanea Markdown a 200 KB y guarda un documento con confianza='externo'."""
     ruta = normalizar_proyecto_ruta(proyecto_ruta)
-    titulo_limpio = limpiar_texto_invisible(titulo).strip()
+    titulo_limpio = sanear_html_o_markdown(titulo, max_bytes=512).strip()
     if not titulo_limpio:
         raise ValueError("El titulo del documento no puede estar vacio.")
 
     url_limpia = normalizar_url_externa(fuente_url) if fuente_url and fuente_url.strip() else ""
-    if contiene_secreto(titulo_limpio) or contiene_secreto(contenido_md):
+    if contiene_secreto(titulo) or contiene_secreto(contenido_md) or contiene_secreto(url_limpia):
         raise ValueError("El documento contiene posibles secretos o credenciales y fue rechazado.")
 
     contenido_saneado = sanear_html_o_markdown(contenido_md, max_bytes=204800)

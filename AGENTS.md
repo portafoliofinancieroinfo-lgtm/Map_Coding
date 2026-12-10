@@ -4,7 +4,7 @@ Contrato operativo para agentes de codigo en `Map_Coding` (`c:\Proyectos\Map_Stu
 
 ## Proposito del repositorio
 Pilar de **Documentacion, Front y Back** de la familia Maps (`Map_Coding` + `Map_Chat` + `Map_Marketing`).
-- Backend local: FastAPI + SQLite (`Api/servidor.py`, `Datos/map_studio.db`, puerto `8765`).
+- Backend local: servidor HTTP stdlib + SQLite WAL (`Api/servidor.py`, `Api/enrutador.py`, `Datos/map_studio.db`, puerto `8765`).
 - Servidor MCP por stdio: `.venv\Scripts\python.exe -m Api.mcp_stdio`.
 - Interfaz web: React 19 + TypeScript + Vite en `Ui/`.
 
@@ -21,7 +21,7 @@ Pilar de **Documentacion, Front y Back** de la familia Maps (`Map_Coding` + `Map
 ## Reglas estrictas de fronteras
 1. **Flujo unidireccional:** `Api/ -> Modulos/ -> Backend/`.
 2. **Backend aislado:** `Backend/` nunca importa `Modulos/`, `Api/` ni `Ui/`.
-3. **Cero imports cruzados entre `Modulos/*`:** `Modulos/Auditoria`, `Modulos/Codigo`, `Modulos/Mcp` y `Modulos/Referentes` no se importan entre si. La orquestacion transversal vive en `Api/servidor.py` y las utilidades compartidas en `Backend/`.
+3. **Cero imports cruzados entre `Modulos/*`:** `Modulos/Auditoria`, `Modulos/Codigo`, `Modulos/Mcp`, `Modulos/Mundo` y `Modulos/Referentes` no se importan entre si. La orquestacion transversal vive en `Api/servidor.py` y las utilidades compartidas en `Backend/`.
 4. **UI desacoplada:** `Ui/Src/Base/` nunca importa desde `Ui/Src/Modulos/`.
 5. **Prohibidas carpetas genericas:** no crear `utils/`, `helpers/`, `common/` ni `misc/`.
 

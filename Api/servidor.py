@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import sqlite3
 from typing import Any
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
@@ -239,10 +240,19 @@ def exportar_tokens_frontend(datos: dict[str, Any]) -> dict[str, Any]:
 def exportar_kit_web_frontend(datos: dict[str, Any]) -> dict[str, Any]:
     """Exporta tokens.css y tailwind.tokens.json en la carpeta destino indicada."""
     ruta_raw = str((datos or {}).get("ruta_destino") or "").strip()
-    if not ruta_raw:
+    if not ruta_raw or "\x00" in ruta_raw:
         raise ValueError("Debes indicar una carpeta destino valida.")
-    destino = Path(ruta_raw).expanduser().resolve()
-    if any(parte in {".git", ".venv", "node_modules"} for parte in destino.parts):
+    destino_crudo = Path(ruta_raw).expanduser()
+    if ".." in destino_crudo.parts:
+        raise ValueError("Ruta destino no permitida para exportar kit.")
+    if destino_crudo.is_symlink() or (
+        hasattr(destino_crudo, "is_junction") and destino_crudo.is_junction()
+    ):
+        raise ValueError("Ruta destino no permitida para exportar kit.")
+    destino = destino_crudo.resolve()
+    if any(
+        parte.lower() in {"datos", ".git", ".venv", "node_modules"} for parte in destino.parts
+    ) or destino.is_relative_to(rutas.DATOS.resolve()):
         raise ValueError("Ruta destino no permitida para exportar kit.")
     destino.mkdir(parents=True, exist_ok=True)
     activos = tokens.cargar_tokens_personalizados()
@@ -554,7 +564,11 @@ def diagnosticar_estructura_endpoint(datos: dict[str, Any] | None = None) -> dic
 def _obtener_exoneraciones_sello(proyecto_ruta: str) -> dict[str, str]:
     """Extrae exoneraciones de reglas R\\d+ desde las decisiones del proyecto."""
     exoneradas: dict[str, str] = {}
-    for item in decisiones.listar_decisiones(proyecto_ruta, limite=200):
+    try:
+        items = decisiones.listar_decisiones(proyecto_ruta, limite=200)
+    except sqlite3.Error:
+        return exoneradas
+    for item in items:
         titulo = str(item.get("titulo") or "")
         motivo = str(item.get("decision") or titulo).strip()
         for regla_id in re.findall(r"\bR\d+\b", titulo.upper()):
@@ -1243,7 +1257,7 @@ def eliminar_propuesta_mundo_endpoint(item_id: int, proyecto: str = "") -> dict[
 def _mcp_mundo_resumen(args: dict[str, Any]) -> dict[str, Any]:
     return {
         "ok": True,
-        **resumen.resumen_mundo(str(args["proyecto_ruta"])),
+        **resumen.resumen_mundo(str(args["proyecto_ruta"]), envolver_externos=True),
     }
 
 
@@ -1321,7 +1335,9 @@ def _mcp_mundo_listar(args: dict[str, Any]) -> dict[str, Any]:
     }
     tipo = mapa_tipos.get(tipo_raw)
     if tipo == "referentes":
-        items = referentes.listar_referentes(proyecto_ruta, filtro=filtro, limite=limite)
+        items = referentes.listar_referentes(
+            proyecto_ruta, filtro=filtro, limite=limite, envolver=True
+        )
     elif tipo == "documentos":
         items = documentos.listar_documentos(
             proyecto_ruta, filtro=filtro, limite=limite, envolver=True
@@ -1659,7 +1675,9 @@ class ManejadorHttp(BaseHTTPRequestHandler):
 
 
 def iniciar_servidor(host: str = "127.0.0.1", puerto: int = 8765) -> None:
-    """Inicializa la base de datos y arranca el servidor HTTP multi-hilo."""
+    """Inicializa la base de datos y arranca el servidor HTTP multi-hilo solo en loopback."""
+    if host not in {"127.0.0.1", "localhost", "::1"}:
+        raise ValueError(f"Host de escucha no permitido (solo loopback local): {host}")
     base_datos.inicializar_bd()
     servidor = ThreadingHTTPServer((host, puerto), ManejadorHttp)
     try:

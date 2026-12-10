@@ -6,8 +6,7 @@ Stack: Python (servidor HTTP de libreria estandar en `Api/servidor.py`), SQLite 
 
 ## Familia Maps
 
-- **Map_Coding** (este repositorio): Documentacion viva, Auto-Auditoria, Referentes web, Templates multi-framework, Design Tokens WCAG, Inspector visual en vivo (`CAMBIOS MAPA`), Catalogo vivo, Cartografia Front-API-Back-SQL y servidor MCP.
-- **Map_Chat** (`http://127.0.0.1:4317`): Chat agentico multi-turno, proveedores IA (Ollama, Gemini, Claude), Tool Calling y `/swarm`.
+- **Map_Coding** (este repositorio): Documentacion viva, Auto-Auditoria, Sello de originalidad, Mundo del proyecto, Referentes web, Templates multi-framework, Design Tokens WCAG, Inspector visual en vivo (`CAMBIOS MAPA`), Catalogo vivo, Cartografia Front-API-Back-SQL y servidor MCP.
 - **Map_Marketing** (`http://127.0.0.1:8766`): Tendencias, Estudio Visual IA, Lienzo grafico, Clips verticales, Kanban y Publicacion.
 
 ## Vision general
@@ -22,8 +21,8 @@ La interfaz consolida 3 espacios principales en `Ui/Src/App.tsx`:
 
 Flujo unidireccional estricto: `Api/ -> Modulos/ -> Backend/` y `Ui/ -> Api/` (HTTP/JSON en `127.0.0.1:8765`).
 
-- `Backend/`: rutas, SQLite, cola GPU, colores, formatos y configuracion. Nunca importa `Modulos/`, `Api/` ni `Ui/`.
-- `Modulos/`: paquetes independientes que no se importan entre si (`Auditoria`, `Codigo`, `Mcp`, `Referentes`).
+- `Backend/`: rutas, SQLite en modo WAL, validacion, colores, formatos y configuracion. Nunca importa `Modulos/`, `Api/` ni `Ui/`.
+- `Modulos/`: paquetes independientes que no se importan entre si (`Auditoria`, `Codigo`, `Mcp`, `Mundo`, `Referentes`).
 - Carpetas genericas prohibidas: `utils`, `helpers`, `common`, `misc`.
 
 Las fronteras se validan en `Tests/test_arquitectura.py`. Detalle completo en [Documentacion/1_PROGRAMA.md](Documentacion/1_PROGRAMA.md).
@@ -42,7 +41,7 @@ cd Ui && npm ci
   .venv\Scripts\python.exe -m Api.servidor
   cd Ui && npm run dev
   ```
-- **MCP por stdio**: `.venv\Scripts\python.exe -m Api.mcp_stdio` (9 herramientas registradas para Antigravity, Claude o Gemini CLI).
+- **MCP por stdio**: `.venv\Scripts\python.exe -m Api.mcp_stdio` (19 herramientas registradas para Antigravity, Claude o Gemini CLI; activa el indicador `"IA conectada"` en el visor).
 
 ## Verificacion y pruebas
 
@@ -58,7 +57,7 @@ cd Ui && npm run lint && npm run typecheck && npm run build
 ```
 Api/            Servidor HTTP (libreria estandar), rutas HTTP y MCP stdio
 Backend/        Nucleo: rutas, SQLite, configuracion
-Modulos/        Auditoria, Codigo, Mcp, Referentes
+Modulos/        Auditoria (incl. Sello), Codigo, Mcp, Mundo, Referentes
 Documentacion/  Documentacion del programa
 Tests/          Pruebas y validacion de arquitectura
 Ui/             React + TypeScript + Vite (Documentacion, Front, Back)

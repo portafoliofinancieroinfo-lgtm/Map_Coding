@@ -4,6 +4,10 @@ import re
 from pathlib import Path
 from typing import Any
 
+from Backend import rutas
+
+_DIRECTORIOS_BLOQUEADOS = {"datos", ".git", "node_modules", ".venv"}
+
 _ARQUETIPOS: list[dict[str, Any]] = [
     {
         "codigo": "fullstack-modular",
@@ -134,12 +138,30 @@ def generar_estructura_app(
         raise ValueError("Nombre invalido: usa letras, numeros, guion o guion bajo (2-64, empieza con letra).")
     if arquetipo not in {a["codigo"] for a in _ARQUETIPOS}:
         raise ValueError(f"Arquetipo desconocido: {arquetipo}")
-    if not (ruta_destino or "").strip():
+    destino_raw = (ruta_destino or "").strip()
+    if not destino_raw or "\x00" in destino_raw:
         raise ValueError("ruta_destino es obligatoria.")
-    base = Path(ruta_destino).expanduser()
-    if not base.is_absolute():
+    base_cruda = Path(destino_raw).expanduser()
+    if not base_cruda.is_absolute():
         raise ValueError("ruta_destino debe ser una ruta absoluta.")
-    proyecto = base / nombre
+    if ".." in base_cruda.parts:
+        raise ValueError("ruta_destino no puede contener '..'.")
+    if base_cruda.is_symlink() or (hasattr(base_cruda, "is_junction") and base_cruda.is_junction()):
+        raise ValueError("ruta_destino no puede ser un enlace simbolico.")
+    base = base_cruda.resolve()
+    if any(parte.lower() in _DIRECTORIOS_BLOQUEADOS for parte in base.parts) or base.is_relative_to(
+        rutas.DATOS.resolve()
+    ):
+        raise ValueError("ruta_destino apunta a una carpeta protegida.")
+
+    proyecto_crudo = base / nombre
+    if proyecto_crudo.is_symlink() or (
+        hasattr(proyecto_crudo, "is_junction") and proyecto_crudo.is_junction()
+    ):
+        raise ValueError("La carpeta de proyecto no puede ser un enlace simbolico.")
+    proyecto = proyecto_crudo.resolve()
+    if proyecto.parent != base or not proyecto.is_relative_to(base):
+        raise ValueError("La ruta del proyecto escapa de ruta_destino.")
     if proyecto.exists() and any(proyecto.iterdir()):
         raise ValueError(f"La carpeta ya existe y no esta vacia: {proyecto}")
     descripcion = (descripcion or "").strip() or "Aplicacion generada con Map_Studio."
@@ -151,7 +173,9 @@ def generar_estructura_app(
     creados: list[str] = []
     proyecto.mkdir(parents=True, exist_ok=True)
     for rel, contenido in archivos.items():
-        destino = proyecto / rel
+        destino = (proyecto / rel).resolve()
+        if not destino.is_relative_to(proyecto):
+            raise ValueError(f"Ruta generada fuera del proyecto: {rel}")
         destino.parent.mkdir(parents=True, exist_ok=True)
         destino.write_text(contenido, encoding="utf-8")
         creados.append(rel)

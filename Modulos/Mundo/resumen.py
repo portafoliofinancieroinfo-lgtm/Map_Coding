@@ -11,7 +11,7 @@ from Modulos.Mundo.referentes import listar_referentes
 from Modulos.Mundo.saneado import normalizar_proyecto_ruta
 
 
-def resumen_mundo(proyecto_ruta: str) -> dict[str, Any]:
+def resumen_mundo(proyecto_ruta: str, envolver_externos: bool = False) -> dict[str, Any]:
     """Devuelve conteos y listas recientes del mundo del proyecto."""
     ruta = normalizar_proyecto_ruta(proyecto_ruta)
 
@@ -46,7 +46,7 @@ def resumen_mundo(proyecto_ruta: str) -> dict[str, Any]:
             "decisiones": int(decisiones_total),
             "propuestas": int(propuestas_total),
         },
-        "ultimos_referentes": listar_referentes(ruta, limite=5),
+        "ultimos_referentes": listar_referentes(ruta, limite=5, envolver=envolver_externos),
         "hallazgos_abiertos": listar_hallazgos(ruta, estado="abierto", limite=10),
         "ultimas_decisiones": listar_decisiones(ruta, limite=5),
     }

@@ -16,13 +16,30 @@ from typing import Any
 from Backend import base_datos, rutas
 
 _IGNORAR_DIRS = {".git", ".venv", "node_modules", "__pycache__", "dist", ".pytest_cache"}
+_DIRECTORIOS_BLOQUEADOS_LECTURA = {"datos", ".git"}
 _DIRECTORIOS_BLOQUEADOS_EDICION = {"datos", ".git", "node_modules"}
 _MAX_BYTES_LECTURA = 100 * 1024
 _MAX_BYTES_EDICION = 512 * 1024
 _MAX_EDICIONES_POR_VENTANA = 30
 _VENTANA_EDICIONES_SEG = 60.0
 _HISTORIAL_EDICIONES: deque[float] = deque()
-_EXTENSIONES_SENSIBLES = {".db", ".sqlite", ".sqlite3", ".pem", ".key"}
+_PREFIJOS_SENSIBLES = (".env", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa")
+_EXTENSIONES_SENSIBLES = {
+    ".db",
+    ".db-wal",
+    ".db-shm",
+    ".db-journal",
+    ".sqlite",
+    ".sqlite-wal",
+    ".sqlite-shm",
+    ".sqlite3",
+    ".sqlite3-wal",
+    ".sqlite3-shm",
+    ".pem",
+    ".key",
+    ".p12",
+    ".pfx",
+}
 
 
 def _resolver_raiz(ruta_app: str | None) -> Path:
@@ -32,13 +49,63 @@ def _resolver_raiz(ruta_app: str | None) -> Path:
     return raiz
 
 
+def _es_enlace_reparse(ruta: Path) -> bool:
+    """Detecta symlinks POSIX/Windows y puntos de union NTFS."""
+    return ruta.is_symlink() or (hasattr(ruta, "is_junction") and ruta.is_junction())
+
+
 def _es_archivo_sensible(ruta: Path) -> bool:
     nombre = ruta.name.lower()
-    if nombre.startswith(".env") or nombre.startswith("id_rsa"):
+    if nombre.startswith(_PREFIJOS_SENSIBLES):
         return True
     if ruta.suffix.lower() in _EXTENSIONES_SENSIBLES:
         return True
-    return False
+    return any(nombre.endswith(ext) for ext in _EXTENSIONES_SENSIBLES)
+
+
+def _validar_ruta_relativa(
+    raiz: Path,
+    ruta_relativa: str,
+    directorios_bloqueados: set[str],
+    contexto_bloqueo: str,
+) -> tuple[Path, Path, str]:
+    """Resuelve ruta relativa dentro de raiz rechazando traversal, absolutas, symlinks externos y sensibles."""
+    rel = (ruta_relativa or "").strip()
+    if not rel:
+        raise ValueError("Debes indicar una ruta relativa.")
+    if "\x00" in rel or rel.startswith(("/", "\\")):
+        raise ValueError("Ruta relativa no permitida.")
+
+    ruta_rel = Path(rel)
+    if ruta_rel.is_absolute() or bool(ruta_rel.drive) or ".." in ruta_rel.parts:
+        raise ValueError("Acceso denegado fuera de la raiz del proyecto.")
+    if _es_archivo_sensible(ruta_rel):
+        raise ValueError(f"{contexto_bloqueo} bloqueada por seguridad para archivo sensible: {ruta_rel.name}")
+
+    actual = raiz
+    for parte in ruta_rel.parts:
+        actual = actual / parte
+        if _es_enlace_reparse(actual):
+            try:
+                actual.resolve().relative_to(raiz)
+            except ValueError as exc:
+                raise ValueError(
+                    "Acceso denegado: symlink apunta fuera de la raiz del proyecto."
+                ) from exc
+
+    objetivo = (raiz / ruta_rel).resolve()
+    try:
+        rel_obj = objetivo.relative_to(raiz)
+    except ValueError as exc:
+        raise ValueError("Acceso denegado fuera de la raiz del proyecto.") from exc
+
+    if any(parte.lower() in directorios_bloqueados for parte in rel_obj.parts):
+        raise ValueError(f"{contexto_bloqueo} bloqueada por seguridad en ruta protegida: {rel_obj.as_posix()}")
+
+    if _es_archivo_sensible(objetivo):
+        raise ValueError(f"{contexto_bloqueo} bloqueada por seguridad para archivo sensible: {objetivo.name}")
+    rel_limpia = str(rel_obj).replace("\\", "/")
+    return raiz, objetivo, rel_limpia
 
 
 def listar_arbol_proyecto(ruta_app: str | None = None, profundidad: int = 3) -> dict[str, Any]:
@@ -57,6 +124,8 @@ def listar_arbol_proyecto(ruta_app: str | None = None, profundidad: int = 3) -> 
         for hijo in hijos:
             if hijo.name in _IGNORAR_DIRS:
                 continue
+            if _es_enlace_reparse(hijo) and not hijo.resolve().is_relative_to(raiz):
+                continue
             rel = str(hijo.relative_to(raiz)).replace("\\", "/")
             es_dir = hijo.is_dir()
             entradas.append({"ruta": rel, "tipo": "dir" if es_dir else "archivo", "nivel": nivel})
@@ -70,20 +139,14 @@ def listar_arbol_proyecto(ruta_app: str | None = None, profundidad: int = 3) -> 
 def leer_archivo_proyecto(ruta_app: str | None, ruta_relativa: str) -> dict[str, Any]:
     """Lee un archivo de texto del proyecto bloqueando path traversal y archivos sensibles."""
     raiz = _resolver_raiz(ruta_app)
-    rel = (ruta_relativa or "").strip()
-    if not rel:
-        raise ValueError("Debes indicar una ruta relativa.")
-
-    objetivo = (raiz / rel).resolve()
-    try:
-        objetivo.relative_to(raiz)
-    except ValueError as exc:
-        raise ValueError("Acceso denegado fuera de la raiz del proyecto.") from exc
-
-    if _es_archivo_sensible(objetivo):
-        raise ValueError(f"Lectura bloqueada por seguridad para archivo sensible: {objetivo.name}")
+    _raiz, objetivo, rel_limpia = _validar_ruta_relativa(
+        raiz,
+        ruta_relativa,
+        _DIRECTORIOS_BLOQUEADOS_LECTURA,
+        "Lectura",
+    )
     if not objetivo.is_file():
-        raise FileNotFoundError(f"Archivo no encontrado: {rel}")
+        raise FileNotFoundError(f"Archivo no encontrado: {rel_limpia}")
 
     tamano = objetivo.stat().st_size
     if tamano > _MAX_BYTES_LECTURA:
@@ -94,7 +157,7 @@ def leer_archivo_proyecto(ruta_app: str | None, ruta_relativa: str) -> dict[str,
         truncado = False
 
     return {
-        "ruta": str(objetivo.relative_to(raiz)).replace("\\", "/"),
+        "ruta": rel_limpia,
         "tamano_bytes": tamano,
         "truncado": truncado,
         "contenido": contenido,
@@ -247,36 +310,17 @@ def elegir_carpeta_nativa(ruta_inicial: str | None = None) -> dict[str, Any]:
 
 def _resolver_archivo_editable(ruta_app: str | None, ruta_relativa: str) -> tuple[Path, Path, str]:
     raiz = _resolver_raiz(ruta_app)
-    rel = (ruta_relativa or "").strip()
-    if not rel:
-        raise ValueError("Debes indicar una ruta relativa.")
-
-    ruta_rel = Path(rel)
-    if not ruta_rel.is_absolute():
-        actual = raiz
-        for parte in ruta_rel.parts:
-            actual = actual / parte
-            if actual.is_symlink():
-                try:
-                    actual.resolve().relative_to(raiz)
-                except ValueError as exc:
-                    raise ValueError(
-                        "Acceso denegado: symlink apunta fuera de la raiz del proyecto."
-                    ) from exc
-
-    objetivo = (raiz / rel).resolve()
-    try:
-        rel_obj = objetivo.relative_to(raiz)
-    except ValueError as exc:
-        raise ValueError("Acceso denegado fuera de la raiz del proyecto.") from exc
-
-    if any(parte.lower() in _DIRECTORIOS_BLOQUEADOS_EDICION for parte in rel_obj.parts):
-        raise ValueError(f"Edicion bloqueada por seguridad en ruta protegida: {rel_obj.as_posix()}")
-
-    if _es_archivo_sensible(objetivo):
-        raise ValueError(f"Edicion bloqueada por seguridad para archivo sensible: {objetivo.name}")
-    rel_limpia = str(rel_obj).replace("\\", "/")
-    return raiz, objetivo, rel_limpia
+    datos_res = rutas.DATOS.resolve()
+    if raiz.is_relative_to(datos_res) or any(
+        parte.lower() in {".git", "node_modules"} for parte in raiz.parts
+    ):
+        raise ValueError(f"Edicion bloqueada por seguridad en carpeta protegida: {raiz}")
+    return _validar_ruta_relativa(
+        raiz,
+        ruta_relativa,
+        _DIRECTORIOS_BLOQUEADOS_EDICION,
+        "Edicion",
+    )
 
 
 def generar_diff_archivo(
@@ -310,8 +354,16 @@ def generar_diff_archivo(
             }
         nuevo_texto = original.replace(buscar, "" if reemplazar is None else str(reemplazar), 1)
     else:
+        if objetivo.is_file() and objetivo.stat().st_size > _MAX_BYTES_EDICION:
+            return {"ok": False, "error": f"El archivo supera el limite editable de {_MAX_BYTES_EDICION // 1024} KB."}
         original = objetivo.read_text(encoding="utf-8", errors="replace") if objetivo.is_file() else ""
         nuevo_texto = str(contenido_nuevo)
+
+    if len(nuevo_texto.encode("utf-8")) > _MAX_BYTES_EDICION:
+        return {
+            "ok": False,
+            "error": f"El contenido nuevo supera el limite editable de {_MAX_BYTES_EDICION // 1024} KB.",
+        }
 
     diff_lineas = list(
         difflib.unified_diff(

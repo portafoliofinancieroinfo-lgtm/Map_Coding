@@ -23,11 +23,19 @@ def validar_url_local(url_app: str | None) -> str | None:
     limpia = (url_app or "").strip()
     if not limpia:
         return None
-    if any(c.isspace() for c in limpia):
-        raise ValueError("url_app no puede contener espacios.")
+    if any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in limpia):
+        raise ValueError("url_app no puede contener espacios ni caracteres de control.")
     parsed = urlparse(limpia)
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("url_app no permite credenciales embebidas.")
     if parsed.scheme != "http" or parsed.hostname not in {"127.0.0.1", "localhost"}:
         raise ValueError("url_app solo permite http://127.0.0.1 o http://localhost.")
+    try:
+        puerto = parsed.port
+    except ValueError as exc:
+        raise ValueError("url_app tiene un puerto invalido.") from exc
+    if puerto is not None and not (1 <= puerto <= 65535):
+        raise ValueError("url_app tiene un puerto fuera de rango.")
     return limpia
 
 

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess
 from typing import Any
 from urllib.parse import urlparse
@@ -295,31 +296,144 @@ def escanear_directorio_local(ruta_repo: str | Path, max_archivos: int = 40) -> 
     }
 
 
-def _es_url_git(origen: str) -> bool:
-    """Determina si el origen corresponde a un repositorio Git remoto."""
-    limpio = origen.strip().lower()
-    # Solo https: evita opciones inyectadas ("--upload-pack=...") y transportes como ext:: o file://.
-    if not limpio.startswith("https://") or any(c.isspace() for c in limpio):
+_HOSTS_INTERNOS_BLOQUEADOS = frozenset(
+    {"localhost", "metadata", "metadata.google.internal", "instance-data"}
+)
+_SUFIJOS_INTERNOS_BLOQUEADOS = (".localhost", ".local", ".internal", ".arpa")
+_RED_NAT64 = ipaddress.IPv6Network("64:ff9b::/96")
+_MAX_REDIRECCIONES_WEB = 5
+
+
+def _es_ip_publica_segura(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Devuelve True solo si la IP es global y no encapsula destinos privados o locales."""
+    if (
+        not ip_obj.is_global
+        or ip_obj.is_private
+        or ip_obj.is_loopback
+        or ip_obj.is_link_local
+        or ip_obj.is_multicast
+        or ip_obj.is_reserved
+        or ip_obj.is_unspecified
+    ):
         return False
-    return limpio.endswith(".git") or limpio.startswith("https://github.com/")
+    if isinstance(ip_obj, ipaddress.IPv6Address):
+        if ip_obj.ipv4_mapped is not None:
+            return _es_ip_publica_segura(ip_obj.ipv4_mapped)
+        if ip_obj.sixtofour is not None:
+            return _es_ip_publica_segura(ip_obj.sixtofour)
+        if ip_obj.teredo is not None:
+            return _es_ip_publica_segura(ip_obj.teredo[0]) and _es_ip_publica_segura(ip_obj.teredo[1])
+        if ip_obj in _RED_NAT64:
+            ipv4_embebida = ipaddress.IPv4Address(int(ip_obj) & 0xFFFFFFFF)
+            return _es_ip_publica_segura(ipv4_embebida)
+    return True
+
+
+def _parsear_ip_flexible(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """Parsea IPs estandar y variantes IPv4 enteras, octales, hexadecimales o cortas."""
+    limpio = host.strip("[]")
+    try:
+        return ipaddress.ip_address(limpio)
+    except ValueError:
+        pass
+    try:
+        crudo = socket.inet_aton(limpio)
+        return ipaddress.IPv4Address(crudo)
+    except OSError:
+        return None
+
+
+def _resolver_y_validar_host_publico(host: str) -> bool:
+    """Resuelve DNS y valida que todas las IPs resultantes sean publicas (anti-SSRF/rebinding)."""
+    host_limpio = host.strip().rstrip(".").lower()
+    if not host_limpio:
+        return False
+    if host_limpio in _HOSTS_INTERNOS_BLOQUEADOS or host_limpio.endswith(_SUFIJOS_INTERNOS_BLOQUEADOS):
+        return False
+
+    ip_literal = _parsear_ip_flexible(host_limpio)
+    if ip_literal is not None:
+        return _es_ip_publica_segura(ip_literal)
+
+    try:
+        infos = socket.getaddrinfo(host_limpio, None, type=socket.SOCK_STREAM)
+    except OSError:
+        return False
+    if not infos:
+        return False
+    for info in infos:
+        ip_str = str(info[4][0]).split("%", 1)[0]
+        try:
+            ip_obj = ipaddress.ip_address(ip_str)
+        except ValueError:
+            return False
+        if not _es_ip_publica_segura(ip_obj):
+            return False
+    return True
+
+
+def _validar_estructura_url(origen: str, esquemas_permitidos: tuple[str, ...]) -> tuple[bool, Any]:
+    limpio = (origen or "").strip()
+    if not limpio or "\\" in limpio:
+        return False, None
+    if any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in limpio):
+        return False, None
+    partes = urlparse(limpio)
+    if partes.scheme.lower() not in esquemas_permitidos or not partes.hostname:
+        return False, None
+    if partes.username is not None or partes.password is not None:
+        return False, None
+    try:
+        puerto = partes.port
+    except ValueError:
+        return False, None
+    if puerto is not None and not (1 <= puerto <= 65535):
+        return False, None
+    return True, partes
+
+
+def _es_url_git(origen: str) -> bool:
+    """Determina si el origen corresponde a un repositorio Git remoto https publico."""
+    ok, partes = _validar_estructura_url(origen, ("https",))
+    if not ok or partes is None:
+        return False
+    limpio = origen.strip().lower()
+    if not (limpio.endswith(".git") or limpio.startswith("https://github.com/")):
+        return False
+    return _resolver_y_validar_host_publico(partes.hostname or "")
 
 
 def _es_url_web(origen: str) -> bool:
-    """Indica si el origen es una URL http(s) publica que se puede abrir con el navegador."""
-    limpio = origen.strip()
-    if any(c.isspace() for c in limpio):
+    """Indica si el origen es una URL http(s) publica que resuelve exclusivamente a IPs publicas."""
+    ok, partes = _validar_estructura_url(origen, ("http", "https"))
+    if not ok or partes is None:
         return False
-    partes = urlparse(limpio)
-    host = (partes.hostname or "").lower()
-    if partes.scheme not in ("http", "https") or not host:
-        return False
-    if host == "localhost" or host.endswith(".localhost"):
-        return False
-    try:
-        return ipaddress.ip_address(host).is_global
-    except ValueError:
-        # shortcut: no se resuelve DNS, un nombre que apunte a una IP privada pasa; validar si se expone fuera de localhost.
-        return True
+    return _resolver_y_validar_host_publico(partes.hostname or "")
+
+
+def _instalar_bloqueador_ssrf_playwright(pagina: Any, url_data_permitida: str | None = None) -> None:
+    """Bloquea redirecciones y sub-peticiones hacia destinos privados o locales en Playwright."""
+    if not hasattr(pagina, "route"):
+        return
+    navegaciones = {"conteo": 0}
+
+    def _interceptar(route: Any, request: Any | None = None) -> None:
+        req = request if request is not None else route.request
+        req_url = str(getattr(req, "url", "") or "")
+        if url_data_permitida and req_url == url_data_permitida:
+            route.continue_()
+            return
+        if callable(getattr(req, "is_navigation_request", None)) and req.is_navigation_request():
+            navegaciones["conteo"] += 1
+            if navegaciones["conteo"] > _MAX_REDIRECCIONES_WEB + 1:
+                route.abort("blockedbyclient")
+                return
+        if not _es_url_web(req_url):
+            route.abort("blockedbyclient")
+            return
+        route.continue_()
+
+    pagina.route("**/*", _interceptar)
 
 
 _TITULOS_BLOQUEO = ("attention required", "just a moment", "access denied", "are you a robot")
@@ -371,6 +485,9 @@ def capturar_sitio_web(
     guardar_captura_id: int | None = None,
 ) -> dict[str, Any]:
     """Abre la URL con Playwright, toma captura opcional y extrae colores, fuentes y patrones."""
+    es_data_html = url.strip().lower().startswith("data:text/html,")
+    if not es_data_html and not _es_url_web(url):
+        raise ValueError("URL no permitida: usa una URL http(s) publica (sin localhost ni IPs privadas).")
     from playwright.sync_api import sync_playwright  # type: ignore
 
     captura_nombre = ""
@@ -378,6 +495,10 @@ def capturar_sitio_web(
         navegador = p.chromium.launch(headless=True)
         try:
             pagina = navegador.new_page(viewport={"width": 1440, "height": 900})
+            _instalar_bloqueador_ssrf_playwright(
+                pagina,
+                url_data_permitida=url if es_data_html else None,
+            )
             pagina.goto(url, wait_until="load", timeout=timeout_ms)
             datos = pagina.evaluate(_JS_CAPTURA_WEB)
             if guardar_captura_id is not None:
@@ -488,19 +609,37 @@ def _slug_repositorio(origen: str) -> str:
 
 def _clonar_si_necesario(origen: str) -> Path:
     """Clona superficialmente un repositorio Git en REFERENTES_CACHE si aun no existe."""
+    if not _es_url_git(origen):
+        raise ValueError("URL Git no permitida: debe ser https:// hacia un host publico.")
     rutas.REFERENTES_CACHE.mkdir(parents=True, exist_ok=True)
     destino = rutas.REFERENTES_CACHE / _slug_repositorio(origen)
     if destino.exists() and any(destino.iterdir()):
         return destino
     parcial = destino.with_name(destino.name + ".parcial")
     shutil.rmtree(parcial, ignore_errors=True)
+    entorno_git = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     try:
         subprocess.run(
-            ["git", "clone", "--depth", "1", "--", origen, str(parcial)],
+            [
+                "git",
+                "-c",
+                "protocol.file.allow=never",
+                "-c",
+                "protocol.ext.allow=never",
+                "-c",
+                "http.followRedirects=false",
+                "clone",
+                "--depth",
+                "1",
+                "--",
+                origen,
+                str(parcial),
+            ],
             capture_output=True,
             text=True,
             timeout=60,
             check=True,
+            env=entorno_git,
         )
     except (subprocess.SubprocessError, OSError):
         shutil.rmtree(parcial, ignore_errors=True)  # un clon a medias no debe reutilizarse
@@ -734,6 +873,7 @@ def extraer_template_web(url: str, timeout_ms: int = 20000) -> dict[str, Any]:
         navegador = p.chromium.launch(headless=True)
         try:
             pagina = navegador.new_page(viewport={"width": 1440, "height": 900})
+            _instalar_bloqueador_ssrf_playwright(pagina)
             pagina.goto(url, wait_until="load", timeout=timeout_ms)
             vis = pagina.evaluate(_JS_CAPTURA_WEB)
             extra = pagina.evaluate(js_extraccion)

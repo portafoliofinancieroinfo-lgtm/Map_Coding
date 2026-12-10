@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import inspect
 import ipaddress
 import json
 import re
+import socket
 from typing import Any
 import urllib.error
 import urllib.parse
 import urllib.request
 
 _HOSTS_LOCALES = {"localhost", "127.0.0.1"}
+_MAX_BYTES_RESPUESTA_PROXY = 10 * 1024 * 1024
+_MAX_REDIRECCIONES_PROXY = 5
 _METODOS_PERMITIDOS = {"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"}
 _CABECERAS_BLOQUEADAS = {
     "authorization",
@@ -302,7 +306,9 @@ _SCRIPT_INSPECTOR_JS = r"""
 
 
 class _BloqueadorRedireccionExterna(urllib.request.HTTPRedirectHandler):
-    """Impide que el proxy siga redirecciones hacia hosts no locales."""
+    """Impide que el proxy siga redirecciones hacia hosts no locales y limita saltos."""
+
+    max_redirections = _MAX_REDIRECCIONES_PROXY
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401
         destino = urllib.parse.urljoin(req.full_url, newurl)
@@ -315,6 +321,8 @@ def validar_url_local(url: str) -> str:
     texto = (url or "").strip()
     if not texto:
         raise ValueError("La URL local es obligatoria.")
+    if any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in texto):
+        raise ValueError("La URL local contiene espacios o caracteres de control no permitidos.")
 
     partes = urllib.parse.urlsplit(texto)
     esquema = (partes.scheme or "").lower()
@@ -332,6 +340,16 @@ def validar_url_local(url: str) -> str:
         except ValueError:
             pass
         raise ValueError("Solo se permiten URLs locales (http://localhost o http://127.0.0.1).")
+
+    if host == "localhost":
+        try:
+            infos = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+        except OSError as exc:
+            raise ValueError("No se pudo resolver localhost a una direccion loopback.") from exc
+        for info in infos:
+            ip_str = str(info[4][0]).split("%", 1)[0]
+            if not ipaddress.ip_address(ip_str).is_loopback:
+                raise ValueError("localhost resolvio fuera de loopback.")
 
     try:
         puerto = partes.port
@@ -403,6 +421,15 @@ def _inyectar_en_html(html: str, prefijo_proxy: str = "") -> str:
     return resultado
 
 
+def _leer_respuesta_acotada(respuesta: Any, limite: int = _MAX_BYTES_RESPUESTA_PROXY) -> bytes:
+    """Lee el cuerpo de respuesta HTTP respetando un tope estricto de bytes."""
+    firma = inspect.signature(respuesta.read)
+    datos = respuesta.read() if len(firma.parameters) == 0 else respuesta.read(limite + 1)
+    if len(datos) > limite:
+        raise ValueError(f"La respuesta del proxy supera el limite permitido de {limite} bytes.")
+    return bytes(datos)
+
+
 def reenviar_peticion_local(
     url_base: str,
     ruta: str,
@@ -418,6 +445,8 @@ def reenviar_peticion_local(
         raise ValueError(f"Metodo HTTP no permitido en proxy local: {metodo_limpio}")
 
     ruta_str = (ruta or "").strip()
+    if any(ord(c) < 32 or ord(c) == 127 or c.isspace() for c in ruta_str):
+        raise ValueError("La ruta del proxy contiene espacios o caracteres de control no permitidos.")
     if ruta_str.startswith(("http://", "https://", "//")):
         raise ValueError("La ruta del proxy debe ser relativa al servidor local.")
     ruta_normalizada = ruta_str if ruta_str.startswith("/") else f"/{ruta_str}"
@@ -441,11 +470,11 @@ def reenviar_peticion_local(
         with opener.open(peticion, timeout=15) as respuesta:
             estado = int(getattr(respuesta, "status", 200))
             tipo_contenido = respuesta.headers.get("Content-Type", "application/octet-stream")
-            contenido = respuesta.read()
+            contenido = _leer_respuesta_acotada(respuesta)
     except urllib.error.HTTPError as exc:
         estado = int(exc.code)
         tipo_contenido = exc.headers.get("Content-Type", "text/plain; charset=utf-8") if exc.headers else "text/plain"
-        contenido = exc.read()
+        contenido = _leer_respuesta_acotada(exc)
     except urllib.error.URLError as exc:
         raise RuntimeError(f"No se pudo conectar con la app local ({base_limpia}): {exc.reason}") from exc
 

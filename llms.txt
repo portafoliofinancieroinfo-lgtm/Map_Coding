@@ -3,18 +3,20 @@
 > Estudio local autocontenido de documentacion viva, cartografia Front-API-Back-SQL, inspector visual en vivo, catalogo vivo, auditoria UI y evaluacion tipo Examen PISA con seguridad OWASP ASVS.
 
 ## Identidad y stack
-- Backend: Python 3.12 + FastAPI + SQLite (`Api/servidor.py`, `Datos/map_studio.db`, puerto `127.0.0.1:8765`).
+- Backend: Python 3.12 + servidor HTTP stdlib (`Api/servidor.py`, `Api/enrutador.py`) + SQLite WAL (`Datos/map_studio.db`, puerto `127.0.0.1:8765`).
 - Frontend: React 19 + TypeScript + Vite (`Ui/`).
-- Servidor MCP (stdio): `.venv\Scripts\python.exe -m Api.mcp_stdio` (9 herramientas).
+- Servidor MCP (stdio): `.venv\Scripts\python.exe -m Api.mcp_stdio` (19 herramientas; cero llamadas a modelos ni claves de API en el backend).
 
 ## Espacios principales
 - **Documentacion:** repositorio de estandares (`AGENTS.md`, Diataxis, ADR, arc42, OWASP ASVS, OpenAPI, Runbook, `SKILL.md`, `llms.txt`) + manual vivo (`Documentacion/1_PROGRAMA.md`).
 - **Front:** repositorio de referentes visuales con auto-extraccion completa (captura, HTML/CSS/JS, tokens, componentes), Design Tokens WCAG, App en vivo (`proxy_vivo` + `#n` + `CAMBIOS MAPA`), Catalogo vivo y Landings.
 - **Back:** repositorio de arquitecturas (`Monolito Modular`, `Screaming`, `Vertical Slice`, `FSD`, `Hexagonal`, `Clean/Onion`, `Event-Driven`, `Monorepo`, `BFF`, `Jamstack`) con Scorecard, Seguridad e Interconexiones, mas Entorno y BD.
-- **Analisis:** Scorecard 0-100 unificado, Examen PISA (30 criterios + Seguridad), Propuesta interactiva de Frontends, Cartografia, Explorador y Auditoria UI profunda.
+- **Analisis y Sello:** Scorecard 0-100 unificado, Examen PISA (30 criterios + Seguridad), **Sello de originalidad** (`Modulos/Auditoria/sello.py`), Propuesta interactiva de Frontends, Cartografia, Explorador y Auditoria UI profunda.
+- **Mundo del proyecto (`Modulos/Mundo/`):** memoria persistente por proyecto (`referentes`, `documentos`, `hallazgos`, `decisiones`, `propuestas`, `instantaneas`) con saneado de contenido externo y flujo MCP completo (`mundo_*`, `sello_*`, `pantalla_proponer`, `conservar_instantanea`, `conservar_verificar`).
+- **Modos Visor / Con IA:** sin cliente MCP muestra `"Sin IA, modo visor"` y bloquea paneles IA; al conectar MCP por stdio registra la sesion en `sesiones_ia` y cambia a `"IA conectada: <cliente>"`.
 
 ## Reglas estrictas
 1. Flujo unidireccional: `Api/ -> Modulos/ -> Backend/`.
 2. `Backend/` nunca importa `Modulos/`, `Api/` ni `Ui/`.
-3. Cero imports cruzados entre paquetes de `Modulos/*`.
-4. Familia Maps hermana: `Map_Chat` (`127.0.0.1:4317`) y `Map_Marketing` (`127.0.0.1:8766`).
+3. Cero imports cruzados entre paquetes de `Modulos/*` (`Auditoria`, `Codigo`, `Mcp`, `Mundo`, `Referentes`).
+4. Familia Maps hermana: `Map_Marketing` (`127.0.0.1:8766`).

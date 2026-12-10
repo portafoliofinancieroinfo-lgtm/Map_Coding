@@ -7,6 +7,7 @@ from typing import Any
 
 from Backend import base_datos
 from Modulos.Mundo.saneado import (
+    contiene_secreto,
     limpiar_texto_invisible,
     normalizar_proyecto_ruta,
     sanear_html_o_markdown,
@@ -35,9 +36,11 @@ def guardar_propuesta(
 ) -> dict[str, Any]:
     """Guarda una propuesta HTML saneada con bloqueo de recursos remotos."""
     ruta = normalizar_proyecto_ruta(proyecto_ruta)
-    titulo_limpio = limpiar_texto_invisible(titulo).strip()
+    titulo_limpio = sanear_html_o_markdown(titulo, max_bytes=512).strip()
     if not titulo_limpio:
         raise ValueError("El titulo de la propuesta no puede estar vacio.")
+    if contiene_secreto(titulo) or contiene_secreto(html) or contiene_secreto(resumen):
+        raise ValueError("La propuesta contiene posibles secretos o credenciales y fue rechazada.")
 
     resumen_limpio = sanear_html_o_markdown(resumen, max_bytes=32768)
     html_limpio = sanear_html_o_markdown(html, max_bytes=204800, bloquear_remotos=True)
