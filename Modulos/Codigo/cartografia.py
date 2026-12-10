@@ -22,7 +22,7 @@ CARPETAS_IGNORADAS = {
 }
 
 EXTENSIONES_RELEVANTES = {".py", ".ts", ".tsx", ".jsx", ".vue", ".svelte", ".html", ".sql", ".go"}
-EXTENSIONES_FRONT = {".tsx", ".jsx", ".vue", ".svelte", ".html"}
+EXTENSIONES_FRONT = {".ts", ".tsx", ".jsx", ".vue", ".svelte", ".html"}
 MAX_ARCHIVOS = 5000
 
 _RE_IMPORT_JS = re.compile(
@@ -362,7 +362,7 @@ def generar_mapa_proyecto(
             texto = ruta_abs.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        if ext in EXTENSIONES_FRONT:
+        if ext in EXTENSIONES_FRONT and not rel.lower().endswith(".d.ts"):
             front.append(_analizar_front(rel, texto))
         elif ext == ".py":
             endpoints_back.extend(_analizar_python_back(rel, texto.splitlines()))

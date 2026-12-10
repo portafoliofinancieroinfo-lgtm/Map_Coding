@@ -754,7 +754,7 @@ export function Codigo() {
                 style={{ flex: 1 }}
                 value={filtroMapa}
                 onChange={(e) => setFiltroMapa(e.target.value)}
-                placeholder="Filtro opcional: ruta API, archivo, función o tabla SQL (ej. /api/codigo, chat, tareas)"
+                placeholder="Filtro opcional: ruta API, archivo, función o tabla SQL (ej. /api/codigo/mapa, referentes, esquema)"
               />
               <button type="submit" className="boton-primario" disabled={mapeando}>
                 <Route size={14} />

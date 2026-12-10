@@ -65,9 +65,9 @@ interface ResultadoPruebaGet {
 
 const RUTAS_GET_PREDEFINIDAS = [
   "/api/salud",
-  "/api/plantillas",
-  "/api/diseno/marcas",
-  "/api/flujos/tareas",
+  "/api/referentes",
+  "/api/templates-extraidos",
+  "/api/frontend/tokens",
   "/api/backend/bd",
   "/api/backend/entorno",
 ] as const;
