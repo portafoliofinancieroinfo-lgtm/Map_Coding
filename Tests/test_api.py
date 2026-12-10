@@ -2391,3 +2391,108 @@ def test_catalogo_chat_skills_y_documentacion() -> None:
         assert r_docs.status_code == 200
         archivos = r_docs.json()["archivos"]
         assert any(a["nombre"] == "1_PROGRAMA.md" for a in archivos)
+
+
+def _proyecto_demo(tmp_path: Path) -> Path:
+    (tmp_path / "Api").mkdir()
+    (tmp_path / "pyproject.toml").write_text("[project]\nname='x'\n", encoding="utf-8")
+    (tmp_path / "Api" / "mod.py").write_text("VALOR = 1\n", encoding="utf-8")
+    return tmp_path
+
+
+def test_aplicar_archivos_parche_y_rollback(tmp_path: Path, monkeypatch) -> None:
+    """_aplicar_archivos aplica PARCHE unico, bloquea zonas protegidas y ejecutar_swarm revierte si falla la verificacion."""
+    from Modulos.Codigo import orquestador_swarm as osw
+
+    base = _proyecto_demo(tmp_path)
+    texto = (
+        "<<<PARCHE: Api/mod.py>>>\n<<<BUSCAR>>>\nVALOR = 1\n<<<REEMPLAZAR>>>\nVALOR = 2\n<<<FIN_PARCHE>>>\n"
+        "<<<ARCHIVO: Api/nuevo.py>>>\nX = 1\n<<<FIN_ARCHIVO>>>\n"
+        "<<<ARCHIVO: Datos/malo.txt>>>\nno\n<<<FIN_ARCHIVO>>>\n"
+        "<<<ARCHIVO: ../fuera.py>>>\nno\n<<<FIN_ARCHIVO>>>\n"
+    )
+    originales: dict = {}
+    escritos = osw._aplicar_archivos(str(base), texto, originales)
+    assert sorted(escritos) == ["Api/mod.py", "Api/nuevo.py"]
+    assert (base / "Api" / "mod.py").read_text(encoding="utf-8") == "VALOR = 2\n"
+    assert originales == {"Api/mod.py": "VALOR = 1\n", "Api/nuevo.py": None}
+    assert not (base / "Datos").exists() and not (tmp_path.parent / "fuera.py").exists()
+
+    # rollback por verificacion fallida dentro de ejecutar_swarm
+    (base / "Api" / "mod.py").write_text("VALOR = 1\n", encoding="utf-8")
+    (base / "Api" / "nuevo.py").unlink()
+    monkeypatch.setattr(osw.proveedores_ia, "detectar_proveedores", lambda: {})
+    monkeypatch.setattr(osw.proveedores_ia, "consultar_proveedor_ia", lambda p, pr, m=None, *a: {"ok": True, "respuesta": texto})
+    monkeypatch.setattr(osw, "_verificar_cambios", lambda b, e, o=None: {"ok": False, "revertido": False, "errores": ["ruff: boom"]})
+    plan = [{"id": "t1", "titulo": "t", "rol": "backend", "proveedor": "claude", "archivos_objetivo": ["Api/"]}]
+    res = osw.ejecutar_swarm("mejora", str(base), plan=plan, aplicar_archivos=True)
+    assert res["verificacion"] == {"ok": False, "revertido": True, "errores": ["ruff: boom"]}
+    assert res["archivos_escritos"] == []
+    assert (base / "Api" / "mod.py").read_text(encoding="utf-8") == "VALOR = 1\n"
+    assert not (base / "Api" / "nuevo.py").exists()
+
+
+def test_asistente_auto_mejora_swarm_aplica_en_raiz_vacia(tmp_path: Path, monkeypatch) -> None:
+    """/auto_mejora modo swarm + aplicar_archivos con ruta vacia usa rutas.RAIZ (mockeada) y aplica el parche."""
+    from Modulos.Auditoria import auditor
+    from Modulos.Codigo import orquestador_swarm as osw
+
+    base = _proyecto_demo(tmp_path)
+    monkeypatch.setattr(rutas, "RAIZ", base)
+    monkeypatch.setattr(auditor, "_correr", lambda comando, cwd, timeout, shell=False: (True, "ok"))
+    monkeypatch.setattr(osw, "_verificar_cambios", lambda b, e, o=None: {"ok": True, "revertido": False, "errores": []})
+    parche = "<<<PARCHE: Api/mod.py>>>\n<<<BUSCAR>>>\nVALOR = 1\n<<<REEMPLAZAR>>>\nVALOR = 3\n<<<FIN_PARCHE>>>"
+    monkeypatch.setattr(osw.proveedores_ia, "consultar_proveedor_ia", lambda p, pr, m=None, *a: {"ok": True, "respuesta": parche})
+    with TestClient(app) as cliente:
+        r = cliente.post(
+            "/api/codigo/asistente",
+            json={"mensaje": "/auto_mejora", "modo": "swarm", "aplicar_archivos": True},
+        )
+    assert r.status_code == 200, r.text
+    swarm = r.json()["datos"]["swarm"]
+    assert "Api/mod.py" in swarm["archivos_escritos"]
+    assert swarm["verificacion"]["ok"] is True
+    assert (base / "Api" / "mod.py").read_text(encoding="utf-8") == "VALOR = 3\n"
+
+
+def test_swarm_aislamiento_git_worktree_exito_y_fallo(tmp_path: Path, monkeypatch) -> None:
+    """ejecutar_swarm aisla ediciones en git worktree cuando la base es repo git: mergea si pasa y limpia si falla."""
+    import subprocess
+    from Modulos.Codigo import orquestador_swarm as osw
+
+    base = _proyecto_demo(tmp_path)
+    for cmd in (
+        ["git", "init"],
+        ["git", "config", "user.name", "Test"],
+        ["git", "config", "user.email", "test@local"],
+        ["git", "add", "-A"],
+        ["git", "commit", "-m", "init"],
+    ):
+        subprocess.run(cmd, cwd=base, check=True, capture_output=True, text=True)
+
+    monkeypatch.setattr(osw.proveedores_ia, "detectar_proveedores", lambda: {})
+    plan = [{"id": "t1", "titulo": "t", "rol": "backend", "proveedor": "claude", "archivos_objetivo": ["Api/"]}]
+
+    # 1) Exito: aplica en worktree, verifica, hace commit + merge y limpia worktree/rama
+    parche_ok = "<<<PARCHE: Api/mod.py>>>\n<<<BUSCAR>>>\nVALOR = 1\n<<<REEMPLAZAR>>>\nVALOR = 2\n<<<FIN_PARCHE>>>"
+    monkeypatch.setattr(osw.proveedores_ia, "consultar_proveedor_ia", lambda p, pr, m=None, *a: {"ok": True, "respuesta": parche_ok})
+    monkeypatch.setattr(osw, "_verificar_cambios", lambda b, e, o=None: {"ok": True, "revertido": False, "errores": []})
+    res_ok = osw.ejecutar_swarm("mejora git", str(base), plan=plan, aplicar_archivos=True)
+    assert res_ok["verificacion"]["aislado_git"] is True
+    assert res_ok["verificacion"]["ok"] is True
+    assert res_ok["verificacion"]["mergeado"] is True
+    assert (base / "Api" / "mod.py").read_text(encoding="utf-8") == "VALOR = 2\n"
+
+    # 2) Fallo: verifica en worktree falla, limpia worktree y rama, base intacta
+    parche_mal = "<<<PARCHE: Api/mod.py>>>\n<<<BUSCAR>>>\nVALOR = 2\n<<<REEMPLAZAR>>>\nVALOR = 99\n<<<FIN_PARCHE>>>"
+    monkeypatch.setattr(osw.proveedores_ia, "consultar_proveedor_ia", lambda p, pr, m=None, *a: {"ok": True, "respuesta": parche_mal})
+    monkeypatch.setattr(osw, "_verificar_cambios", lambda b, e, o=None: {"ok": False, "revertido": False, "errores": ["ruff: err"]})
+    res_fail = osw.ejecutar_swarm("mejora git fallo", str(base), plan=plan, aplicar_archivos=True)
+    assert res_fail["verificacion"]["aislado_git"] is True
+    assert res_fail["verificacion"]["ok"] is False
+    assert res_fail["verificacion"]["revertido"] is True
+    assert res_fail["archivos_escritos"] == []
+    assert (base / "Api" / "mod.py").read_text(encoding="utf-8") == "VALOR = 2\n"
+    ramas = subprocess.run(["git", "branch", "--list", "automejora-*"], cwd=base, capture_output=True, text=True).stdout.strip()
+    assert ramas == ""
+

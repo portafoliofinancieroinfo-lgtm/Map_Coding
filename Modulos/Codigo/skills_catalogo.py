@@ -35,7 +35,7 @@ def _parsear_skill(archivo: Path) -> dict[str, Any]:
                 descripcion = val_limpio
     if not descripcion:
         cuerpo = _PATRON_FRONTMATTER.sub("", texto).strip().splitlines()
-        descripcion = next((l.strip("# ").strip() for l in cuerpo if l.strip()), "Skill local")
+        descripcion = next((linea.strip("# ").strip() for linea in cuerpo if linea.strip()), "Skill local")
     return {
         "id": archivo.parent.name,
         "nombre": nombre[:80],

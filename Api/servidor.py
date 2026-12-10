@@ -1702,12 +1702,17 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
                 usar_local_complemento=datos.usar_local_complemento,
             )
         else:
-            ejecutar_ia = datos.modo == "swarm" or datos.ejecutar_swarm_ia
+            ruta_efectiva = datos.ruta_app or str(rutas.RAIZ)
+            ejecutar_ia = (
+                datos.modo == "swarm"
+                or datos.ejecutar_swarm_ia
+                or any(bool(v.get("disponible")) for v in proveedores_ia.detectar_proveedores().values())
+            )
             if ejecutar_ia and (datos.solo_local or datos.usar_local_complemento):
                 _asegurar_ia()
             plan_o_ejec = orquestador_swarm.ejecutar_swarm(
                 objetivo,
-                datos.ruta_app,
+                ruta_efectiva,
                 ejecutar_ia=ejecutar_ia,
                 aplicar_archivos=datos.aplicar_archivos,
                 solo_local=datos.solo_local,

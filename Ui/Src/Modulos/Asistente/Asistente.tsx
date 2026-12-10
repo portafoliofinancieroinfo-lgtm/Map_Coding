@@ -186,6 +186,167 @@ function claseImpacto(impacto: string): string {
   return "impacto-bajo";
 }
 
+function extraerVerificacionSwarm(
+  ...fuentes: Array<Record<string, unknown> | null>
+): Record<string, unknown> | null {
+  for (const fuente of fuentes) {
+    if (fuente && esObjeto(fuente.verificacion)) {
+      return fuente.verificacion;
+    }
+  }
+  return null;
+}
+
+function BloqueArchivosYVerificacionSwarm({
+  archivosEscritos,
+  verificacion,
+}: {
+  archivosEscritos: string[];
+  verificacion: Record<string, unknown> | null;
+}) {
+  if (archivosEscritos.length === 0 && !verificacion) return null;
+
+  const rollback = Boolean(
+    verificacion?.rollback ||
+      verificacion?.revertido ||
+      verificacion?.rollback_ejecutado
+  );
+  const verificacionOk =
+    verificacion !== null &&
+    !rollback &&
+    (verificacion.ok === true ||
+      verificacion.aprobado === true ||
+      verificacion.paso === true ||
+      textoDe(verificacion.estado).toLowerCase() === "ok" ||
+      textoDe(verificacion.estado).toLowerCase() === "aprobado");
+  const resumenVerificacion =
+    textoDe(verificacion?.resumen) ||
+    textoDe(verificacion?.mensaje) ||
+    textoDe(verificacion?.detalle) ||
+    textoDe(verificacion?.error);
+  const checksVerificacion =
+    verificacion && Array.isArray(verificacion.checks)
+      ? verificacion.checks.filter(esObjeto)
+      : verificacion && Array.isArray(verificacion.pasos)
+        ? verificacion.pasos.filter(esObjeto)
+        : [];
+  const archivosRevertidos = verificacion
+    ? listaTextos(verificacion.archivos_revertidos)
+    : [];
+
+  return (
+    <>
+      {archivosEscritos.length > 0 && (
+        <div className="chat-subseccion chat-archivos-escritos">
+          <p className="campo-etiqueta chat-archivos-titulo">
+            <FileCheck2 size={14} />
+            <span>
+              {rollback
+                ? `Archivos escritos y revertidos (${archivosEscritos.length})`
+                : `Archivos escritos (${archivosEscritos.length})`}
+            </span>
+          </p>
+          <ul className="lista-archivos">
+            {archivosEscritos.map((archivo) => (
+              <li key={archivo} className="celda-mono">
+                {archivo}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {verificacion && (
+        <div
+          className={`chat-subseccion check-item ${verificacionOk ? "check-ok" : "check-error"}`}
+        >
+          <div className="chat-datos-cabecera" style={{ padding: "8px 10px" }}>
+            <span className="check-estado-nombre">
+              {verificacionOk ? (
+                <CheckCircle2 size={14} className="icono-check-ok" />
+              ) : (
+                <XCircle size={14} className="icono-check-error" />
+              )}
+              <strong>
+                {rollback
+                  ? "Verificación fallida — Cambios revertidos (rollback automático)"
+                  : verificacionOk
+                    ? "Verificación aprobada"
+                    : "Verificación fallida"}
+              </strong>
+            </span>
+            <span
+              className={`pildora-estado ${verificacionOk ? "disponible" : "offline"}`}
+            >
+              {rollback ? "Rollback" : verificacionOk ? "Aprobada" : "Fallida"}
+            </span>
+          </div>
+
+          {resumenVerificacion && (
+            <div className="check-detalle">
+              <pre className="bloque-codigo bloque-texto">{resumenVerificacion}</pre>
+            </div>
+          )}
+
+          {archivosRevertidos.length > 0 && (
+            <div className="check-detalle">
+              <p className="campo-etiqueta" style={{ marginBottom: 4 }}>
+                Archivos revertidos ({archivosRevertidos.length})
+              </p>
+              <ul className="lista-archivos">
+                {archivosRevertidos.map((archivo) => (
+                  <li key={archivo} className="celda-mono">
+                    {archivo}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {checksVerificacion.length > 0 && (
+            <div className="check-detalle">
+              <div className="chat-checks-lista">
+                {checksVerificacion.map((chk, idx) => {
+                  const okChk = Boolean(chk.ok ?? chk.paso);
+                  const nombreChk =
+                    textoDe(chk.nombre) ||
+                    textoDe(chk.comando) ||
+                    `Paso ${idx + 1}`;
+                  const salidaChk = textoDe(chk.detalle) || textoDe(chk.salida);
+                  return (
+                    <div
+                      key={`${nombreChk}-${idx}`}
+                      className={`check-item ${okChk ? "check-ok" : "check-error"}`}
+                      style={{ padding: "6px 8px" }}
+                    >
+                      <span className="check-estado-nombre">
+                        {okChk ? (
+                          <CheckCircle2 size={13} className="icono-check-ok" />
+                        ) : (
+                          <XCircle size={13} className="icono-check-error" />
+                        )}
+                        <span>{nombreChk}</span>
+                      </span>
+                      {salidaChk && (
+                        <pre
+                          className="bloque-codigo bloque-texto"
+                          style={{ marginTop: 4 }}
+                        >
+                          {salidaChk}
+                        </pre>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
 function BloqueDatosAsistente({
   accion,
   datos,
@@ -202,7 +363,12 @@ function BloqueDatosAsistente({
     const analisis = esObjeto(datos.analisis) ? datos.analisis : null;
     const auditoria = esObjeto(datos.auditoria) ? datos.auditoria : null;
     const tresPartes = esObjeto(datos.tres_partes) ? datos.tres_partes : null;
-    const swarmObj = esObjeto(datos.swarm) ? datos.swarm : null;
+    const detallesObj = esObjeto(datos.detalles) ? datos.detalles : null;
+    const swarmObj = esObjeto(datos.swarm)
+      ? datos.swarm
+      : detallesObj && esObjeto(detallesObj.swarm)
+        ? detallesObj.swarm
+        : null;
 
     const nombreApp =
       textoDe(datos.nombre_app) ||
@@ -255,6 +421,7 @@ function BloqueDatosAsistente({
       }
     }
     const archivosEscritos = Array.from(archivosSet);
+    const verificacionSwarm = extraerVerificacionSwarm(ejecucion, swarmObj, datos);
 
     const fueSimulado =
       Boolean(swarmObj?.simulado) ||
@@ -559,21 +726,10 @@ function BloqueDatosAsistente({
           </div>
         )}
 
-        {archivosEscritos.length > 0 && (
-          <div className="chat-subseccion chat-archivos-escritos">
-            <p className="campo-etiqueta chat-archivos-titulo">
-              <FileCheck2 size={14} />
-              <span>Archivos escritos ({archivosEscritos.length})</span>
-            </p>
-            <ul className="lista-archivos">
-              {archivosEscritos.map((archivo) => (
-                <li key={archivo} className="celda-mono">
-                  {archivo}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <BloqueArchivosYVerificacionSwarm
+          archivosEscritos={archivosEscritos}
+          verificacion={verificacionSwarm}
+        />
 
         {mostrarBotonSwarmReal && onEjecutarPlan && (
           <div className="chat-plan-acciones">
@@ -830,7 +986,17 @@ function BloqueDatosAsistente({
   }
 
   if (accion === "swarm") {
-    const ejecucion = esObjeto(datos.ejecucion) ? datos.ejecucion : datos;
+    const detallesObj = esObjeto(datos.detalles) ? datos.detalles : null;
+    const swarmObj = esObjeto(datos.swarm)
+      ? datos.swarm
+      : detallesObj && esObjeto(detallesObj.swarm)
+        ? detallesObj.swarm
+        : null;
+    const ejecucion = esObjeto(datos.ejecucion)
+      ? datos.ejecucion
+      : swarmObj && esObjeto(swarmObj.ejecucion)
+        ? swarmObj.ejecucion
+        : swarmObj ?? datos;
     const planObj = esObjeto(datos.plan) ? datos.plan : null;
 
     const resultados = Array.isArray(ejecucion.resultados)
@@ -849,6 +1015,7 @@ function BloqueDatosAsistente({
 
     const archivosSet = new Set<string>([
       ...listaTextos(ejecucion.archivos_escritos),
+      ...(swarmObj ? listaTextos(swarmObj.archivos_escritos) : []),
       ...listaTextos(datos.archivos_escritos),
     ]);
     for (const worker of resultados) {
@@ -857,6 +1024,7 @@ function BloqueDatosAsistente({
       }
     }
     const archivosEscritos = Array.from(archivosSet);
+    const verificacionSwarm = extraerVerificacionSwarm(ejecucion, swarmObj, datos);
 
     return (
       <div className="chat-datos-bloque">
@@ -974,21 +1142,10 @@ function BloqueDatosAsistente({
           </div>
         )}
 
-        {archivosEscritos.length > 0 && (
-          <div className="chat-subseccion chat-archivos-escritos">
-            <p className="campo-etiqueta chat-archivos-titulo">
-              <FileCheck2 size={14} />
-              <span>Archivos escritos ({archivosEscritos.length})</span>
-            </p>
-            <ul className="lista-archivos">
-              {archivosEscritos.map((archivo) => (
-                <li key={archivo} className="celda-mono">
-                  {archivo}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <BloqueArchivosYVerificacionSwarm
+          archivosEscritos={archivosEscritos}
+          verificacion={verificacionSwarm}
+        />
       </div>
     );
   }
@@ -1072,6 +1229,25 @@ function BloqueDatosAsistente({
             ))}
           </ul>
         )}
+      </div>
+    );
+  }
+
+  const detallesFallback = esObjeto(datos.detalles) ? datos.detalles : null;
+  const swarmFallback = esObjeto(datos.swarm)
+    ? datos.swarm
+    : detallesFallback && esObjeto(detallesFallback.swarm)
+      ? detallesFallback.swarm
+      : null;
+  const archivosFallback = swarmFallback ? listaTextos(swarmFallback.archivos_escritos) : [];
+  const verificacionFallback = extraerVerificacionSwarm(swarmFallback, datos);
+  if (archivosFallback.length > 0 || verificacionFallback) {
+    return (
+      <div className="chat-datos-bloque">
+        <BloqueArchivosYVerificacionSwarm
+          archivosEscritos={archivosFallback}
+          verificacion={verificacionFallback}
+        />
       </div>
     );
   }
@@ -1435,7 +1611,7 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       opciones?.ejecutarSwarmIaForzado ?? modoEfectivo === "swarm";
     const aplicarArchivosEfectivo =
       opciones?.aplicarArchivosForzado ??
-      (modoEfectivo === "swarm" && tieneRutaObjetivo && aplicarArchivos);
+      (modoEfectivo === "swarm" && aplicarArchivos);
     const esComandoSlash = /^\/(auto|auto_mejora|automejora|auditar|plan|swarm|agent-model|mcp|proveedores)\b/i.test(
       mensajeLimpio
     );
@@ -1636,6 +1812,9 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       }
 
       const resp = resultado.datos;
+      const respExtra = resp as unknown as Record<string, unknown>;
+      const datosRespuesta =
+        resp.datos ?? (esObjeto(respExtra.detalles) ? respExtra.detalles : null);
       if (resp.motivo_modelo) {
         setMotivoModelo(resp.motivo_modelo);
       }
@@ -1659,7 +1838,7 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
           hora: horaActual(),
           ok: resp.ok,
           accion: resp.accion,
-          datos: resp.datos,
+          datos: datosRespuesta,
           sugerencias: resp.sugerencias,
           error: !resp.ok,
         },
@@ -1862,12 +2041,16 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
                 </button>
               </div>
 
-              {usarSwarm && tieneRutaObjetivo && (
+              {usarSwarm && (
                 <button
                   type="button"
                   className={`chat-toggle-archivos ${aplicarArchivos ? "activo" : ""}`}
                   aria-pressed={aplicarArchivos}
-                  title="Permite que los workers escriban archivos reales dentro de la ruta objetivo"
+                  title={
+                    tieneRutaObjetivo
+                      ? "Permite que los workers escriban archivos reales dentro de la ruta objetivo"
+                      : "Permite que los workers escriban archivos dentro de Map_Studio con verificación y rollback automático"
+                  }
                   disabled={enviando}
                   onClick={() => setAplicarArchivos((prev) => !prev)}
                 >
