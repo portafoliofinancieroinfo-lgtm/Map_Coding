@@ -32,6 +32,16 @@ _CATALOGO_BASE: tuple[dict[str, Any], ...] = (
         "desventajas": ["Requiere disciplina o test de fronteras para no cruzar imports"],
         "cuando_usar": "Ideal cuando buscas orden a mediano plazo sin pagar la sobrecarga de multiples repos o servicios.",
         "etiquetas": ["python", "fastapi", "modular", "recomendado"],
+        "scorecard": {
+            "puntaje_base": 92,
+            "criterios": ["Fronteras unidireccionales", "Cero imports cruzados entre modulos", "Tests de arquitectura"],
+            "ideal_para": "Backends medianos y herramientas locales con multiples dominios.",
+        },
+        "interconexiones": {
+            "front": "Expone endpoints REST/JSON limpios en Api/ consumidos por Ui/Src/Base/api.ts.",
+            "back": "Separa transporte (Api/), logica (Modulos/) y persistencia (Backend/).",
+            "documentacion": "Se documenta con AGENTS.md para fronteras y ADR para decisiones de modulo.",
+        },
     },
     {
         "nombre": "Arquitectura Hexagonal (Puertos y Adaptadores)",
@@ -44,6 +54,16 @@ _CATALOGO_BASE: tuple[dict[str, Any], ...] = (
         "desventajas": ["Mas boilerplate e interfaces en proyectos pequeños"],
         "cuando_usar": "Recomendado cuando hay reglas de negocio complejas o multiples integraciones externas cambiantes.",
         "etiquetas": ["ddd", "hexagonal", "enterprise"],
+        "scorecard": {
+            "puntaje_base": 90,
+            "criterios": ["Dominio sin dependencias externas", "Puertos explicitos", "Adaptadores intercambiables"],
+            "ideal_para": "Sistemas con reglas de negocio complejas y multiples integraciones.",
+        },
+        "interconexiones": {
+            "front": "Los adaptadores HTTP traducen DTOs para que la UI no conozca entidades internas.",
+            "back": "Aisla casos de uso y dominio de SQLite, HTTP o colas externas.",
+            "documentacion": "Requiere ADR para cada puerto nuevo y diagrama arc42 de bloques.",
+        },
     },
     {
         "nombre": "Capas Clasicas (Router / Service / Repository)",
@@ -56,6 +76,16 @@ _CATALOGO_BASE: tuple[dict[str, Any], ...] = (
         "desventajas": ["Tiende a acoplar dominios entre si al crecer"],
         "cuando_usar": "Util para MVPs o APIs pequenas con pocas entidades y equipo reducido.",
         "etiquetas": ["crud", "mvp", "rapido"],
+        "scorecard": {
+            "puntaje_base": 74,
+            "criterios": ["Separacion ruta/servicio/repositorio", "Modelos tipados", "Validacion de entrada"],
+            "ideal_para": "MVPs rapidos y APIs CRUD con pocas entidades.",
+        },
+        "interconexiones": {
+            "front": "Mapea directo endpoints REST por recurso hacia vistas CRUD del frontend.",
+            "back": "Flujo lineal Router -> Service -> Repository sobre la BD.",
+            "documentacion": "Suficiente con README.md y referencia OpenAPI en docs/reference/.",
+        },
     },
     {
         "nombre": "Screaming Architecture (Dominios de Negocio)",
@@ -68,6 +98,16 @@ _CATALOGO_BASE: tuple[dict[str, Any], ...] = (
         "desventajas": ["Exige definir bien limites entre dominios para no duplicar utilidades"],
         "cuando_usar": "Recomendado cuando el dominio de negocio es el centro y se busca claridad inmediata al abrir el repo.",
         "etiquetas": ["ddd", "screaming", "dominio"],
+        "scorecard": {
+            "puntaje_base": 88,
+            "criterios": ["Nombres de carpetas por capacidad", "SharedKernel acotado", "Lenguaje ubicuo"],
+            "ideal_para": "Productos orientados a dominio donde la claridad funcional es prioridad.",
+        },
+        "interconexiones": {
+            "front": "Cada dominio backend puede reflejarse 1:1 en modulos del frontend.",
+            "back": "Agrupa rutas, reglas y consultas por capacidad de negocio.",
+            "documentacion": "Alinea glosario de negocio (arc42) y contratos en AGENTS.md.",
+        },
     },
     {
         "nombre": "Vertical Slice Architecture (VSA)",
@@ -80,6 +120,16 @@ _CATALOGO_BASE: tuple[dict[str, Any], ...] = (
         "desventajas": ["Puede repetir consultas simples entre slices si no se extrae lo comun con criterio"],
         "cuando_usar": "Ideal para APIs con muchos casos de uso independientes y entregas frecuentes por feature.",
         "etiquetas": ["vsa", "vertical-slice", "cqrs"],
+        "scorecard": {
+            "puntaje_base": 89,
+            "criterios": ["Cohesion por caso de uso", "Minimo acoplamiento entre slices", "Tests por feature"],
+            "ideal_para": "APIs con alta frecuencia de entregas y casos de uso independientes.",
+        },
+        "interconexiones": {
+            "front": "Cada slice vertical alimenta una accion o flujo concreto de la UI.",
+            "back": "Encapsula endpoint, handler y validador en una sola carpeta por caso de uso.",
+            "documentacion": "Ideal para guias how-to de Diataxis y trazabilidad por feature.",
+        },
     },
     {
         "nombre": "Feature-Sliced Design (FSD)",
@@ -92,6 +142,16 @@ _CATALOGO_BASE: tuple[dict[str, Any], ...] = (
         "desventajas": ["Curva inicial mas alta que una estructura plana"],
         "cuando_usar": "Optimo para SPAs medianas/grandes con multiples equipos o dominios ricos en interfaz.",
         "etiquetas": ["react", "fsd", "frontend", "escalable"],
+        "scorecard": {
+            "puntaje_base": 91,
+            "criterios": ["Jerarquia unidireccional de capas", "Public API por slice", "Cero ciclos entre features"],
+            "ideal_para": "SPAs complejas con multiples equipos y dominios ricos en interfaz.",
+        },
+        "interconexiones": {
+            "front": "Estructura el arbol completo de UI desde shared/ hasta app/.",
+            "back": "Las capas entities/ y features/ consumen contratos tipados del backend.",
+            "documentacion": "Documentar reglas de importacion por capa en AGENTS.md.",
+        },
     },
     {
         "nombre": "Modular por Dominio (Base + Modulos)",
@@ -104,6 +164,16 @@ _CATALOGO_BASE: tuple[dict[str, Any], ...] = (
         "desventajas": ["Exige evitar imports circulares entre modulos hermanos"],
         "cuando_usar": "Mejor opcion general para apps React/Vue/Svelte con 4+ vistas independientes.",
         "etiquetas": ["react", "vite", "feature-based"],
+        "scorecard": {
+            "puntaje_base": 90,
+            "criterios": ["Base/ desacoplada de Modulos/", "Componentes compartidos reutilizables", "CSS encapsulado por modulo"],
+            "ideal_para": "Aplicaciones React/Vite con 4 o mas vistas funcionales.",
+        },
+        "interconexiones": {
+            "front": "Centraliza cliente HTTP y primitivas en Base/ y vistas en Modulos/.",
+            "back": "Conecta Base/api.ts contra endpoints de Api/ con tipos alineados.",
+            "documentacion": "Registrar inventario de pantallas y botones en Documentacion/.",
+        },
     },
     {
         "nombre": "Por Tipo Tecnico (components / hooks / pages)",
@@ -116,6 +186,16 @@ _CATALOGO_BASE: tuple[dict[str, Any], ...] = (
         "desventajas": ["Al crecer, un cambio obliga a saltar entre 4 carpetas distintas"],
         "cuando_usar": "Recomendado solo para landings o prototipos pequenos de vida corta.",
         "etiquetas": ["mvp", "landing", "simple"],
+        "scorecard": {
+            "puntaje_base": 70,
+            "criterios": ["Separacion basica de hooks y servicios", "Componentes reutilizables", "Bajo overhead inicial"],
+            "ideal_para": "Landings, pruebas de concepto y apps pequenas de 1 a 3 vistas.",
+        },
+        "interconexiones": {
+            "front": "Agrupa codigo UI por tipo tecnico sin aislar dominios.",
+            "back": "Concentra llamadas fetch/axios en src/services/ hacia la API.",
+            "documentacion": "Basta un README.md breve con guia de arranque.",
+        },
     },
     {
         "nombre": "Monolito Modular + UI Desacoplada",
@@ -128,6 +208,16 @@ _CATALOGO_BASE: tuple[dict[str, Any], ...] = (
         "desventajas": ["Requiere mantener sincronizados tipos TS y esquemas Pydantic"],
         "cuando_usar": "Optimo para estudios locales, herramientas internas y apps de escritorio web.",
         "etiquetas": ["fastapi", "react", "sqlite", "local"],
+        "scorecard": {
+            "puntaje_base": 94,
+            "criterios": ["Flujo Api -> Modulos -> Backend", "UI tonta desacoplada", "Tests de fronteras y contratos"],
+            "ideal_para": "Estudios locales, herramientas de ingenieria y apps fullstack autocontenidas.",
+        },
+        "interconexiones": {
+            "front": "Ui/Src/ consume exclusivamente Api/ sin logica de negocio en el cliente.",
+            "back": "Api/ orquesta Modulos/ independientes sobre Backend/ y SQLite.",
+            "documentacion": "AGENTS.md + Documentacion/ viva sincronizada con pantallas y rutas.",
+        },
     },
     {
         "nombre": "Monorepo con Paquetes Compartidos",
@@ -140,6 +230,16 @@ _CATALOGO_BASE: tuple[dict[str, Any], ...] = (
         "desventajas": ["Mayor complejidad de tooling y CI"],
         "cuando_usar": "Conviene cuando multiples equipos o varias apps comparten UI y contratos.",
         "etiquetas": ["monorepo", "equipos", "escala"],
+        "scorecard": {
+            "puntaje_base": 87,
+            "criterios": ["Contratos compartidos en packages/types", "UI comun en packages/ui", "Pipelines por workspace"],
+            "ideal_para": "Organizaciones con varias apps que comparten design system y tipos.",
+        },
+        "interconexiones": {
+            "front": "apps/web consume componentes de packages/ui y tipos de packages/types.",
+            "back": "apps/api valida y publica esquemas compatibles con packages/types.",
+            "documentacion": "Requiere Diataxis y ADRs por paquete compartido.",
+        },
     },
     {
         "nombre": "Pipeline por Etapas (CLI + Etapas + Adaptadores)",
@@ -152,6 +252,16 @@ _CATALOGO_BASE: tuple[dict[str, Any], ...] = (
         "desventajas": ["Un poco mas de estructura inicial que un script unico"],
         "cuando_usar": "Recomendado cuando la automatizacion supera 150 lineas o procesa lotes criticos.",
         "etiquetas": ["cli", "etl", "pipeline"],
+        "scorecard": {
+            "puntaje_base": 86,
+            "criterios": ["Etapas puras e idempotentes", "Adaptadores E/S aislados", "Tests unitarios por etapa"],
+            "ideal_para": "CLIs de automatizacion, ETLs y procesos por lotes criticos.",
+        },
+        "interconexiones": {
+            "front": "Opcionalmente expone logs o estado hacia un panel de monitoreo.",
+            "back": "Separa parsing CLI, transformacion pura y escritura en disco/red.",
+            "documentacion": "Documentar flags y ejemplos en docs/reference/ y SKILL.md.",
+        },
     },
     {
         "nombre": "Script Unico Estructurado",
@@ -164,6 +274,16 @@ _CATALOGO_BASE: tuple[dict[str, Any], ...] = (
         "desventajas": ["Dificil de mantener y testear si crece"],
         "cuando_usar": "Solo para tareas puntuales o prototipos de menos de 100 lineas.",
         "etiquetas": ["script", "rapido"],
+        "scorecard": {
+            "puntaje_base": 65,
+            "criterios": ["Configuracion externa de ejemplo", "Entrada __main__ clara", "Menos de 100 lineas"],
+            "ideal_para": "Tareas puntuales y utilidades desechables o prototipos cortos.",
+        },
+        "interconexiones": {
+            "front": "Sin interfaz grafica; interaccion exclusiva por terminal.",
+            "back": "Ejecucion directa sin capas ni persistencia compleja.",
+            "documentacion": "Comentarios de cabecera y README corto.",
+        },
     },
 )
 
@@ -179,6 +299,78 @@ def _normalizar_lista(valores: list[str] | None, limite: int = 30) -> list[str]:
         if len(salida) >= limite:
             break
     return salida
+
+
+_METADATOS_CATALOGO_POR_PATRON: dict[str, dict[str, Any]] = {
+    str(ref["patron"]): ref for ref in _CATALOGO_BASE
+}
+
+
+def _construir_metadatos_arquitectura(item: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
+    """Obtiene o calcula scorecard e interconexiones para una arquitectura."""
+    patron = str(item.get("patron") or "").strip().lower()
+    base = _METADATOS_CATALOGO_POR_PATRON.get(patron)
+    if base:
+        sc_base = base["scorecard"]
+        inter_base = base["interconexiones"]
+        return (
+            {
+                "puntaje_base": int(sc_base["puntaje_base"]),
+                "criterios": list(sc_base["criterios"]),
+                "ideal_para": str(sc_base["ideal_para"]),
+            },
+            {
+                "front": str(inter_base["front"]),
+                "back": str(inter_base["back"]),
+                "documentacion": str(inter_base["documentacion"]),
+            },
+        )
+
+    estructura = item.get("estructura") or []
+    capas = item.get("capas") or []
+    patrones = item.get("patrones") or []
+    ventajas = item.get("ventajas") or []
+    cuando_usar = str(item.get("cuando_usar") or "").strip()
+    tipo = str(item.get("tipo_proyecto") or "api_backend").strip()
+
+    puntaje_base = min(
+        95,
+        55
+        + (10 if estructura else 0)
+        + (10 if capas else 0)
+        + (10 if patrones else 0)
+        + (5 if ventajas else 0)
+        + (5 if cuando_usar else 0),
+    )
+    criterios = [
+        f"Estructura definida ({len(estructura)} piezas)" if estructura else "Definir arbol de carpetas esperado",
+        f"Capas declaradas ({len(capas)})" if capas else "Declarar capas y fronteras",
+        f"Patrones clave ({len(patrones)})" if patrones else "Documentar patrones principales",
+    ]
+    ideal_para = cuando_usar or f"Proyectos {tipo} que adoptan el patron {patron or 'personalizado'}."
+    inter_front = (
+        "Organiza vistas, componentes compartidos y consumo desacoplado de API."
+        if tipo in {"frontend_spa", "fullstack_local"}
+        else "Expone contratos HTTP/JSON estables consumibles desde el frontend."
+    )
+    inter_back = (
+        "Separa transporte, logica de dominio y persistencia sin acoplamiento cruzado."
+        if tipo in {"api_backend", "fullstack_local"}
+        else "Mantiene adaptadores de red/datos aislados de la capa de presentacion."
+    )
+    inter_doc = f"Registrar fronteras de '{patron or 'arquitectura'}' en AGENTS.md y decisiones en docs/adr/."
+    return (
+        {
+            "puntaje_base": puntaje_base,
+            "criterios": criterios,
+            "ideal_para": ideal_para,
+        },
+        {
+            "front": inter_front,
+            "back": inter_back,
+            "documentacion": inter_doc,
+        },
+    )
 
 
 def _serializar(fila: Any) -> dict[str, Any]:
@@ -197,6 +389,9 @@ def _serializar(fila: Any) -> dict[str, Any]:
             valor = []
         item[dest] = valor if isinstance(valor, list) else []
     item["es_base"] = bool(item.get("es_base", 0))
+    scorecard, interconexiones = _construir_metadatos_arquitectura(item)
+    item["scorecard"] = scorecard
+    item["interconexiones"] = interconexiones
     return item
 
 
@@ -307,10 +502,17 @@ def crear_referencia_arquitectura(
 def eliminar_referencia_arquitectura(ref_id: int, db_path: Path | None = None) -> dict[str, Any]:
     """Elimina un referente de arquitectura por id."""
     with base_datos.obtener_conexion(db_path) as conn:
-        cur = conn.execute("DELETE FROM referentes_arquitectura WHERE id = ?", (ref_id,))
-    if cur.rowcount == 0:
-        raise LookupError(f"Referente de arquitectura {ref_id} no encontrado.")
-    return {"eliminada": True, "id": ref_id}
+        fila = conn.execute("SELECT * FROM referentes_arquitectura WHERE id = ?", (ref_id,)).fetchone()
+        if not fila:
+            raise LookupError(f"Referente de arquitectura {ref_id} no encontrado.")
+        serializada = _serializar(fila)
+        conn.execute("DELETE FROM referentes_arquitectura WHERE id = ?", (ref_id,))
+    return {
+        "eliminada": True,
+        "id": ref_id,
+        "scorecard": serializada["scorecard"],
+        "interconexiones": serializada["interconexiones"],
+    }
 
 
 _PREFERENCIA_ESCENARIO: dict[str, tuple[str, ...]] = {
@@ -366,7 +568,7 @@ def comparar_arquitecturas(
     }
 
 
-_ESTANDARES_DOCUMENTACION: tuple[dict[str, str], ...] = (
+_ESTANDARES_DOCUMENTACION: tuple[dict[str, Any], ...] = (
     {
         "id": "agents_md",
         "nombre": "AGENTS.md",
@@ -381,6 +583,19 @@ _ESTANDARES_DOCUMENTACION: tuple[dict[str, str], ...] = (
             "## Reglas de fronteras\n"
             "- Flujo unidireccional: `Api -> Modulos -> Backend`.\n"
         ),
+        "scorecard": {
+            "puntaje_referencia": 25,
+            "criterios": [
+                "Comandos reales de test, lint, typecheck y build",
+                "Reglas explicitas de fronteras entre capas",
+                "Convenciones de nombres y seguridad local",
+            ],
+            "impacto_si_falta": "Los agentes improvisan comandos y rompen fronteras entre modulos.",
+        },
+        "interconexiones": {
+            "front": "Define comandos de lint/typecheck/build UI y regla de Base/ desacoplada.",
+            "back": "Fija flujo Api -> Modulos -> Backend y comandos reales de pytest/ruff.",
+        },
     },
     {
         "id": "diataxis",
@@ -394,6 +609,19 @@ _ESTANDARES_DOCUMENTACION: tuple[dict[str, str], ...] = (
             "- `docs/reference/` — Especificaciones, endpoints y CLI.\n"
             "- `docs/explanation/` — Decisiones y contexto arquitectonico.\n"
         ),
+        "scorecard": {
+            "puntaje_referencia": 20,
+            "criterios": [
+                "Separacion en tutorials, how-to, reference y explanation",
+                "Guias orientadas a tareas reales sin mezclar teoria",
+                "Referencia tecnica alineada con rutas y CLI",
+            ],
+            "impacto_si_falta": "La documentacion mezcla onboarding con API y se vuelve dificil de consultar.",
+        },
+        "interconexiones": {
+            "front": "Documenta flujos de pantallas en tutorials/ y catalogo de tokens en reference/.",
+            "back": "Separa referencia de endpoints y esquemas de las explicaciones de dominio.",
+        },
     },
     {
         "id": "adr",
@@ -407,6 +635,19 @@ _ESTANDARES_DOCUMENTACION: tuple[dict[str, str], ...] = (
             "- **Decision:** Que arquitectura o patron se adopta.\n"
             "- **Consecuencias:** Beneficios, trade-offs y reglas derivadas.\n"
         ),
+        "scorecard": {
+            "puntaje_referencia": 15,
+            "criterios": [
+                "Numeracion secuencial inmutable (ADR-0001...)",
+                "Contexto, alternativas descartadas y consecuencias",
+                "Estado explicito (Propuesto, Aceptado, Superado)",
+            ],
+            "impacto_si_falta": "Se pierde el por que de decisiones criticas y se repiten debates o refactors.",
+        },
+        "interconexiones": {
+            "front": "Registra elecciones de framework, sistema de diseno y manejo de estado.",
+            "back": "Justifica elecciones de motor BD, fronteras de modulos y contratos API.",
+        },
     },
     {
         "id": "arc42",
@@ -428,6 +669,19 @@ _ESTANDARES_DOCUMENTACION: tuple[dict[str, str], ...] = (
             "11. Riesgos y deuda tecnica\n"
             "12. Glosario\n"
         ),
+        "scorecard": {
+            "puntaje_referencia": 15,
+            "criterios": [
+                "Vista de contexto, bloques y ejecucion",
+                "Requisitos de calidad y riesgos explicitos",
+                "Glosario compartido de dominio",
+            ],
+            "impacto_si_falta": "Falta una vista global de extremo a extremo para nuevos integrantes.",
+        },
+        "interconexiones": {
+            "front": "Ubica la SPA dentro de la vista de contexto y bloques del sistema.",
+            "back": "Describe integraciones, persistencia y riesgos tecnicos del servidor.",
+        },
     },
     {
         "id": "skill_md",
@@ -443,6 +697,19 @@ _ESTANDARES_DOCUMENTACION: tuple[dict[str, str], ...] = (
             "1. Pasos concretos.\n"
             "2. Criterios de verificacion.\n"
         ),
+        "scorecard": {
+            "puntaje_referencia": 10,
+            "criterios": [
+                "Frontmatter YAML con name y description claros",
+                "Pasos reproducibles y criterios de verificacion",
+                "Alcance acotado a un flujo repetible",
+            ],
+            "impacto_si_falta": "Los flujos recurrentes del equipo no se reutilizan entre agentes.",
+        },
+        "interconexiones": {
+            "front": "Estandariza auditorias UI, extraccion de tokens y checklist de componentes.",
+            "back": "Automatiza verificaciones de endpoints, migraciones y pruebas de contrato.",
+        },
     },
     {
         "id": "llms_txt",
@@ -456,6 +723,19 @@ _ESTANDARES_DOCUMENTACION: tuple[dict[str, str], ...] = (
             "- [README](README.md): Vision general y arranque.\n"
             "- [AGENTS](AGENTS.md): Reglas y comandos para agentes.\n"
         ),
+        "scorecard": {
+            "puntaje_referencia": 15,
+            "criterios": [
+                "Resumen ejecutivo en la cabecera",
+                "Enlaces canonicos a README, AGENTS y docs clave",
+                "Formato plano y liviano para lectura rapida por LLMs",
+            ],
+            "impacto_si_falta": "Los modelos desperdician contexto buscando archivos clave en todo el repo.",
+        },
+        "interconexiones": {
+            "front": "Enlaza guias de estilos, catalogo de componentes y rutas principales.",
+            "back": "Enlaza contratos OpenAPI/MCP y estructura de modulos backend.",
+        },
     },
 )
 
@@ -464,7 +744,17 @@ _CARPETAS_IGNORADAS_DIAG = {".git", ".venv", "venv", "node_modules", "__pycache_
 
 def listar_estandares_documentacion() -> list[dict[str, Any]]:
     """Devuelve el catalogo de estandares de documentacion soportados."""
-    return [dict(item) for item in _ESTANDARES_DOCUMENTACION]
+    salida: list[dict[str, Any]] = []
+    for item in _ESTANDARES_DOCUMENTACION:
+        copia = dict(item)
+        copia["scorecard"] = {
+            "puntaje_referencia": int(item["scorecard"]["puntaje_referencia"]),
+            "criterios": list(item["scorecard"]["criterios"]),
+            "impacto_si_falta": str(item["scorecard"]["impacto_si_falta"]),
+        }
+        copia["interconexiones"] = dict(item["interconexiones"])
+        salida.append(copia)
+    return salida
 
 
 def _existe_pieza_estructura(raiz: Path, pieza: str) -> bool:

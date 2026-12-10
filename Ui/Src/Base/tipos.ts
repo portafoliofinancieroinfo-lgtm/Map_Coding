@@ -1,7 +1,8 @@
 export type VistaEstudio =
   | "documentacion"
   | "front"
-  | "back";
+  | "back"
+  | "analisis";
 
 export type ProveedorCodigo = "ollama" | "gemini" | "claude";
 
@@ -33,6 +34,23 @@ export interface ResumenAnalisisReferente {
   archivos_escaneados?: number;
 }
 
+export interface InterconexionesReferencia {
+  front?: string;
+  back?: string;
+  documentacion?: string;
+}
+
+export interface CriterioScorecardReferente {
+  nombre: string;
+  ok: boolean;
+}
+
+export interface ScorecardReferenteWeb {
+  puntaje: number;
+  criterios: CriterioScorecardReferente[];
+  interconexiones?: InterconexionesReferencia;
+}
+
 export interface ReferenteWeb {
   id: number;
   nombre: string;
@@ -48,6 +66,8 @@ export interface ReferenteWeb {
   patrones: string[];
   resumen_ia: string;
   resumen?: ResumenAnalisisReferente;
+  scorecard?: ScorecardReferenteWeb;
+  interconexiones?: InterconexionesReferencia;
   creado_en?: string;
   actualizado_en?: string;
 }
@@ -142,6 +162,12 @@ export type EscenarioArquitectura =
   | "alta_complejidad"
   | "equipo_grande";
 
+export interface ScorecardReferenteArquitectura {
+  puntaje_base: number;
+  criterios: string[];
+  ideal_para?: string;
+}
+
 export interface ReferenteArquitectura {
   id: number;
   nombre: string;
@@ -155,6 +181,8 @@ export interface ReferenteArquitectura {
   cuando_usar: string;
   etiquetas: string[];
   es_base: boolean;
+  scorecard?: ScorecardReferenteArquitectura;
+  interconexiones?: InterconexionesReferencia;
   creado_en?: string;
 }
 
@@ -568,12 +596,20 @@ export interface RespuestaGuardarPiezaCatalogoVivo {
   pieza: PiezaCatalogoVivo;
 }
 
+export interface ScorecardEstandarDocumentacion {
+  puntaje_referencia: number;
+  criterios: string[];
+  impacto_si_falta?: string;
+}
+
 export interface EstandarDocumentacion {
   id: string;
   nombre: string;
   ruta_esperada: string;
   proposito: string;
   plantilla_base: string;
+  scorecard?: ScorecardEstandarDocumentacion;
+  interconexiones?: InterconexionesReferencia;
 }
 
 export interface SolicitudDiagnosticoEstructura {
@@ -595,10 +631,13 @@ export interface RespuestaDiagnosticoEstructura {
   puntaje_documentacion_y_estructura: number;
 }
 
+export type EjeAlcanceProyecto = "documentacion" | "front" | "back";
+
 export interface SolicitudPuntajeProyecto {
   ruta_app?: string;
   patron_objetivo?: string;
   contexto_app?: string;
+  alcance?: EjeAlcanceProyecto[];
 }
 
 export interface MejoraPriorizadaProyecto {
@@ -611,27 +650,31 @@ export interface MejoraPriorizadaProyecto {
 export interface RespuestaPuntajeProyecto {
   ruta_app: string;
   contexto_app: string;
+  alcance: EjeAlcanceProyecto[];
   puntaje_global: number;
-  puntaje_back: number;
-  puntaje_front: number;
-  puntaje_documentacion_y_estructura: number;
+  puntaje_back: number | null;
+  puntaje_front: number | null;
+  puntaje_documentacion_y_estructura: number | null;
   desglose: {
-    back: {
+    back?: {
       puntaje: number;
       total_endpoints_back: number;
       conectadas: number;
       sin_consumidor: number;
       sin_handler: number;
       total_esquemas_sql: number;
+      cartografia_resumen?: ResumenMapaProyecto;
     };
-    front: {
+    front?: {
       puntaje: number;
       ok_auditoria: boolean;
       checks_ok: number;
       total_checks: number;
       contraste_wcag_ok: boolean;
+      componentes_recomendados?: ComponentesRecomendadosFrontend;
+      diseno_recomendado?: RespuestaDisenoOptimo;
     };
-    documentacion_y_estructura: {
+    documentacion_y_estructura?: {
       puntaje: number;
       puntaje_organizacion: number;
       puntaje_documentacion: number;
@@ -642,6 +685,7 @@ export interface RespuestaPuntajeProyecto {
     };
   };
   mejoras_priorizadas: MejoraPriorizadaProyecto[];
+  texto_para_ia?: string;
 }
 
 export interface BrechaDisenoOptimo {

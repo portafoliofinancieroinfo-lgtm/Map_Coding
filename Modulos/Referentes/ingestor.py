@@ -58,6 +58,51 @@ def _normalizar_etiquetas(etiquetas: list[str] | None) -> list[str]:
     return limpias[:12]
 
 
+def _construir_scorecard_referente(
+    resumen: dict[str, Any],
+    etiquetas: list[str],
+    captura: str,
+    contexto_app: str,
+) -> dict[str, Any]:
+    """Calcula un scorecard determinista y sus interconexiones para un referente web."""
+    tiene_captura = bool(captura)
+    colores = resumen.get("colores") if isinstance(resumen.get("colores"), list) else []
+    fuentes = resumen.get("fuentes") if isinstance(resumen.get("fuentes"), list) else []
+    secciones = resumen.get("secciones") if isinstance(resumen.get("secciones"), list) else []
+    patrones = resumen.get("patrones") if isinstance(resumen.get("patrones"), list) else []
+    tiene_colores = len(colores) > 0
+    tiene_fuentes = len(fuentes) > 0
+    tiene_layout = len(secciones) > 0 or len(patrones) > 0
+    tiene_etiquetas = len(etiquetas) > 0
+    tiene_contexto = contexto_app != "general"
+
+    reglas: list[tuple[str, bool, int]] = [
+        ("Captura visual", tiene_captura, 20),
+        ("Colores extraidos", tiene_colores, 25),
+        ("Tipografias detectadas", tiene_fuentes, 15),
+        ("Secciones o layout", tiene_layout, 20),
+        ("Etiquetas asignadas", tiene_etiquetas, 10),
+        ("Contexto de app especifico", tiene_contexto, 10),
+    ]
+    puntaje = sum(peso for _, ok, peso in reglas if ok)
+    criterios = [{"nombre": nombre, "ok": ok} for nombre, ok, _ in reglas]
+
+    resumen_tokens = (
+        f"Aporta {len(colores)} colores y {len(fuentes)} fuentes para interpolacion en '{contexto_app}'."
+        if (tiene_colores or tiene_fuentes)
+        else f"Pendiente de extraccion visual para alimentar tokens de '{contexto_app}'."
+    )
+    return {
+        "puntaje": max(0, min(100, int(puntaje))),
+        "criterios": criterios,
+        "interconexiones": {
+            "front": resumen_tokens,
+            "back": "Persistido en referentes_web; alimenta /api/frontend/diseno-optimo y /api/codigo/puntaje-proyecto.",
+            "documentacion": f"Registrar tokens y referencias de '{contexto_app}' en la guia de estilos del proyecto.",
+        },
+    }
+
+
 def _serializar_referente(fila: Any) -> dict[str, Any]:
     item = dict(fila)
     try:
@@ -74,12 +119,20 @@ def _serializar_referente(fila: Any) -> dict[str, Any]:
         etiquetas = []
     captura = str(item.get("captura_archivo") or "").strip()
     ctx = str(item.get("contexto_app") or "").strip().lower()
+    etiquetas_limpias = [str(e) for e in etiquetas if str(e).strip()]
+    contexto_normalizado = ctx if ctx in CONTEXTOS_APP else "general"
     item["resumen"] = resumen
-    item["etiquetas"] = [str(e) for e in etiquetas if str(e).strip()]
+    item["etiquetas"] = etiquetas_limpias
     item["guardado"] = bool(item.get("guardado", 0))
-    item["contexto_app"] = ctx if ctx in CONTEXTOS_APP else "general"
+    item["contexto_app"] = contexto_normalizado
     item["captura_archivo"] = captura
     item["captura_url"] = f"/api/referentes/capturas/{captura}" if captura else ""
+    item["scorecard"] = _construir_scorecard_referente(
+        resumen=resumen,
+        etiquetas=etiquetas_limpias,
+        captura=captura,
+        contexto_app=contexto_normalizado,
+    )
     return item
 
 

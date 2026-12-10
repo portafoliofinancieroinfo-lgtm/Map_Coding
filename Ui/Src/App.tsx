@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  Activity,
   BookOpen,
   Code2,
   Compass,
@@ -27,6 +28,7 @@ import type {
   TipoReferente,
   VistaEstudio,
 } from "./Base/tipos";
+import { Analisis } from "./Modulos/Analisis/Analisis";
 import { Codigo } from "./Modulos/Codigo/Codigo";
 import { EntornoBackend } from "./Modulos/Codigo/EntornoBackend";
 import { ReferentesArquitectura } from "./Modulos/Codigo/ReferentesArquitectura";
@@ -42,24 +44,30 @@ const ELEMENTOS_NAV: Array<{
   {
     id: "documentacion",
     etiqueta: "Documentación",
-    subtitulo: "Manual vivo del programa, contratos y Auto-Auditoría.",
+    subtitulo: "Referencias documentales, plantillas estructurales y manual vivo.",
     icono: BookOpen,
   },
   {
     id: "front",
     etiqueta: "Front",
-    subtitulo: "Referentes web, Templates multi-framework, Tokens WCAG, Componentes y Landings.",
+    subtitulo: "Referentes visuales, Templates multi-framework, Tokens WCAG, Componentes y Landings.",
     icono: Compass,
   },
   {
     id: "back",
     etiqueta: "Back",
-    subtitulo: "Proyectos y código, Arquitecturas, Entorno y Base de Datos.",
+    subtitulo: "Arquitecturas de referencia, Explorador/Cartografía y Entorno BD.",
     icono: Code2,
+  },
+  {
+    id: "analisis",
+    etiqueta: "Análisis",
+    subtitulo: "Scorecard 0–100, diagnóstico por ejes y auditoría técnica.",
+    icono: Activity,
   },
 ];
 
-type TabBack = "proyectos" | "arquitecturas" | "entorno";
+type TabBack = "arquitecturas" | "proyectos" | "entorno";
 
 const TEMAS_ESTUDIO: Array<{
   id: TemaEstudio;
@@ -74,7 +82,7 @@ const TEMAS_ESTUDIO: Array<{
 
 export function App() {
   const [vista, setVista] = useState<VistaEstudio>("documentacion");
-  const [tabBack, setTabBack] = useState<TabBack>("proyectos");
+  const [tabBack, setTabBack] = useState<TabBack>("arquitecturas");
 
   const [salud, setSalud] = useState<SaludServidor>({
     estado: "cargando",
@@ -196,7 +204,7 @@ export function App() {
             </div>
             <div>
               <p className="marca-nombre">Map_Coding</p>
-              <p className="marca-sub">Familia Maps · Documentación, Front y Back</p>
+              <p className="marca-sub">Familia Maps · Documentación, Front, Back y Análisis</p>
             </div>
           </div>
 
@@ -333,9 +341,9 @@ export function App() {
             <div className="grupo-chips" style={{ marginBottom: 14 }}>
               {(
                 [
-                  ["proyectos", "Proyectos y Código"],
-                  ["arquitecturas", "Referencias externas · Arquitecturas"],
-                  ["entorno", "Entorno y Base de Datos"],
+                  ["arquitecturas", "Arquitecturas"],
+                  ["proyectos", "Explorador y Cartografía"],
+                  ["entorno", "Entorno y BD"],
                 ] as Array<[TabBack, string]>
               ).map(([id, label]) => (
                 <button
@@ -348,15 +356,19 @@ export function App() {
                 </button>
               ))}
             </div>
-            <div hidden={tabBack !== "proyectos"}>
-              <Codigo />
-            </div>
             <div hidden={tabBack !== "arquitecturas"}>
               <ReferentesArquitectura />
+            </div>
+            <div hidden={tabBack !== "proyectos"}>
+              <Codigo />
             </div>
             <div hidden={tabBack !== "entorno"}>
               <EntornoBackend />
             </div>
+          </div>
+
+          <div hidden={vista !== "analisis"}>
+            <Analisis />
           </div>
         </section>
       </main>

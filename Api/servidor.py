@@ -82,6 +82,7 @@ class ReferenteEntrada(BaseModel):
     tipo: str = Field(default="local")
     etiquetas: list[str] = Field(default_factory=list)
     contexto_app: str = Field(default="general")
+    auto_extraer: bool = Field(default=True)
 
 
 class ReferenteActualizarEntrada(BaseModel):
@@ -122,6 +123,11 @@ class ContrasteWcagEntrada(BaseModel):
 class ExportarTokensEntrada(BaseModel):
     formato: Literal["css", "tailwind"] = Field(default="css")
     tokens: dict[str, Any] | None = Field(default=None)
+
+
+class AnalizarAplicacionFrontendEntrada(BaseModel):
+    ruta_app: str = Field(default="")
+    contexto_app: str = Field(default="")
 
 
 class CatalogoRutaEntrada(BaseModel):
@@ -221,6 +227,7 @@ class PuntajeProyectoEntrada(BaseModel):
     ruta_app: str = Field(default="")
     patron_objetivo: str = Field(default="monolito_modular")
     contexto_app: str = Field(default="herramienta_dev")
+    alcance: list[str] | None = Field(default=None)
 
 
 class DisenoOptimoEntrada(BaseModel):
@@ -253,7 +260,7 @@ def obtener_referentes() -> dict[str, Any]:
 
 @app.post("/api/referentes", status_code=201)
 def crear_referente(datos: ReferenteEntrada) -> dict[str, Any]:
-    """Registra un nuevo referente web local o remoto."""
+    """Registra un nuevo referente web local o remoto y ejecuta analisis/extraccion automatica."""
     referente = ingestor.registrar_referente(
         nombre=datos.nombre,
         origen=datos.origen,
@@ -261,7 +268,42 @@ def crear_referente(datos: ReferenteEntrada) -> dict[str, Any]:
         etiquetas=datos.etiquetas,
         contexto_app=datos.contexto_app,
     )
-    return {"referente": referente}
+    template_extraido: dict[str, Any] | None = None
+    aviso_extraccion: str | None = None
+
+    if datos.auto_extraer:
+        avisos: list[str] = []
+        try:
+            res_analisis = ingestor.analizar_referente(referente["id"])
+            if isinstance(res_analisis, dict) and isinstance(res_analisis.get("referente"), dict):
+                referente = res_analisis["referente"]
+        except (RuntimeError, ValueError, LookupError, ImportError, OSError) as exc:
+            avisos.append(f"Analisis omitido: {exc}")
+
+        try:
+            template_extraido = ingestor.extraer_y_guardar_template(
+                origen=referente["origen"],
+                nombre=referente["nombre"],
+                etiquetas=referente.get("etiquetas"),
+            )
+        except (RuntimeError, ValueError, LookupError, ImportError, OSError) as exc:
+            avisos.append(f"Extraccion de template omitida: {exc}")
+
+        if avisos:
+            aviso_extraccion = " | ".join(avisos)
+
+        actualizado = next(
+            (r for r in ingestor.listar_referentes() if r["id"] == referente["id"]),
+            None,
+        )
+        if actualizado is not None:
+            referente = actualizado
+
+    return {
+        "referente": referente,
+        "template_extraido": template_extraido,
+        "aviso_extraccion": aviso_extraccion,
+    }
 
 
 @app.patch("/api/referentes/{referente_id}")
@@ -390,6 +432,201 @@ def calcular_diseno_optimo_frontend(datos: DisenoOptimoEntrada | None = None) ->
     )
 
 
+def _construir_diagnostico_frontend(
+    analisis: dict[str, Any],
+    ui: dict[str, Any],
+    diseno: dict[str, Any],
+    tipo_proyecto: str,
+    contexto_efectivo: str,
+) -> dict[str, Any]:
+    """Deriva acciones concretas, componentes recomendados y resumen IA desde la auditoria."""
+    acciones: list[dict[str, str]] = []
+    css_muerto = ui.get("css_muerto") or {}
+    duplicados_jsx = ui.get("duplicados_jsx") or {}
+    paridad_estilos = ui.get("paridad_estilos") or {}
+    usos_comp = ui.get("usos_componentes") or {}
+
+    total_muertos = int(css_muerto.get("total_muertos", 0))
+    if total_muertos > 0:
+        muestra = [c.get("nombre", "") for c in (css_muerto.get("clases_muertas") or [])[:5]]
+        muestra += [i.get("nombre", "") for i in (css_muerto.get("ids_muertos") or [])[:3]]
+        ejemplos = ", ".join(m for m in muestra if m)
+        acciones.append({
+            "prioridad": "media",
+            "titulo": f"Eliminar {total_muertos} selectores CSS sin uso",
+            "detalle": f"Selectores detectados sin referencias: {ejemplos}." if ejemplos else f"Total: {total_muertos}.",
+        })
+
+    nombres_rep = list(duplicados_jsx.get("nombres_repetidos") or [])
+    similitudes = list(duplicados_jsx.get("similitud_estructural") or [])
+    total_dups = int(duplicados_jsx.get("total_duplicados", len(nombres_rep) + len(similitudes)))
+    if total_dups > 0:
+        partes_dup: list[str] = []
+        if nombres_rep:
+            partes_dup.append("nombres repetidos: " + ", ".join(d["nombre"] for d in nombres_rep[:4]))
+        if similitudes:
+            partes_dup.append(
+                "estructura similar: "
+                + ", ".join(f"{s['archivo_a']} ~ {s['archivo_b']}" for s in similitudes[:3])
+            )
+        acciones.append({
+            "prioridad": "alta" if (nombres_rep or total_dups >= 3) else "media",
+            "titulo": f"Consolidar {total_dups} componentes JSX duplicados",
+            "detalle": "; ".join(partes_dup) + ".",
+        })
+
+    asimetrias = [str(a) for a in (paridad_estilos.get("asimetrias") or []) if str(a).strip()]
+    if asimetrias:
+        acciones.append({
+            "prioridad": "alta",
+            "titulo": "Unificar paridad de estilos y base compartida",
+            "detalle": " ".join(asimetrias),
+        })
+
+    reglas_globales = paridad_estilos.get("reglas_globales_etiquetas") or {}
+    if reglas_globales:
+        acciones.append({
+            "prioridad": "baja",
+            "titulo": "Encapsular reglas CSS globales sobre etiquetas",
+            "detalle": f"Archivos con selectores globales de etiqueta: {', '.join(list(reglas_globales)[:4])}.",
+        })
+
+    etiquetas_crudas = {str(k): int(v) for k, v in (usos_comp.get("etiquetas_crudas") or {}).items()}
+    total_crudas = int(usos_comp.get("total_crudas", 0))
+    usos_compartidos = int(usos_comp.get("usos_compartidos", 0))
+    if total_crudas > 0:
+        top_crudas = sorted(
+            ((tag, cnt) for tag, cnt in etiquetas_crudas.items() if cnt > 0),
+            key=lambda par: -par[1],
+        )
+        resumen_tags = ", ".join(f"<{tag}> ({cnt})" for tag, cnt in top_crudas[:5])
+        acciones.append({
+            "prioridad": "alta" if usos_compartidos == 0 else "media",
+            "titulo": "Migrar etiquetas HTML crudas a componentes compartidos",
+            "detalle": f"Etiquetas detectadas: {resumen_tags}. Usos compartidos actuales: {usos_compartidos}.",
+        })
+
+    brechas = list(diseno.get("brechas") or [])
+    for brecha in brechas:
+        campo = str(brecha.get("campo") or "token")
+        acciones.append({
+            "prioridad": "alta" if "contraste" in campo else "media",
+            "titulo": f"Ajustar token de diseno {campo}",
+            "detalle": (
+                f"Actual: {brecha.get('actual', '')} -> "
+                f"Recomendado: {brecha.get('recomendado', '')}. {brecha.get('motivo', '')}"
+            ).strip(),
+        })
+
+    sugerencias: list[str] = []
+    mapa_sugerencias = {
+        "button": "Extraer componente compartido Boton para unificar variantes y estados de foco.",
+        "input": "Usar componente CampoTexto reutilizable con etiqueta, validacion y contraste WCAG.",
+        "select": "Encapsular <select> en un componente Selector accesible compartido.",
+        "table": "Centralizar <table> en un componente TablaDatos con cabeceras y scroll responsive.",
+    }
+    for tag, sug in mapa_sugerencias.items():
+        if etiquetas_crudas.get(tag, 0) > 0:
+            sugerencias.append(sug)
+    if total_dups > 0:
+        sugerencias.append("Mover componentes repetidos o similares a una carpeta Base/ o shared/ comun.")
+    if usos_compartidos == 0 and total_crudas > 0:
+        sugerencias.append("Crear modulo de primitivas UI compartidas para evitar estilos inline y duplicacion.")
+
+    duplicados_lista: list[dict[str, Any]] = [
+        {"tipo": "nombre_repetido", **d} for d in nombres_rep
+    ] + [
+        {"tipo": "similitud_estructural", **s} for s in similitudes
+    ]
+
+    componentes_recomendados = {
+        "usos_compartidos": usos_compartidos,
+        "total_crudas": total_crudas,
+        "etiquetas_crudas": etiquetas_crudas,
+        "duplicados": duplicados_lista,
+        "sugerencias": sugerencias,
+    }
+
+    nombre_app = str(analisis.get("nombre_app") or "")
+    ruta_app = str(analisis.get("ruta_app") or "")
+    stack = [str(s) for s in (analisis.get("stack") or [])]
+    paleta = diseno.get("paleta_optima") or {}
+    tipografia = diseno.get("tipografia_dominante") or {}
+    layout = diseno.get("layout_dominante") or {}
+
+    lineas_ia = [
+        f"# Diagnostico Frontend: {nombre_app}",
+        f"- Ruta: {ruta_app}",
+        f"- Stack: {', '.join(stack) if stack else 'no detectado'} ({tipo_proyecto})",
+        f"- Contexto visual: {contexto_efectivo}",
+        f"- Componentes: {usos_compartidos} usos compartidos, {total_crudas} etiquetas crudas, {total_dups} duplicados.",
+        f"- Paleta optima: fondo={paleta.get('fondo_oscuro')}, primario={paleta.get('primario')}, acento={paleta.get('acento')}, contraste_oscuro={paleta.get('contraste_oscuro_wcag')}",
+        f"- Tipografia: display={tipografia.get('display')} | cuerpo={tipografia.get('cuerpo')} | mono={tipografia.get('mono')}",
+        f"- Layout dominante: {layout.get('tipo')} (densidad {layout.get('densidad')})",
+        "",
+        "## Que debes hacer",
+    ]
+    if acciones:
+        for idx, acc in enumerate(acciones, start=1):
+            lineas_ia.append(f"{idx}. [{acc['prioridad'].upper()}] {acc['titulo']}: {acc['detalle']}")
+    else:
+        lineas_ia.append("1. [BAJA] Sin hallazgos criticos en UI; mantener paridad de tokens y componentes.")
+
+    if sugerencias:
+        lineas_ia.append("")
+        lineas_ia.append("## Componentes recomendados")
+        for sug in sugerencias:
+            lineas_ia.append(f"- {sug}")
+
+    return {
+        "ok": True,
+        "nombre_app": nombre_app,
+        "ruta_app": ruta_app,
+        "stack": stack,
+        "tipo_proyecto": tipo_proyecto,
+        "contexto_app": contexto_efectivo,
+        "que_debes_hacer": acciones,
+        "componentes_recomendados": componentes_recomendados,
+        "diseno_recomendado": diseno,
+        "texto_para_ia": "\n".join(lineas_ia),
+    }
+
+
+@app.post("/api/frontend/analizar-aplicacion")
+def analizar_aplicacion_frontend(datos: AnalizarAplicacionFrontendEntrada | None = None) -> dict[str, Any]:
+    """Analiza una aplicacion local y devuelve acciones, componentes y diseno recomendado."""
+    datos = datos or AnalizarAplicacionFrontendEntrada()
+    analisis = inspector_app.analizar_app_automatico(datos.ruta_app, usar_ia=False)
+    ui = auditor_ui_externa.ejecutar_auditoria_ui(datos.ruta_app or None, incluir_proporciones=False)
+    referentes = ingestor.listar_referentes()
+
+    stack = [str(s) for s in (analisis.get("stack") or [])]
+    tipo_proyecto = inspector_app.clasificar_tipo_proyecto(stack)
+    mapa_contexto = {
+        "fullstack_local": "saas_dashboard",
+        "frontend_spa": "landing_editorial",
+        "api_backend": "herramienta_dev",
+        "automatizacion_cli": "herramienta_dev",
+    }
+    contexto_efectivo = (
+        ingestor.normalizar_contexto_app(datos.contexto_app)
+        if datos.contexto_app.strip()
+        else mapa_contexto.get(tipo_proyecto, "general")
+    )
+    diseno = tokens.interpolar_diseno_optimo(
+        contexto_efectivo,
+        referentes,
+        tokens.cargar_tokens_personalizados(),
+    )
+    return _construir_diagnostico_frontend(
+        analisis=analisis,
+        ui=ui,
+        diseno=diseno,
+        tipo_proyecto=tipo_proyecto,
+        contexto_efectivo=contexto_efectivo,
+    )
+
+
 @app.get("/api/frontend/catalogo")
 def obtener_catalogo_frontend(ruta_app: str = "") -> dict[str, Any]:
     """Lista las piezas del catalogo vivo guardadas para el proyecto indicado."""
@@ -461,128 +698,247 @@ def diagnosticar_estructura_endpoint(datos: DiagnosticarEstructuraEntrada | None
     )
 
 
+def _normalizar_alcance_puntaje(alcance: list[str] | None) -> list[str]:
+    """Valida y normaliza los ejes solicitados para el scorecard del proyecto."""
+    ejes_default = ["documentacion", "front", "back"]
+    if alcance is None:
+        return ejes_default
+    normalizados: list[str] = []
+    vistos: set[str] = set()
+    for item in alcance:
+        eje = str(item or "").strip().lower()
+        if not eje:
+            continue
+        if eje not in {"documentacion", "front", "back"}:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Eje de alcance no valido: '{item}'. Usa: documentacion, front, back.",
+            )
+        if eje not in vistos:
+            vistos.add(eje)
+            normalizados.append(eje)
+    return normalizados or ejes_default
+
+
 @app.post("/api/codigo/puntaje-proyecto")
 def puntaje_proyecto_endpoint(datos: PuntajeProyectoEntrada | None = None) -> dict[str, Any]:
-    """Calcula el scorecard unificado (back, front, documentacion_y_estructura) y mejoras priorizadas."""
+    """Calcula el scorecard unificado por alcance (documentacion, front, back) y mejoras priorizadas."""
     datos = datos or PuntajeProyectoEntrada()
-    ruta_objetivo = datos.ruta_app or None
-
-    mapa = cartografia.generar_mapa_proyecto(ruta_app=ruta_objetivo)
-    resumen_mapa = mapa.get("resumen") or {}
-    total_conex = int(resumen_mapa.get("total_conexiones") or 0)
-    conectadas = int(resumen_mapa.get("conectadas") or 0)
-    sin_consumidor = int(resumen_mapa.get("sin_consumidor") or 0)
-    sin_handler = int(resumen_mapa.get("sin_handler") or 0)
-    total_endpoints = int(resumen_mapa.get("total_endpoints_back") or 0)
-    total_sql = int(resumen_mapa.get("total_esquemas_sql") or 0)
-    if total_conex > 0:
-        base_back = round((conectadas / total_conex) * 80) + (10 if total_endpoints > 0 else 0) + (10 if total_sql > 0 else 0)
-    elif total_endpoints > 0:
-        base_back = 70 + (15 if total_sql > 0 else 0)
-    else:
-        base_back = 40
-    puntaje_back = max(0, min(100, base_back - min(20, sin_handler * 5)))
-
-    ui_res = auditor_ui_externa.ejecutar_auditoria_ui(ruta_app=ruta_objetivo)
-    checks_ui = ui_res.get("checks") or []
-    checks_ok = sum(1 for c in checks_ui if c.get("ok"))
-    tokens_actuales = tokens.cargar_tokens_personalizados()
-    fondo_actual = str(tokens_actuales.get("paleta_m13", {}).get("fondo_abismo") or "#0D043A")
-    texto_actual = str(tokens_actuales.get("contraste_questrade", {}).get("texto_sobre_oscuro") or "#FFFFFF")
-    try:
-        contraste_ok = bool(tokens.calcular_contraste_wcag(fondo_actual, texto_actual).get("aa_normal"))
-    except ValueError:
-        contraste_ok = False
-    base_ui = round((checks_ok / max(1, len(checks_ui))) * 85) if checks_ui else 50
-    puntaje_front = max(0, min(100, base_ui + (15 if contraste_ok else 0)))
-
-    diag = referentes_arquitectura.diagnosticar_estructura_proyecto(
-        ruta_app=ruta_objetivo,
-        patron_objetivo=datos.patron_objetivo,
+    alcance = _normalizar_alcance_puntaje(datos.alcance)
+    ruta_limpia = (datos.ruta_app or "").strip()
+    ruta_objetivo = ruta_limpia or None
+    ruta_resuelta = (
+        str(Path(ruta_limpia).expanduser().resolve())
+        if ruta_limpia
+        else str(rutas.RAIZ.resolve())
     )
-    puntaje_doc_est = int(diag["puntaje_documentacion_y_estructura"])
-    puntaje_global = round(0.35 * puntaje_back + 0.35 * puntaje_front + 0.30 * puntaje_doc_est)
 
+    puntaje_back: int | None = None
+    puntaje_front: int | None = None
+    puntaje_doc_est: int | None = None
+    desglose: dict[str, Any] = {}
     mejoras: list[dict[str, Any]] = []
-    if sin_handler > 0:
-        mejoras.append({
-            "eje": "back",
-            "titulo": f"Resolver {sin_handler} llamadas API sin handler backend",
-            "detalle": "Conecta o elimina llamadas frontend que apuntan a endpoints inexistentes.",
-            "impacto_puntos": min(20, sin_handler * 5),
-        })
-    if sin_consumidor > 0:
-        mejoras.append({
-            "eje": "back",
-            "titulo": f"Revisar {sin_consumidor} endpoints sin consumidor frontend",
-            "detalle": "Documenta o poda endpoints huerfanos detectados por Cartografia.",
-            "impacto_puntos": min(12, sin_consumidor * 2),
-        })
-    if total_sql == 0:
-        mejoras.append({
-            "eje": "back",
-            "titulo": "Agregar esquema SQL versionado",
-            "detalle": "No se detectaron archivos .sql en el proyecto.",
-            "impacto_puntos": 10,
-        })
-    for chk in checks_ui:
-        if not chk.get("ok"):
+    lineas_ia: list[str] = [
+        "# Scorecard de Proyecto",
+        f"- Ruta: {ruta_resuelta}",
+        f"- Alcance: {', '.join(alcance)}",
+        f"- Contexto visual: {datos.contexto_app}",
+    ]
+
+    if "back" in alcance:
+        mapa = cartografia.generar_mapa_proyecto(ruta_app=ruta_objetivo)
+        resumen_mapa = mapa.get("resumen") or {}
+        total_conex = int(resumen_mapa.get("total_conexiones") or 0)
+        conectadas = int(resumen_mapa.get("conectadas") or 0)
+        sin_consumidor = int(resumen_mapa.get("sin_consumidor") or 0)
+        sin_handler = int(resumen_mapa.get("sin_handler") or 0)
+        total_endpoints = int(resumen_mapa.get("total_endpoints_back") or 0)
+        total_sql = int(resumen_mapa.get("total_esquemas_sql") or 0)
+        if total_conex > 0:
+            base_back = (
+                round((conectadas / total_conex) * 80)
+                + (10 if total_endpoints > 0 else 0)
+                + (10 if total_sql > 0 else 0)
+            )
+        elif total_endpoints > 0:
+            base_back = 70 + (15 if total_sql > 0 else 0)
+        else:
+            base_back = 40
+        puntaje_back = max(0, min(100, base_back - min(20, sin_handler * 5)))
+        desglose["back"] = {
+            "puntaje": puntaje_back,
+            "total_endpoints_back": total_endpoints,
+            "conectadas": conectadas,
+            "sin_consumidor": sin_consumidor,
+            "sin_handler": sin_handler,
+            "total_esquemas_sql": total_sql,
+            "cartografia_resumen": resumen_mapa,
+        }
+        if sin_handler > 0:
+            mejoras.append({
+                "eje": "back",
+                "titulo": f"Resolver {sin_handler} llamadas API sin handler backend",
+                "detalle": "Conecta o elimina llamadas frontend que apuntan a endpoints inexistentes.",
+                "impacto_puntos": min(20, sin_handler * 5),
+            })
+        if sin_consumidor > 0:
+            mejoras.append({
+                "eje": "back",
+                "titulo": f"Revisar {sin_consumidor} endpoints sin consumidor frontend",
+                "detalle": "Documenta o poda endpoints huerfanos detectados por Cartografia.",
+                "impacto_puntos": min(12, sin_consumidor * 2),
+            })
+        if total_sql == 0:
+            mejoras.append({
+                "eje": "back",
+                "titulo": "Agregar esquema SQL versionado",
+                "detalle": "No se detectaron archivos .sql en el proyecto.",
+                "impacto_puntos": 10,
+            })
+
+    if "front" in alcance:
+        ui_res = auditor_ui_externa.ejecutar_auditoria_ui(ruta_app=ruta_objetivo)
+        checks_ui = ui_res.get("checks") or []
+        checks_ok = sum(1 for c in checks_ui if c.get("ok"))
+        tokens_actuales = tokens.cargar_tokens_personalizados()
+        fondo_actual = str(tokens_actuales.get("paleta_m13", {}).get("fondo_abismo") or "#0D043A")
+        texto_actual = str(tokens_actuales.get("contraste_questrade", {}).get("texto_sobre_oscuro") or "#FFFFFF")
+        try:
+            contraste_ok = bool(tokens.calcular_contraste_wcag(fondo_actual, texto_actual).get("aa_normal"))
+        except ValueError:
+            contraste_ok = False
+        base_ui = round((checks_ok / max(1, len(checks_ui))) * 85) if checks_ui else 50
+        puntaje_front = max(0, min(100, base_ui + (15 if contraste_ok else 0)))
+
+        analisis_app = inspector_app.analizar_app_automatico(ruta_limpia, usar_ia=False)
+        stack_app = [str(s) for s in (analisis_app.get("stack") or [])]
+        tipo_proyecto_app = inspector_app.clasificar_tipo_proyecto(stack_app)
+        contexto_efectivo = (
+            ingestor.normalizar_contexto_app(datos.contexto_app)
+            if datos.contexto_app.strip()
+            else "herramienta_dev"
+        )
+        diseno_recomendado = tokens.interpolar_diseno_optimo(
+            contexto_efectivo,
+            ingestor.listar_referentes(),
+            tokens_actuales,
+        )
+        diag_front = _construir_diagnostico_frontend(
+            analisis=analisis_app,
+            ui=ui_res,
+            diseno=diseno_recomendado,
+            tipo_proyecto=tipo_proyecto_app,
+            contexto_efectivo=contexto_efectivo,
+        )
+        desglose["front"] = {
+            "puntaje": puntaje_front,
+            "ok_auditoria": bool(ui_res.get("ok")),
+            "checks_ok": checks_ok,
+            "total_checks": len(checks_ui),
+            "contraste_wcag_ok": contraste_ok,
+            "componentes_recomendados": diag_front["componentes_recomendados"],
+            "diseno_recomendado": diseno_recomendado,
+        }
+        for chk in checks_ui:
+            if not chk.get("ok"):
+                mejoras.append({
+                    "eje": "front",
+                    "titulo": f"Corregir check UI '{chk.get('nombre')}'",
+                    "detalle": str(chk.get("detalle") or "Revisar auditoria tecnica de UI."),
+                    "impacto_puntos": 15,
+                })
+        if not contraste_ok:
             mejoras.append({
                 "eje": "front",
-                "titulo": f"Corregir check UI '{chk.get('nombre')}'",
-                "detalle": str(chk.get("detalle") or "Revisar auditoria tecnica de UI."),
+                "titulo": "Elevar contraste WCAG AA (>= 4.5) en tokens",
+                "detalle": f"El par {fondo_actual} / {texto_actual} no alcanza AA normal.",
                 "impacto_puntos": 15,
             })
-    if not contraste_ok:
-        mejoras.append({
-            "eje": "front",
-            "titulo": "Elevar contraste WCAG AA (>= 4.5) en tokens",
-            "detalle": f"El par {fondo_actual} / {texto_actual} no alcanza AA normal.",
-            "impacto_puntos": 15,
-        })
-    for sug in diag.get("movimientos_sugeridos", [])[:4]:
-        mejoras.append({
-            "eje": "documentacion_y_estructura",
-            "titulo": sug,
-            "detalle": f"Patron objetivo: {diag['patron_objetivo']}.",
-            "impacto_puntos": 10,
-        })
+
+    if "documentacion" in alcance:
+        diag = referentes_arquitectura.diagnosticar_estructura_proyecto(
+            ruta_app=ruta_objetivo,
+            patron_objetivo=datos.patron_objetivo,
+        )
+        ruta_resuelta = diag["ruta_app"]
+        puntaje_doc_est = int(diag["puntaje_documentacion_y_estructura"])
+        desglose["documentacion_y_estructura"] = {
+            "puntaje": puntaje_doc_est,
+            "puntaje_organizacion": diag["puntaje_organizacion"],
+            "puntaje_documentacion": diag["puntaje_documentacion"],
+            "patron_objetivo": diag["patron_objetivo"],
+            "carpetas_faltantes": diag["carpetas_faltantes"],
+            "documentacion_faltante": diag["documentacion_faltante"],
+            "movimientos_sugeridos": diag["movimientos_sugeridos"],
+        }
+        for sug in diag.get("movimientos_sugeridos", [])[:4]:
+            mejoras.append({
+                "eje": "documentacion_y_estructura",
+                "titulo": sug,
+                "detalle": f"Patron objetivo: {diag['patron_objetivo']}.",
+                "impacto_puntos": 10,
+            })
+
+    pesos = {"back": 0.35, "front": 0.35, "documentacion": 0.30}
+    puntajes_eje = {
+        "back": puntaje_back,
+        "front": puntaje_front,
+        "documentacion": puntaje_doc_est,
+    }
+    peso_total = sum(pesos[e] for e in alcance)
+    puntaje_global = round(
+        sum(pesos[e] * int(puntajes_eje[e] or 0) for e in alcance) / max(0.01, peso_total)
+    )
     mejoras.sort(key=lambda m: -int(m["impacto_puntos"]))
 
+    lineas_ia[1] = f"- Ruta: {ruta_resuelta}"
+    lineas_ia.append(f"- Puntaje global: {puntaje_global}/100")
+    if "back" in alcance and puntaje_back is not None:
+        b = desglose["back"]
+        lineas_ia.extend([
+            "",
+            f"## Back ({puntaje_back}/100)",
+            f"- Endpoints: {b['total_endpoints_back']} | Conectadas: {b['conectadas']} | Sin consumidor: {b['sin_consumidor']} | Sin handler: {b['sin_handler']} | SQL: {b['total_esquemas_sql']}",
+        ])
+    if "front" in alcance and puntaje_front is not None:
+        f = desglose["front"]
+        comp = f["componentes_recomendados"]
+        lineas_ia.extend([
+            "",
+            f"## Front ({puntaje_front}/100)",
+            f"- Checks UI: {f['checks_ok']}/{f['total_checks']} | Contraste WCAG AA: {'OK' if f['contraste_wcag_ok'] else 'Revisar'}",
+            f"- Componentes: {comp['usos_compartidos']} compartidos, {comp['total_crudas']} etiquetas crudas, {len(comp['duplicados'])} duplicados.",
+        ])
+    if "documentacion" in alcance and puntaje_doc_est is not None:
+        d = desglose["documentacion_y_estructura"]
+        lineas_ia.extend([
+            "",
+            f"## Documentacion y Estructura ({puntaje_doc_est}/100)",
+            f"- Patron objetivo: {d['patron_objetivo']} | Organizacion: {d['puntaje_organizacion']}/100 | Documentacion: {d['puntaje_documentacion']}/100",
+            f"- Carpetas faltantes: {', '.join(d['carpetas_faltantes']) or 'ninguna'}",
+            f"- Documentacion faltante: {', '.join(d['documentacion_faltante']) or 'ninguna'}",
+        ])
+
+    lineas_ia.extend(["", "## Mejoras priorizadas"])
+    if mejoras:
+        for idx, mej in enumerate(mejoras, start=1):
+            lineas_ia.append(
+                f"{idx}. [{mej['eje']} | +{mej['impacto_puntos']} pts] {mej['titulo']}: {mej['detalle']}"
+            )
+    else:
+        lineas_ia.append("1. Sin hallazgos criticos en los ejes analizados.")
+
     return {
-        "ruta_app": diag["ruta_app"],
+        "ruta_app": ruta_resuelta,
         "contexto_app": datos.contexto_app,
+        "alcance": alcance,
         "puntaje_global": puntaje_global,
         "puntaje_back": puntaje_back,
         "puntaje_front": puntaje_front,
         "puntaje_documentacion_y_estructura": puntaje_doc_est,
-        "desglose": {
-            "back": {
-                "puntaje": puntaje_back,
-                "total_endpoints_back": total_endpoints,
-                "conectadas": conectadas,
-                "sin_consumidor": sin_consumidor,
-                "sin_handler": sin_handler,
-                "total_esquemas_sql": total_sql,
-            },
-            "front": {
-                "puntaje": puntaje_front,
-                "ok_auditoria": bool(ui_res.get("ok")),
-                "checks_ok": checks_ok,
-                "total_checks": len(checks_ui),
-                "contraste_wcag_ok": contraste_ok,
-            },
-            "documentacion_y_estructura": {
-                "puntaje": puntaje_doc_est,
-                "puntaje_organizacion": diag["puntaje_organizacion"],
-                "puntaje_documentacion": diag["puntaje_documentacion"],
-                "patron_objetivo": diag["patron_objetivo"],
-                "carpetas_faltantes": diag["carpetas_faltantes"],
-                "documentacion_faltante": diag["documentacion_faltante"],
-                "movimientos_sugeridos": diag["movimientos_sugeridos"],
-            },
-        },
+        "desglose": desglose,
         "mejoras_priorizadas": mejoras,
+        "texto_para_ia": "\n".join(lineas_ia),
     }
 
 

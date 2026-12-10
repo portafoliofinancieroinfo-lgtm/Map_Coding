@@ -23,6 +23,8 @@ const TIPOS_PROYECTO: Array<{ id: TipoProyectoArquitectura; etiqueta: string }> 
   { id: "automatizacion_cli", etiqueta: "Automatización / CLI" },
 ];
 
+type FiltroTipoProyecto = TipoProyectoArquitectura | "todas";
+
 const ESCENARIOS: Array<{ id: EscenarioArquitectura; etiqueta: string }> = [
   { id: "equilibrado", etiqueta: "Equilibrado (recomendado)" },
   { id: "mvp_rapido", etiqueta: "MVP rápido" },
@@ -39,7 +41,7 @@ export function ReferentesArquitectura() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [tipoActivo, setTipoActivo] = useState<TipoProyectoArquitectura>("api_backend");
+  const [tipoActivo, setTipoActivo] = useState<FiltroTipoProyecto>("todas");
   const [escenario, setEscenario] = useState<EscenarioArquitectura>("equilibrado");
   const [comparacion, setComparacion] = useState<RespuestaCompararArquitecturas | null>(null);
   const [comparando, setComparando] = useState(false);
@@ -61,14 +63,15 @@ export function ReferentesArquitectura() {
   const [cuandoUsar, setCuandoUsar] = useState("");
   const [guardando, setGuardando] = useState(false);
 
-  async function cargarTodo(tipo: TipoProyectoArquitectura, esc: EscenarioArquitectura) {
+  async function cargarTodo(tipo: FiltroTipoProyecto, esc: EscenarioArquitectura) {
     setCargando(true);
     setComparando(true);
     setError(null);
+    const tipoComparar: TipoProyectoArquitectura = tipo === "todas" ? "api_backend" : tipo;
     try {
       const [resLista, resComp] = await Promise.all([
         listarReferentesArquitectura(),
-        compararArquitecturasCodigo(tipo, esc),
+        compararArquitecturasCodigo(tipoComparar, esc),
       ]);
       if (resLista.ok) setReferentes(resLista.datos);
       else setError(resLista.error);
@@ -137,7 +140,10 @@ export function ReferentesArquitectura() {
     await cargarTodo(tipoActivo, escenario);
   }
 
-  const tarjetasVisibles = referentes.filter((r) => r.tipo_proyecto === tipoActivo);
+  const tarjetasVisibles =
+    tipoActivo === "todas"
+      ? referentes
+      : referentes.filter((r) => r.tipo_proyecto === tipoActivo);
 
   async function manejarDiagnosticarEstructura() {
     const patronObjetivo =
@@ -168,6 +174,14 @@ export function ReferentesArquitectura() {
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div className="grupo-chips">
+            <button
+              type="button"
+              className={`chip-formato ${tipoActivo === "todas" ? "activo" : ""}`}
+              onClick={() => setTipoActivo("todas")}
+            >
+              <Layers size={13} />
+              <span>Todas ({referentes.length})</span>
+            </button>
             {TIPOS_PROYECTO.map((t) => (
               <button
                 key={t.id}
@@ -308,9 +322,14 @@ export function ReferentesArquitectura() {
                   className="ref-tarjeta"
                   style={{ borderColor: esRecomendada ? "#F9AFED" : undefined }}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                     <span className="etiqueta-item">{etiquetaTipo(ref.tipo_proyecto)}</span>
-                    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                    <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                      {ref.scorecard && (
+                        <span className="etiqueta-item">
+                          Scorecard: {ref.scorecard.puntaje_base}/100
+                        </span>
+                      )}
                       {esRecomendada && <span className="etiqueta-item">Recomendada</span>}
                       {!ref.es_base && (
                         <button
@@ -389,6 +408,40 @@ export function ReferentesArquitectura() {
                           <li key={i}>{d}</li>
                         ))}
                       </ul>
+                    </div>
+                  )}
+
+                  {ref.scorecard && ref.scorecard.criterios.length > 0 && (
+                    <div>
+                      <span className="campo-etiqueta">Criterios del Scorecard</span>
+                      <ul style={{ margin: "4px 0 0 18px", padding: 0, fontSize: 12 }}>
+                        {ref.scorecard.criterios.map((c, i) => (
+                          <li key={i}>{c}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {ref.interconexiones && (
+                    <div>
+                      <span className="campo-etiqueta">Interconexiones</span>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 3, marginTop: 4, fontSize: 12 }}>
+                        {ref.interconexiones.front && (
+                          <span className="ayuda-campo" style={{ margin: 0 }}>
+                            <strong>Front:</strong> {ref.interconexiones.front}
+                          </span>
+                        )}
+                        {ref.interconexiones.back && (
+                          <span className="ayuda-campo" style={{ margin: 0 }}>
+                            <strong>Back:</strong> {ref.interconexiones.back}
+                          </span>
+                        )}
+                        {ref.interconexiones.documentacion && (
+                          <span className="ayuda-campo" style={{ margin: 0 }}>
+                            <strong>Documentación:</strong> {ref.interconexiones.documentacion}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   )}
 

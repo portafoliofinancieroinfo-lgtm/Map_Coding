@@ -1091,3 +1091,226 @@ def test_contexto_app_referentes_y_diseno_optimo(tmp_path: Path, monkeypatch) ->
         assert cliente.delete(f"/api/referentes/{ref_id}").status_code == 404
 
 
+def test_referente_auto_extraer_local_y_resiliencia_error(tmp_path: Path, monkeypatch) -> None:
+    """POST /api/referentes con auto_extraer=True extrae en 1 paso y tolera fallos de red/Cloudflare."""
+    from Modulos.Referentes import ingestor
+
+    carpeta = tmp_path / "ref_auto"
+    carpeta.mkdir()
+    (carpeta / "index.html").write_text(
+        "<!doctype html><html><body><header><h1>Auto</h1></header><main><button>Accion</button></main></body></html>",
+        encoding="utf-8",
+    )
+    (carpeta / "styles.css").write_text(
+        ":root { --bg: #0D043A; --pri: #206FE3; } body { font-family: 'Inter', sans-serif; display: grid; }",
+        encoding="utf-8",
+    )
+    (carpeta / "app.js").write_text("console.log('auto');", encoding="utf-8")
+
+    with TestClient(app) as cliente:
+        r_ok = cliente.post(
+            "/api/referentes",
+            json={"nombre": "Ref Auto Local", "origen": str(carpeta), "tipo": "local", "auto_extraer": True},
+        )
+        assert r_ok.status_code == 201
+        cuerpo = r_ok.json()
+        assert cuerpo["referente"]["estado"] == "analizado"
+        assert cuerpo["template_extraido"] is not None
+        assert cuerpo["template_extraido"]["nombre"] == "Ref Auto Local"
+        assert "Auto" in cuerpo["template_extraido"]["html"]
+        assert cuerpo["aviso_extraccion"] is None
+
+        templates = cliente.get("/api/templates-extraidos").json()["templates"]
+        assert any(t["id"] == cuerpo["template_extraido"]["id"] for t in templates)
+
+        def fallo_cloudflare(*_args, **_kwargs):
+            raise RuntimeError("Sitio protegido por Cloudflare")
+
+        monkeypatch.setattr(ingestor, "analizar_referente", fallo_cloudflare)
+        monkeypatch.setattr(ingestor, "extraer_y_guardar_template", fallo_cloudflare)
+
+        r_resiliente = cliente.post(
+            "/api/referentes",
+            json={"nombre": "Ref Bloqueado", "origen": "https://ejemplo-protegido.com", "tipo": "url"},
+        )
+        assert r_resiliente.status_code == 201
+        cuerpo_err = r_resiliente.json()
+        assert cuerpo_err["referente"]["nombre"] == "Ref Bloqueado"
+        assert cuerpo_err["template_extraido"] is None
+        assert cuerpo_err["aviso_extraccion"] is not None
+        assert "Cloudflare" in cuerpo_err["aviso_extraccion"]
+
+
+def test_analizar_aplicacion_frontend_django_react(tmp_path: Path) -> None:
+    """POST /api/frontend/analizar-aplicacion diagnostica un mini proyecto Django/React."""
+    app_dir = tmp_path / "mini_django_react"
+    front_src = app_dir / "frontend" / "src"
+    front_src.mkdir(parents=True)
+    (app_dir / "manage.py").write_text("print('django')", encoding="utf-8")
+    (app_dir / "requirements.txt").write_text("django>=5.0\n", encoding="utf-8")
+    (app_dir / "frontend" / "package.json").write_text(
+        '{"name": "mini-ui", "dependencies": {"react": "^19.0.0", "vite": "^6.0.0"}}',
+        encoding="utf-8",
+    )
+    (front_src / "styles.css").write_text(
+        ".clase-sin-uso { color: #ff0000; }\n.activa { display: flex; }\n",
+        encoding="utf-8",
+    )
+    (front_src / "App.tsx").write_text(
+        "export function App() { return <div className='activa'><button>Enviar</button><input /></div>; }\n",
+        encoding="utf-8",
+    )
+
+    with TestClient(app) as cliente:
+        resp = cliente.post(
+            "/api/frontend/analizar-aplicacion",
+            json={"ruta_app": str(app_dir)},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["ok"] is True
+        assert data["nombre_app"] == "mini_django_react"
+        assert data["tipo_proyecto"] == "fullstack_local"
+        assert data["contexto_app"] == "saas_dashboard"
+        assert isinstance(data["que_debes_hacer"], list) and len(data["que_debes_hacer"]) >= 1
+        assert all({"prioridad", "titulo", "detalle"} <= set(a.keys()) for a in data["que_debes_hacer"])
+        comp = data["componentes_recomendados"]
+        assert comp["total_crudas"] >= 2
+        assert comp["etiquetas_crudas"]["button"] >= 1
+        assert comp["etiquetas_crudas"]["input"] >= 1
+        assert isinstance(comp["sugerencias"], list) and len(comp["sugerencias"]) >= 1
+        assert data["diseno_recomendado"]["paleta_optima"]["contraste_oscuro_wcag"] >= 4.5
+        assert "mini_django_react" in data["texto_para_ia"]
+
+
+def test_scorecard_interconexiones_y_puntaje_por_alcance(tmp_path: Path, monkeypatch) -> None:
+    """Valida scorecard/interconexiones en referentes y puntaje-proyecto por alcance."""
+    db_temporal = tmp_path / "test_scorecard_alcance.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    monkeypatch.setattr(rutas, "DATOS", tmp_path / "Datos")
+    base_datos.inicializar_bd(db_temporal)
+
+    proyecto = tmp_path / "app_alcance"
+    (proyecto / "Api").mkdir(parents=True)
+    (proyecto / "Modulos" / "Demo").mkdir(parents=True)
+    (proyecto / "Backend").mkdir(parents=True)
+    (proyecto / "Ui" / "Src").mkdir(parents=True)
+    (proyecto / "Api" / "servidor.py").write_text(
+        "@app.get('/api/demo')\ndef demo(): return {'ok': True}\n",
+        encoding="utf-8",
+    )
+    (proyecto / "Ui" / "Src" / "App.tsx").write_text(
+        "export function App() { return <main><button>Demo</button></main>; }\n",
+        encoding="utf-8",
+    )
+
+    repo_web = tmp_path / "ref_web_score"
+    repo_web.mkdir()
+    (repo_web / "styles.css").write_text(
+        ":root { --bg: #0B1220; --pri: #3B82F6; }\n"
+        "body { font-family: 'Inter', sans-serif; display: grid; }\n",
+        encoding="utf-8",
+    )
+
+    with TestClient(app) as cliente:
+        r_ref_web = cliente.post(
+            "/api/referentes",
+            json={
+                "nombre": "Ref Web Score",
+                "origen": str(repo_web),
+                "tipo": "local",
+                "etiquetas": ["dashboard"],
+                "contexto_app": "saas_dashboard",
+            },
+        )
+        assert r_ref_web.status_code == 201
+        ref_id = r_ref_web.json()["referente"]["id"]
+        cliente.post(f"/api/referentes/{ref_id}/analizar")
+
+        refs_web = cliente.get("/api/referentes").json()["referentes"]
+        assert refs_web
+        for ref in refs_web:
+            sc = ref["scorecard"]
+            assert isinstance(sc["puntaje"], int) and 0 <= sc["puntaje"] <= 100
+            assert sc["criterios"] and all({"nombre", "ok"} <= set(c.keys()) for c in sc["criterios"])
+            assert {"front", "back", "documentacion"} <= set(sc["interconexiones"].keys())
+
+        refs_arq = cliente.get("/api/codigo/referentes-arquitectura").json()["referentes"]
+        assert refs_arq
+        for arq in refs_arq:
+            assert {"puntaje_base", "criterios", "ideal_para"} <= set(arq["scorecard"].keys())
+            assert {"front", "back", "documentacion"} <= set(arq["interconexiones"].keys())
+
+        r_arq_nueva = cliente.post(
+            "/api/codigo/referentes-arquitectura",
+            json={
+                "nombre": "Eventos Modulares",
+                "tipo_proyecto": "api_backend",
+                "patron": "event_modular",
+                "estructura": ["events/", "handlers/"],
+                "capas": ["Eventos", "Handlers"],
+                "patrones": ["Pub/Sub"],
+            },
+        )
+        assert r_arq_nueva.status_code == 201
+        arq_creada = r_arq_nueva.json()["referente"]
+        assert {"puntaje_base", "criterios", "ideal_para"} <= set(arq_creada["scorecard"].keys())
+        assert {"front", "back", "documentacion"} <= set(arq_creada["interconexiones"].keys())
+        r_arq_del = cliente.delete(f"/api/codigo/referentes-arquitectura/{arq_creada['id']}")
+        assert r_arq_del.status_code == 200
+        assert "scorecard" in r_arq_del.json() and "interconexiones" in r_arq_del.json()
+
+        estandares = cliente.get("/api/codigo/estandares-documentacion").json()["estandares"]
+        assert estandares
+        for est in estandares:
+            assert {"puntaje_referencia", "criterios", "impacto_si_falta"} <= set(est["scorecard"].keys())
+            assert {"front", "back"} <= set(est["interconexiones"].keys())
+
+        r_front = cliente.post(
+            "/api/codigo/puntaje-proyecto",
+            json={
+                "ruta_app": str(proyecto),
+                "contexto_app": "saas_dashboard",
+                "alcance": ["front"],
+            },
+        )
+        assert r_front.status_code == 200
+        front_data = r_front.json()
+        assert front_data["alcance"] == ["front"]
+        assert front_data["puntaje_front"] == front_data["puntaje_global"]
+        assert front_data["puntaje_back"] is None
+        assert front_data["puntaje_documentacion_y_estructura"] is None
+        assert set(front_data["desglose"].keys()) == {"front"}
+        assert "componentes_recomendados" in front_data["desglose"]["front"]
+        assert "diseno_recomendado" in front_data["desglose"]["front"]
+        assert all(m["eje"] == "front" for m in front_data["mejoras_priorizadas"])
+        assert "# Scorecard de Proyecto" in front_data["texto_para_ia"]
+
+        r_todo = cliente.post(
+            "/api/codigo/puntaje-proyecto",
+            json={
+                "ruta_app": str(proyecto),
+                "patron_objetivo": "monolito_modular",
+                "contexto_app": "saas_dashboard",
+                "alcance": ["documentacion", "front", "back"],
+            },
+        )
+        assert r_todo.status_code == 200
+        todo = r_todo.json()
+        assert todo["alcance"] == ["documentacion", "front", "back"]
+        assert set(todo["desglose"].keys()) == {"back", "front", "documentacion_y_estructura"}
+        assert "cartografia_resumen" in todo["desglose"]["back"]
+        assert "componentes_recomendados" in todo["desglose"]["front"]
+        assert "diseno_recomendado" in todo["desglose"]["front"]
+        assert {"carpetas_faltantes", "documentacion_faltante", "movimientos_sugeridos"} <= set(
+            todo["desglose"]["documentacion_y_estructura"].keys()
+        )
+        impactos = [m["impacto_puntos"] for m in todo["mejoras_priorizadas"]]
+        assert impactos == sorted(impactos, reverse=True)
+        assert "## Back" in todo["texto_para_ia"]
+        assert "## Front" in todo["texto_para_ia"]
+        assert "## Documentacion y Estructura" in todo["texto_para_ia"]
+
+
+
+

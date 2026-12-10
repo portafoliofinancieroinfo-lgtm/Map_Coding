@@ -35,23 +35,3 @@
 .ref-boton-icono:disabled { opacity: 0.55; cursor: not-allowed; }
 .ref-boton-icono.favorito-activo { border-color: rgba(250, 204, 21, 0.55); background: rgba(250, 204, 21, 0.14); color: #facc15; }
 .ref-boton-icono.peligro:hover:not(:disabled) { border-color: rgba(248, 113, 113, 0.6); color: #fca5a5; background: rgba(239, 68, 68, 0.14); }
-
-.analizar-app-panel { display: flex; flex-direction: column; gap: 16px; }
-.analizar-app-formulario { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--radio-control); border: var(--borde-oscuro); background: rgba(13, 4, 58, 0.35); }
-.analizar-app-ruta-fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.analizar-app-ruta-fila .campo-entrada { flex: 1 1 280px; }
-.analizar-app-controles { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; }
-.analizar-app-resumen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: var(--radio-control); border: var(--borde-oscuro); background: rgba(13, 4, 58, 0.35); }
-.analizar-app-bloques { display: flex; flex-direction: column; gap: 14px; }
-.analizar-app-bloque { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: var(--radio-control); border: var(--borde-oscuro); background: rgba(13, 4, 58, 0.28); }
-.analizar-app-bloque h3 { margin: 0; font-size: 16px; }
-.analizar-tarea-lista { display: flex; flex-direction: column; gap: 8px; }
-.analizar-tarea-item { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--radio-control); border: var(--borde-oscuro); background: rgba(255, 255, 255, 0.02); }
-.analizar-tarea-cabecera { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.analizar-prioridad-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-.analizar-prioridad-badge.alta { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
-.analizar-prioridad-badge.media { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
-.analizar-prioridad-badge.baja { background: rgba(59, 130, 246, 0.18); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4); }
-.analizar-paleta-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; }
-.analizar-paleta-item { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: var(--radio-control); border: var(--borde-oscuro); background: rgba(255, 255, 255, 0.02); }
-.analizar-subgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }

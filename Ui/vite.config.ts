@@ -34,6 +34,10 @@ function manualChunks(id: string): string | undefined {
     return "modulo-documentacion";
   }
 
+  if (ruta.includes("/Src/Modulos/Analisis/")) {
+    return "modulo-analisis";
+  }
+
   return undefined;
 }
 

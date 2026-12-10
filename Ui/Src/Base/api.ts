@@ -169,6 +169,15 @@ function normalizarReferente(crudo: Record<string, unknown>): ReferenteWeb {
         ? `ADN extraido de ${resumen.archivos_escaneados} archivo(s).`
         : "";
 
+  const scorecard =
+    crudo.scorecard && typeof crudo.scorecard === "object"
+      ? (crudo.scorecard as ReferenteWeb["scorecard"])
+      : undefined;
+  const interconexiones =
+    crudo.interconexiones && typeof crudo.interconexiones === "object"
+      ? (crudo.interconexiones as ReferenteWeb["interconexiones"])
+      : scorecard?.interconexiones;
+
   return {
     id: typeof crudo.id === "number" ? crudo.id : 0,
     nombre: typeof crudo.nombre === "string" ? crudo.nombre : "Referente",
@@ -184,6 +193,8 @@ function normalizarReferente(crudo: Record<string, unknown>): ReferenteWeb {
     patrones,
     resumen_ia,
     resumen,
+    scorecard,
+    interconexiones,
     creado_en: typeof crudo.creado_en === "string" ? crudo.creado_en : undefined,
     actualizado_en:
       typeof crudo.actualizado_en === "string" ? crudo.actualizado_en : undefined,
@@ -638,6 +649,7 @@ export function obtenerPuntajeProyecto(
       ? { patron_objetivo: datos.patron_objetivo.trim() }
       : {}),
     ...(datos.contexto_app?.trim() ? { contexto_app: datos.contexto_app.trim() } : {}),
+    ...(datos.alcance && datos.alcance.length > 0 ? { alcance: datos.alcance } : {}),
   });
 }
 

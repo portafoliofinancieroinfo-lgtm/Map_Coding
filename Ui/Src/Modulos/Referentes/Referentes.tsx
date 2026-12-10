@@ -1,10 +1,7 @@
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   ArrowLeft,
-  Check,
-  Copy,
   ExternalLink,
-  FolderOpen,
   LayoutTemplate,
   Loader2,
   Plus,
@@ -13,17 +10,14 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import {
-  analizarAplicacionFrontend,
-  elegirCarpetaSistema,
-  type RespuestaGenerarPlantillaReferente,
-  type ResultadoApi,
+import type {
+  RespuestaGenerarPlantillaReferente,
+  ResultadoApi,
 } from "../../Base/api";
 import { Avanzado, Aviso, Ayuda } from "../../Base/componentes";
 import type {
   ContextoAppDiseno,
   ReferenteWeb,
-  RespuestaAnalizarAplicacionFrontend,
   TipoReferente,
 } from "../../Base/tipos";
 import { ComponentesUi } from "../Frontend/ComponentesUi";
@@ -32,7 +26,6 @@ import { TemplatesExtraidas } from "../Frontend/TemplatesExtraidas";
 import { TokensUi } from "../Frontend/TokensUi";
 import "./referentes.css";
 
-type TabFront = "referencias" | "analizar";
 type TabDetalle = "resumen" | "templates" | "tokens" | "componentes" | "landings";
 
 const PESTANAS_DETALLE: Array<{ id: TabDetalle; etiqueta: string }> = [
@@ -145,7 +138,6 @@ export function Referentes({
 }: PropsReferentes) {
   const [modalAbierto, setModalAbierto] = useState(false);
   const [referenteActivoId, setReferenteActivoId] = useState<number | null>(null);
-  const [tabFront, setTabFront] = useState<TabFront>("referencias");
   const [tabDetalle, setTabDetalle] = useState<TabDetalle>("resumen");
 
   const [nombre, setNombre] = useState("");
@@ -163,15 +155,6 @@ export function Referentes({
   const [estadoPlantillaPorId, setEstadoPlantillaPorId] = useState<
     Record<number, EstadoPlantillaTarjeta>
   >({});
-
-  const [rutaApp, setRutaApp] = useState("");
-  const [contextoAppAnalisis, setContextoAppAnalisis] = useState("");
-  const [eligiendoCarpeta, setEligiendoCarpeta] = useState(false);
-  const [analizandoApp, setAnalizandoApp] = useState(false);
-  const [errorAnalisisApp, setErrorAnalisisApp] = useState<string | null>(null);
-  const [resultadoAnalisisApp, setResultadoAnalisisApp] =
-    useState<RespuestaAnalizarAplicacionFrontend | null>(null);
-  const [copiadoIa, setCopiadoIa] = useState(false);
 
   function abrirModal() {
     setErrorRegistro(null);
@@ -223,54 +206,6 @@ export function Referentes({
       setModalAbierto(false);
     } finally {
       setEnviando(false);
-    }
-  }
-
-  async function manejarElegirCarpeta() {
-    setEligiendoCarpeta(true);
-    setErrorAnalisisApp(null);
-    try {
-      const res = await elegirCarpetaSistema(rutaApp);
-      if (!res.ok) {
-        setErrorAnalisisApp(res.error);
-        return;
-      }
-      if (!res.datos.cancelado && res.datos.ruta) {
-        setRutaApp(res.datos.ruta);
-      }
-    } finally {
-      setEligiendoCarpeta(false);
-    }
-  }
-
-  async function manejarAnalizarAplicacion(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    setAnalizandoApp(true);
-    setErrorAnalisisApp(null);
-    setCopiadoIa(false);
-    try {
-      const res = await analizarAplicacionFrontend({
-        ruta_app: rutaApp,
-        contexto_app: contextoAppAnalisis,
-      });
-      if (!res.ok) {
-        setErrorAnalisisApp(res.error);
-        return;
-      }
-      setResultadoAnalisisApp(res.datos);
-    } finally {
-      setAnalizandoApp(false);
-    }
-  }
-
-  async function manejarCopiarAnalisisIa() {
-    if (!resultadoAnalisisApp?.texto_para_ia) return;
-    try {
-      await navigator.clipboard.writeText(resultadoAnalisisApp.texto_para_ia);
-      setCopiadoIa(true);
-      window.setTimeout(() => setCopiadoIa(false), 2500);
-    } catch {
-      setErrorAnalisisApp("No se pudo copiar al portapapeles.");
     }
   }
 
@@ -413,6 +348,11 @@ export function Referentes({
                     <span className="etiqueta-item">
                       {etiquetaContexto(referenteActivo.contexto_app)}
                     </span>
+                    {referenteActivo.scorecard && (
+                      <span className="etiqueta-item">
+                        Scorecard: {referenteActivo.scorecard.puntaje}/100
+                      </span>
+                    )}
                   </div>
                   {esUrl ? (
                     <a
@@ -519,6 +459,51 @@ export function Referentes({
                     <p className="ayuda-campo" style={{ margin: 0 }}>
                       {referenteActivo.resumen_ia}
                     </p>
+                  )}
+
+                  {(referenteActivo.scorecard || referenteActivo.interconexiones) && (
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 10 }}>
+                      {referenteActivo.scorecard && (
+                        <div className="ref-tarjeta" style={{ padding: 12, gap: 6 }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <strong style={{ fontSize: 13 }}>Scorecard del referente</strong>
+                            <span className="etiqueta-item">{referenteActivo.scorecard.puntaje}/100</span>
+                          </div>
+                          {referenteActivo.scorecard.criterios.length > 0 && (
+                            <div className="etiqueta-lista">
+                              {referenteActivo.scorecard.criterios.map((crit, idx) => (
+                                <span key={idx} className="etiqueta-item">
+                                  {crit.ok ? "✓" : "○"} {crit.nombre}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      {(referenteActivo.interconexiones ?? referenteActivo.scorecard?.interconexiones) && (
+                        <div className="ref-tarjeta" style={{ padding: 12, gap: 6 }}>
+                          <strong style={{ fontSize: 13 }}>Interconexiones Back / Docs</strong>
+                          {(referenteActivo.interconexiones ?? referenteActivo.scorecard?.interconexiones)?.front && (
+                            <p className="ayuda-campo" style={{ margin: 0 }}>
+                              <strong>Front:</strong>{" "}
+                              {(referenteActivo.interconexiones ?? referenteActivo.scorecard?.interconexiones)?.front}
+                            </p>
+                          )}
+                          {(referenteActivo.interconexiones ?? referenteActivo.scorecard?.interconexiones)?.back && (
+                            <p className="ayuda-campo" style={{ margin: 0 }}>
+                              <strong>Back:</strong>{" "}
+                              {(referenteActivo.interconexiones ?? referenteActivo.scorecard?.interconexiones)?.back}
+                            </p>
+                          )}
+                          {(referenteActivo.interconexiones ?? referenteActivo.scorecard?.interconexiones)?.documentacion && (
+                            <p className="ayuda-campo" style={{ margin: 0 }}>
+                              <strong>Documentación:</strong>{" "}
+                              {(referenteActivo.interconexiones ?? referenteActivo.scorecard?.interconexiones)?.documentacion}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {etiquetas.length > 0 && (
@@ -630,106 +615,90 @@ export function Referentes({
         })()
       ) : (
         <>
-          <div className="grupo-chips" role="tablist" aria-label="Secciones de Front">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tabFront === "referencias"}
-              className={`chip-formato ${tabFront === "referencias" ? "activo" : ""}`}
-              onClick={() => setTabFront("referencias")}
-            >
-              Referencias ({referentes.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tabFront === "analizar"}
-              className={`chip-formato ${tabFront === "analizar" ? "activo" : ""}`}
-              onClick={() => setTabFront("analizar")}
-            >
-              Analizar aplicación
-            </button>
-          </div>
+          {error && (
+            <div className="aviso aviso-alerta" role="alert">
+              No se pudieron cargar tus enlaces: {error}. Recarga la página e inténtalo de nuevo.
+            </div>
+          )}
 
-          {tabFront === "referencias" && (
-            <>
-              {error && (
-                <div className="aviso aviso-alerta" role="alert">
-                  No se pudieron cargar tus enlaces: {error}. Recarga la página e inténtalo de nuevo.
-                </div>
-              )}
+          {avisoExtraccion && <Aviso tipo="info">{avisoExtraccion}</Aviso>}
 
-              {avisoExtraccion && <Aviso tipo="info">{avisoExtraccion}</Aviso>}
+          {cargando ? (
+            <Aviso tipo="info">Cargando tus enlaces… un momento.</Aviso>
+          ) : (
+            <div className="ref-grid">
+              <button
+                type="button"
+                className="ref-tarjeta ref-card-agregar"
+                onClick={abrirModal}
+              >
+                <Plus size={36} />
+                <span>Añadir referente</span>
+              </button>
 
-              {cargando ? (
-                <Aviso tipo="info">Cargando tus enlaces… un momento.</Aviso>
-              ) : (
-                <div className="ref-grid">
-                  <button
-                    type="button"
-                    className="ref-tarjeta ref-card-agregar"
-                    onClick={abrirModal}
+              {referentes.map((ref) => {
+                const {
+                  colores,
+                  fuentes,
+                  patrones,
+                  etiquetas,
+                  falloAnalisis,
+                  hayError,
+                  analizado,
+                  esUrl,
+                  resumen,
+                } = obtenerMetricasReferente(ref, errorAnalisisPorId);
+                const guardando = guardandoId === ref.id;
+                const eliminando = eliminandoId === ref.id;
+
+                return (
+                  <article
+                    key={ref.id}
+                    className="ref-tarjeta ref-tarjeta-interactiva"
+                    tabIndex={0}
+                    onClick={() => abrirDetalle(ref.id)}
+                    onKeyDown={(evento) => manejarTeclaTarjeta(evento, ref.id)}
                   >
-                    <Plus size={36} />
-                    <span>Añadir referente</span>
-                  </button>
-
-                  {referentes.map((ref) => {
-                    const {
-                      colores,
-                      fuentes,
-                      patrones,
-                      etiquetas,
-                      falloAnalisis,
-                      hayError,
-                      analizado,
-                      esUrl,
-                      resumen,
-                    } = obtenerMetricasReferente(ref, errorAnalisisPorId);
-                    const guardando = guardandoId === ref.id;
-                    const eliminando = eliminandoId === ref.id;
-
-                    return (
-                      <article
-                        key={ref.id}
-                        className="ref-tarjeta ref-tarjeta-interactiva"
-                        tabIndex={0}
-                        onClick={() => abrirDetalle(ref.id)}
-                        onKeyDown={(evento) => manejarTeclaTarjeta(evento, ref.id)}
-                      >
-                        <div className="ref-captura">
-                          {ref.captura_url ? (
-                            <img src={ref.captura_url} alt={`Captura de ${ref.nombre}`} />
-                          ) : colores.length > 0 ? (
-                            <div className="ref-captura-paleta" aria-label="Paleta del referente">
-                              {colores.slice(0, 5).map((hex, i) => (
-                                <span
-                                  key={`${hex}-${i}`}
-                                  style={{ backgroundColor: hex }}
-                                  title={hex}
-                                />
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="ayuda-campo">Sin captura aún</span>
-                          )}
+                    <div className="ref-captura">
+                      {ref.captura_url ? (
+                        <img src={ref.captura_url} alt={`Captura de ${ref.nombre}`} />
+                      ) : colores.length > 0 ? (
+                        <div className="ref-captura-paleta" aria-label="Paleta del referente">
+                          {colores.slice(0, 5).map((hex, i) => (
+                            <span
+                              key={`${hex}-${i}`}
+                              style={{ backgroundColor: hex }}
+                              title={hex}
+                            />
+                          ))}
                         </div>
+                      ) : (
+                        <span className="ayuda-campo">Sin captura aún</span>
+                      )}
+                    </div>
 
-                        <div>
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "space-between",
-                              gap: 8,
-                              flexWrap: "wrap",
-                            }}
-                          >
-                            <h3 style={{ margin: 0, fontSize: "16px" }}>{ref.nombre}</h3>
+                    <div>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 8,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <h3 style={{ margin: 0, fontSize: "16px" }}>{ref.nombre}</h3>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                          {ref.scorecard && (
                             <span className="etiqueta-item">
-                              {etiquetaContexto(ref.contexto_app)}
+                              {ref.scorecard.puntaje}/100
                             </span>
-                          </div>
+                          )}
+                          <span className="etiqueta-item">
+                            {etiquetaContexto(ref.contexto_app)}
+                          </span>
+                        </div>
+                      </div>
                           {esUrl ? (
                             <a
                               href={ref.origen}
@@ -845,359 +814,6 @@ export function Referentes({
                   })}
                 </div>
               )}
-            </>
-          )}
-
-          {tabFront === "analizar" && (
-            <section className="analizar-app-panel" aria-label="Analizar aplicación">
-              <form className="analizar-app-formulario" onSubmit={manejarAnalizarAplicacion}>
-                <div className="campo-grupo">
-                  <label className="campo-etiqueta" htmlFor="analizar-ruta-app">
-                    Carpeta de la aplicación (opcional si analizas el proyecto actual)
-                  </label>
-                  <div className="analizar-app-ruta-fila">
-                    <input
-                      id="analizar-ruta-app"
-                      className="campo-entrada"
-                      placeholder="C:\Proyectos\MiAplicacion"
-                      value={rutaApp}
-                      onChange={(evento) => setRutaApp(evento.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="boton-secundario"
-                      disabled={eligiendoCarpeta || analizandoApp}
-                      onClick={() => void manejarElegirCarpeta()}
-                    >
-                      {eligiendoCarpeta ? (
-                        <Loader2 size={14} className="icono-girando" />
-                      ) : (
-                        <FolderOpen size={14} />
-                      )}
-                      <span>Elegir carpeta</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="analizar-app-controles">
-                  <div className="campo-grupo" style={{ minWidth: 240, flex: "0 1 320px" }}>
-                    <label className="campo-etiqueta" htmlFor="analizar-contexto-app">
-                      Contexto de diseño (opcional)
-                    </label>
-                    <select
-                      id="analizar-contexto-app"
-                      className="campo-select"
-                      value={contextoAppAnalisis}
-                      disabled={analizandoApp}
-                      onChange={(evento) => setContextoAppAnalisis(evento.target.value)}
-                    >
-                      <option value="">Automático (detectar)</option>
-                      {CONTEXTOS_APP.map((ctx) => (
-                        <option key={ctx.id} value={ctx.id}>
-                          {ctx.etiqueta}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="boton-primario"
-                    disabled={analizandoApp}
-                  >
-                    {analizandoApp ? (
-                      <Loader2 size={14} className="icono-girando" />
-                    ) : (
-                      <Sparkles size={14} />
-                    )}
-                    <span>{analizandoApp ? "Analizando…" : "Analizar aplicación"}</span>
-                  </button>
-                </div>
-              </form>
-
-              {errorAnalisisApp && (
-                <div className="aviso aviso-alerta" role="alert">
-                  {errorAnalisisApp}
-                </div>
-              )}
-
-              {resultadoAnalisisApp && (
-                <>
-                  <div className="analizar-app-resumen">
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                        <h2 style={{ margin: 0, fontSize: "18px" }}>
-                          {resultadoAnalisisApp.nombre_app}
-                        </h2>
-                        <span className="etiqueta-item">{resultadoAnalisisApp.tipo_proyecto}</span>
-                        <span className="etiqueta-item">
-                          {etiquetaContexto(resultadoAnalisisApp.contexto_app)}
-                        </span>
-                      </div>
-                      <p className="ayuda-campo" style={{ margin: 0, wordBreak: "break-all" }}>
-                        {resultadoAnalisisApp.ruta_app}
-                      </p>
-                      {resultadoAnalisisApp.stack.length > 0 && (
-                        <div className="etiqueta-lista">
-                          {resultadoAnalisisApp.stack.map((tech) => (
-                            <span key={tech} className="etiqueta-item">
-                              {tech}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      className="boton-primario"
-                      onClick={() => void manejarCopiarAnalisisIa()}
-                    >
-                      {copiadoIa ? <Check size={14} /> : <Copy size={14} />}
-                      <span>{copiadoIa ? "¡Copiado para IA!" : "Copiar análisis para IA"}</span>
-                    </button>
-                  </div>
-
-                  <div className="analizar-app-bloques">
-                    <article className="analizar-app-bloque">
-                      <h3>Qué debes hacer</h3>
-                      {resultadoAnalisisApp.que_debes_hacer.length === 0 ? (
-                        <Aviso tipo="exito">
-                          No se detectaron acciones prioritarias pendientes.
-                        </Aviso>
-                      ) : (
-                        <div className="analizar-tarea-lista">
-                          {resultadoAnalisisApp.que_debes_hacer.map((item, idx) => (
-                            <div key={`${item.titulo}-${idx}`} className="analizar-tarea-item">
-                              <div className="analizar-tarea-cabecera">
-                                <span className={`analizar-prioridad-badge ${item.prioridad}`}>
-                                  {item.prioridad}
-                                </span>
-                                <strong>{item.titulo}</strong>
-                              </div>
-                              <p className="ayuda-campo" style={{ margin: 0 }}>
-                                {item.detalle}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </article>
-
-                    <article className="analizar-app-bloque">
-                      <h3>Qué componentes deberías usar</h3>
-                      <div className="etiqueta-lista">
-                        <span className="etiqueta-item">
-                          Usos compartidos: {resultadoAnalisisApp.componentes_recomendados.usos_compartidos}
-                        </span>
-                        <span className="etiqueta-item">
-                          Etiquetas crudas: {resultadoAnalisisApp.componentes_recomendados.total_crudas}
-                        </span>
-                        <span className="etiqueta-item">
-                          Duplicados: {resultadoAnalisisApp.componentes_recomendados.duplicados.length}
-                        </span>
-                      </div>
-
-                      {Object.keys(resultadoAnalisisApp.componentes_recomendados.etiquetas_crudas)
-                        .length > 0 && (
-                        <div className="campo-grupo">
-                          <span className="campo-etiqueta">Etiquetas HTML crudas detectadas</span>
-                          <div className="etiqueta-lista">
-                            {Object.entries(
-                              resultadoAnalisisApp.componentes_recomendados.etiquetas_crudas
-                            ).map(([etiqueta, cantidad]) => (
-                              <span key={etiqueta} className="etiqueta-item">
-                                &lt;{etiqueta}&gt;: {cantidad}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {resultadoAnalisisApp.componentes_recomendados.duplicados.length > 0 && (
-                        <div className="campo-grupo">
-                          <span className="campo-etiqueta">Posibles duplicados</span>
-                          <ul style={{ margin: "4px 0 0 18px", padding: 0, fontSize: 13 }}>
-                            {resultadoAnalisisApp.componentes_recomendados.duplicados.map(
-                              (dup, idx) => (
-                                <li key={idx}>
-                                  {typeof dup.nombre === "string"
-                                    ? dup.nombre
-                                    : typeof dup.archivo_a === "string" &&
-                                        typeof dup.archivo_b === "string"
-                                      ? `${dup.archivo_a} ↔ ${dup.archivo_b}`
-                                      : JSON.stringify(dup)}
-                                </li>
-                              )
-                            )}
-                          </ul>
-                        </div>
-                      )}
-
-                      {resultadoAnalisisApp.componentes_recomendados.sugerencias.length > 0 && (
-                        <div className="campo-grupo">
-                          <span className="campo-etiqueta">Sugerencias de componentes</span>
-                          <ul style={{ margin: "4px 0 0 18px", padding: 0, fontSize: 13 }}>
-                            {resultadoAnalisisApp.componentes_recomendados.sugerencias.map(
-                              (sug, idx) => (
-                                <li key={idx}>{sug}</li>
-                              )
-                            )}
-                          </ul>
-                        </div>
-                      )}
-                    </article>
-
-                    <article className="analizar-app-bloque">
-                      <h3>Qué diseño deberías usar</h3>
-                      <div className="etiqueta-lista">
-                        <span className="etiqueta-item">
-                          Referentes usados: {resultadoAnalisisApp.diseno_recomendado.referentes_usados}
-                        </span>
-                        <span className="etiqueta-item">
-                          WCAG Oscuro:{" "}
-                          {resultadoAnalisisApp.diseno_recomendado.paleta_optima.contraste_oscuro_wcag}
-                          :1
-                        </span>
-                        <span className="etiqueta-item">
-                          WCAG Claro:{" "}
-                          {resultadoAnalisisApp.diseno_recomendado.paleta_optima.contraste_claro_wcag}
-                          :1
-                        </span>
-                      </div>
-
-                      <div className="analizar-paleta-grid">
-                        {(
-                          [
-                            [
-                              "fondo_oscuro",
-                              resultadoAnalisisApp.diseno_recomendado.paleta_optima.fondo_oscuro,
-                            ],
-                            [
-                              "fondo_claro",
-                              resultadoAnalisisApp.diseno_recomendado.paleta_optima.fondo_claro,
-                            ],
-                            [
-                              "superficie",
-                              resultadoAnalisisApp.diseno_recomendado.paleta_optima.superficie,
-                            ],
-                            [
-                              "texto_sobre_oscuro",
-                              resultadoAnalisisApp.diseno_recomendado.paleta_optima
-                                .texto_sobre_oscuro,
-                            ],
-                            [
-                              "texto_sobre_claro",
-                              resultadoAnalisisApp.diseno_recomendado.paleta_optima
-                                .texto_sobre_claro,
-                            ],
-                            [
-                              "primario",
-                              resultadoAnalisisApp.diseno_recomendado.paleta_optima.primario,
-                            ],
-                            [
-                              "acento",
-                              resultadoAnalisisApp.diseno_recomendado.paleta_optima.acento,
-                            ],
-                          ] as const
-                        ).map(([clave, hex]) => (
-                          <div key={clave} className="analizar-paleta-item">
-                            <span
-                              className="muestra-color"
-                              style={{
-                                backgroundColor: hex,
-                                width: 20,
-                                height: 20,
-                                borderRadius: 4,
-                                flexShrink: 0,
-                              }}
-                              title={hex}
-                            />
-                            <span style={{ fontSize: 12 }}>
-                              <strong>{clave}</strong>
-                              <br />
-                              <code className="celda-mono">{hex}</code>
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="analizar-subgrid">
-                        <div className="analizar-tarea-item">
-                          <strong style={{ fontSize: 13 }}>Tipografía dominante</strong>
-                          <ul style={{ margin: "4px 0 0 16px", padding: 0, fontSize: 13 }}>
-                            <li>
-                              Display:{" "}
-                              <code className="celda-mono">
-                                {resultadoAnalisisApp.diseno_recomendado.tipografia_dominante.display}
-                              </code>
-                            </li>
-                            <li>
-                              Cuerpo:{" "}
-                              <code className="celda-mono">
-                                {resultadoAnalisisApp.diseno_recomendado.tipografia_dominante.cuerpo}
-                              </code>
-                            </li>
-                            <li>
-                              Mono:{" "}
-                              <code className="celda-mono">
-                                {resultadoAnalisisApp.diseno_recomendado.tipografia_dominante.mono}
-                              </code>
-                            </li>
-                          </ul>
-                        </div>
-
-                        <div className="analizar-tarea-item">
-                          <strong style={{ fontSize: 13 }}>Layout dominante</strong>
-                          <ul style={{ margin: "4px 0 0 16px", padding: 0, fontSize: 13 }}>
-                            <li>
-                              Tipo:{" "}
-                              <strong>
-                                {resultadoAnalisisApp.diseno_recomendado.layout_dominante.tipo}
-                              </strong>
-                            </li>
-                            <li>
-                              Densidad:{" "}
-                              <strong>
-                                {resultadoAnalisisApp.diseno_recomendado.layout_dominante.densidad}
-                              </strong>
-                            </li>
-                            {resultadoAnalisisApp.diseno_recomendado.layout_dominante
-                              .patrones_frecuentes.length > 0 && (
-                              <li>
-                                Patrones:{" "}
-                                {resultadoAnalisisApp.diseno_recomendado.layout_dominante.patrones_frecuentes.join(
-                                  ", "
-                                )}
-                              </li>
-                            )}
-                          </ul>
-                        </div>
-                      </div>
-
-                      {resultadoAnalisisApp.diseno_recomendado.brechas.length > 0 && (
-                        <div className="campo-grupo">
-                          <span className="campo-etiqueta">Brechas de diseño detectadas</span>
-                          <div className="analizar-tarea-lista">
-                            {resultadoAnalisisApp.diseno_recomendado.brechas.map((brecha, idx) => (
-                              <div key={`${brecha.campo}-${idx}`} className="analizar-tarea-item">
-                                <strong>{brecha.campo}</strong>
-                                <span className="ayuda-campo">
-                                  Actual: <code>{brecha.actual}</code> → Recomendado:{" "}
-                                  <code>{brecha.recomendado}</code>
-                                </span>
-                                <span className="ayuda-campo">{brecha.motivo}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </article>
-                  </div>
-                </>
-              )}
-            </section>
-          )}
         </>
       )}
 
