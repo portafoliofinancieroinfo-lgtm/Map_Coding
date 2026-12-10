@@ -2340,7 +2340,8 @@ def verificar(mapa, solo_back=False):
     return 1 if fallos else 0
 
 
-_OMITIR_AUDITORIA = {".git", "node_modules", "dist", "Testdata", "testdata", "__pycache__"}
+_OMITIR_AUDITORIA = {".git", ".venv", "venv", "node_modules", "dist", "Testdata", "testdata", "__pycache__",
+                     "fixtures", "__fixtures__", "Datos_local"}
 _IGNORAR_RUTAS_MD = (
     "Datos_local", "Empresas", "Datos/", "Diseno/", "galeria/",
     "node_modules/", "dist/", ".exe", ".db", ".env",

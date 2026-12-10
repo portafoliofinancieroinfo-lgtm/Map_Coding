@@ -13,7 +13,7 @@ addopts = "-q"
 
 [tool.coverage.run]
 source = ["Api", "Backend", "Modulos"]
-omit = ["*/__init__.py"]
+omit = ["*/__init__.py", "Modulos/Mapa/motor.py", "Modulos/Mapa/__main__.py"]  # copia vendida de mapa.py, ver Tests/test_mapa.py
 
 [tool.coverage.report]
 show_missing = true
