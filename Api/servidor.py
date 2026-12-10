@@ -1599,10 +1599,40 @@ def generar_cambios_inspector_vivo(datos: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+_HOSTS_LOCALES = {"127.0.0.1", "localhost", "::1"}
+
+
+def _host_local(valor: str) -> bool:
+    """True si 'host[:puerto]' (o una URL) apunta a loopback."""
+    destino = urlsplit(valor if "//" in valor else "//" + valor).hostname
+    return (destino or "").lower() in _HOSTS_LOCALES
+
+
+def origen_permitido(cabeceras: Any) -> bool:
+    """Defensa contra CSRF y DNS rebinding: el servidor ejecuta builds y lee rutas del disco.
+
+    Exige Host de loopback y, si el navegador manda Origin, que tambien lo sea. Los clientes sin
+    Origin (curl, MCP, scripts) pasan; una pagina externa siempre lo manda en POST.
+    """
+    if not _host_local(cabeceras.get("Host", "")):
+        return False
+    origen = cabeceras.get("Origin")
+    return origen is None or _host_local(origen)
+
+
 class ManejadorHttp(BaseHTTPRequestHandler):
     """Adaptador HTTP de libreria estandar sobre Enrutador."""
 
     def _atender_peticion(self) -> None:
+        if not origen_permitido(self.headers):
+            cuerpo = b'{"error": "Origen no permitido"}'
+            self.send_response(403)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(cuerpo)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(cuerpo)
+            return
         partes = urlsplit(self.path)
         query = parse_qs(partes.query, keep_blank_values=True)
 
