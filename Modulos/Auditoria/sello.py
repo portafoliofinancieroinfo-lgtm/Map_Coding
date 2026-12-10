@@ -23,6 +23,8 @@ _CARPETAS_IGNORADAS = {
     ".pytest_cache",
     ".next",
     ".turbo",
+    "fixtures",
+    "__fixtures__",
 }
 _EXT_CSS = {".css", ".scss"}
 _EXT_JSX = {".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte"}
