@@ -16,7 +16,7 @@ def ejecutar(raiz: str | Path, comando: str, argumento: str | None = None, solo_
     carpeta = Path(raiz).resolve()
     if not carpeta.is_dir():
         raise ValueError("no es una carpeta: %s" % carpeta)
-    mapa = carpeta / ".mapa"
+    mapa = carpeta / ".agentes"
     if comando == "usos" and not argumento:
         raise ValueError("usos necesita un componente")
     salida = io.StringIO()

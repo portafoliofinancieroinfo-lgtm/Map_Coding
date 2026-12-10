@@ -31,7 +31,7 @@ from pathlib import Path
 from urllib.parse import unquote, quote, urlparse
 
 MOTOR_DIR = Path(__file__).resolve().parent
-AQUI = MOTOR_DIR.parent  # solo para instalar/abrir; Map_Coding usa el mapa virtual RAIZ/.mapa
+AQUI = MOTOR_DIR.parent  # solo para instalar/abrir; Map_Coding usa el mapa virtual RAIZ/.agentes
 MOTOR = ("motor/lienzo.js", "motor/lienzo.css", "motor/mapa.py", "motor/AGENTES.md", "Abrir mapa.exe")  # se sobrescriben al reinstalar
 PROPIOS = ("motor/index.html", "motor/tokens.css", "motor/estilos.css", "objetos/objetos.css")
 EJEMPLOS = (
@@ -75,14 +75,19 @@ def relativa_segura(ruta):
 
 
 def es_virtual(mapa):
-    """Map_Coding analiza cualquier carpeta sin instalar Map_editor: el «mapa» es RAIZ/.mapa (no existe)."""
-    return mapa.name == ".mapa" and not mapa.exists()
+    """Map_Coding analiza cualquier carpeta sin instalar Map_editor: el «mapa» es RAIZ/.agentes (no existe)."""
+    return mapa.name == ".agentes" and not (mapa / "motor").exists()
 
 
 def leer_config(mapa):
     archivo = mapa / "motor" / "mapa.json"
-    if not archivo.is_file() and es_virtual(mapa):
-        return {"proyecto": mapa.resolve().parent.name, "raiz": "..", "tokens": None, "ignorar": [], "url_app": None}
+    if es_virtual(mapa):
+        # Map_Coding solo escribe en RAIZ/.agentes; allí puede haber un mapa.json opcional (ignorar, tokens, rutas_obsoletas)
+        config = {"proyecto": mapa.resolve().parent.name, "raiz": "..", "tokens": None, "ignorar": [], "url_app": None}
+        propio = mapa / "mapa.json"
+        if propio.is_file():
+            config.update(json.loads(leer(propio).lstrip("\ufeff")))
+        return config
     if not archivo.is_file():
         raise Fallo("%s no es un mapa instalado (falta motor/mapa.json). Usa: instalar RUTA_PROYECTO" % mapa)
     try:

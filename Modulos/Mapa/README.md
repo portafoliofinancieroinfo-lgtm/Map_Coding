@@ -1,11 +1,11 @@
 # Modulos/Mapa
 
-Motor autónomo de análisis estructural, indexación y verificación de mapas visuales (`.mapa`) implementado íntegramente con la librería estándar de Python, sin requerir la instalación local de `Map_editor` ni acceso a red.
+Motor autónomo de análisis estructural, indexación y verificación de proyectos implementado íntegramente con la librería estándar de Python, sin requerir la instalación local de `Map_editor` ni acceso a red.
 
 ## Fronteras y dependencias
 
 - **Aislamiento total (stdlib pura):** no importa `Api/`, `Ui/`, `Backend/` ni ningún otro paquete de `Modulos/*`.
-- **Operación local determinista:** trabaja sobre la carpeta `<RAIZ>/.mapa` del repositorio objetivo, exponiendo tanto una interfaz programática (`ejecutar`) como un punto de entrada CLI (`python -m Modulos.Mapa`).
+- **Operación local determinista:** trabaja sobre la carpeta `<RAIZ>/.agentes` (la única carpeta propia de Map_Coding en el proyecto; no escribe en `.claude` ni en otras carpetas de configuración; admite un `mapa.json` opcional) del repositorio objetivo, exponiendo tanto una interfaz programática (`ejecutar`) como un punto de entrada CLI (`python -m Modulos.Mapa`).
 
 ## Inventario de archivos
 
