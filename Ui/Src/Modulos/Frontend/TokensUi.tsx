@@ -1,18 +1,30 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, Copy, FolderOutput, Loader2, Palette, Save, ShieldCheck } from "lucide-react";
+import { Check, Copy, FolderOutput, Loader2, Palette, Save, ShieldCheck, Sparkles } from "lucide-react";
 import {
   calcularContrasteWcag,
   exportarKitWeb,
   exportarTokensFrontend,
   guardarTokensFrontend,
+  obtenerDisenoOptimo,
   obtenerTokensFrontend,
 } from "../../Base/api";
 import { Aviso, Ayuda, Paso } from "../../Base/componentes";
 import type {
+  ContextoAppDiseno,
+  RespuestaDisenoOptimo,
   RespuestaExportarKitWeb,
   ResultadoContrasteWcag,
   TokensFrontend,
 } from "../../Base/tipos";
+
+const CONTEXTOS_DISENO: Array<{ id: ContextoAppDiseno; etiqueta: string }> = [
+  { id: "general", etiqueta: "General" },
+  { id: "saas_dashboard", etiqueta: "SaaS / Dashboard" },
+  { id: "herramienta_dev", etiqueta: "Herramienta Dev" },
+  { id: "landing_editorial", etiqueta: "Landing Editorial" },
+  { id: "ecommerce", etiqueta: "E-commerce" },
+  { id: "fintech", etiqueta: "Fintech" },
+];
 
 export function TokensUi() {
   const [tokens, setTokens] = useState<TokensFrontend | null>(null);
@@ -33,6 +45,11 @@ export function TokensUi() {
   const [exportandoWeb, setExportandoWeb] = useState(false);
   const [errorExportarWeb, setErrorExportarWeb] = useState<string | null>(null);
   const [resultadoWeb, setResultadoWeb] = useState<RespuestaExportarKitWeb | null>(null);
+
+  const [contextoDiseno, setContextoDiseno] = useState<ContextoAppDiseno>("general");
+  const [calculandoDiseno, setCalculandoDiseno] = useState(false);
+  const [errorDiseno, setErrorDiseno] = useState<string | null>(null);
+  const [disenoOptimo, setDisenoOptimo] = useState<RespuestaDisenoOptimo | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -109,6 +126,46 @@ export function TokensUi() {
       return;
     }
     setResultadoWeb(res.datos);
+  }
+
+  async function manejarCalcularDisenoOptimo() {
+    setCalculandoDiseno(true);
+    setErrorDiseno(null);
+    const res = await obtenerDisenoOptimo(contextoDiseno);
+    setCalculandoDiseno(false);
+    if (!res.ok) {
+      setErrorDiseno(res.error);
+      return;
+    }
+    setDisenoOptimo(res.datos);
+  }
+
+  async function manejarAplicarDisenoOptimo() {
+    if (!tokens || !disenoOptimo) return;
+    const { paleta_optima, tipografia_dominante } = disenoOptimo;
+    const nuevosTokens: TokensFrontend = {
+      ...tokens,
+      paleta_m13: {
+        ...tokens.paleta_m13,
+        fondo_oscuro: paleta_optima.fondo_oscuro,
+        fondo_claro: paleta_optima.fondo_claro,
+        superficie: paleta_optima.superficie,
+        texto_sobre_oscuro: paleta_optima.texto_sobre_oscuro,
+        texto_sobre_claro: paleta_optima.texto_sobre_claro,
+        primario: paleta_optima.primario,
+        acento: paleta_optima.acento,
+      },
+      tipografia_zero: {
+        ...tokens.tipografia_zero,
+        display: tipografia_dominante.display,
+        cuerpo: tipografia_dominante.cuerpo,
+        mono: tipografia_dominante.mono,
+      },
+    };
+    setTokens(nuevosTokens);
+    setMensajeOk("Tokens interpolados aplicados al editor. Pulsa «Guardar tokens» para persistirlos.");
+    const exp = await exportarTokensFrontend(formatoCodigo, nuevosTokens);
+    if (exp.ok) setCodigoExportado(exp.datos.codigo);
   }
 
   if (cargando) {
@@ -289,6 +346,160 @@ export function TokensUi() {
             </Aviso>
           )}
         </form>
+      </Paso>
+
+      <Paso
+        numero={4}
+        titulo="Diseño óptimo interpolado por contexto"
+        ayuda="Calcula paleta, tipografía y layout dominante a partir de los referentes del contexto elegido y detecta brechas frente a tus tokens actuales."
+      >
+        <div className="barra-acciones-linea" style={{ flexWrap: "wrap", alignItems: "flex-end" }}>
+          <div className="campo-grupo" style={{ minWidth: 220 }}>
+            <label className="campo-etiqueta" htmlFor="tokens-contexto-diseno">
+              Contexto de la aplicación
+            </label>
+            <select
+              id="tokens-contexto-diseno"
+              className="campo-select"
+              value={contextoDiseno}
+              onChange={(e) => setContextoDiseno(e.target.value as ContextoAppDiseno)}
+            >
+              {CONTEXTOS_DISENO.map((ctx) => (
+                <option key={ctx.id} value={ctx.id}>
+                  {ctx.etiqueta}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="button"
+            className="boton-primario"
+            disabled={calculandoDiseno}
+            onClick={() => void manejarCalcularDisenoOptimo()}
+          >
+            {calculandoDiseno ? <Loader2 size={14} className="icono-girando" /> : <Sparkles size={14} />}
+            <span>{calculandoDiseno ? "Calculando…" : "Calcular diseño óptimo"}</span>
+          </button>
+          {disenoOptimo && (
+            <button
+              type="button"
+              className="boton-secundario"
+              onClick={() => void manejarAplicarDisenoOptimo()}
+            >
+              <Check size={14} />
+              <span>Aplicar tokens interpolados</span>
+            </button>
+          )}
+        </div>
+
+        {errorDiseno && <Aviso tipo="alerta">{errorDiseno}</Aviso>}
+
+        {disenoOptimo && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            <div className="etiqueta-lista">
+              <span className="etiqueta-item">Contexto: {disenoOptimo.contexto_app}</span>
+              <span className="etiqueta-item">Referentes usados: {disenoOptimo.referentes_usados}</span>
+              {disenoOptimo.fallback_general && (
+                <span className="etiqueta-item">Fallback general activo</span>
+              )}
+              <span className="etiqueta-item">
+                WCAG Oscuro: {disenoOptimo.paleta_optima.contraste_oscuro_wcag}:1
+              </span>
+              <span className="etiqueta-item">
+                WCAG Claro: {disenoOptimo.paleta_optima.contraste_claro_wcag}:1
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))",
+                gap: 8,
+              }}
+            >
+              {(
+                [
+                  ["fondo_oscuro", disenoOptimo.paleta_optima.fondo_oscuro],
+                  ["fondo_claro", disenoOptimo.paleta_optima.fondo_claro],
+                  ["superficie", disenoOptimo.paleta_optima.superficie],
+                  ["texto_sobre_oscuro", disenoOptimo.paleta_optima.texto_sobre_oscuro],
+                  ["texto_sobre_claro", disenoOptimo.paleta_optima.texto_sobre_claro],
+                  ["primario", disenoOptimo.paleta_optima.primario],
+                  ["acento", disenoOptimo.paleta_optima.acento],
+                ] as const
+              ).map(([clave, hex]) => (
+                <div
+                  key={clave}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: 8,
+                    borderRadius: 8,
+                    border: "1px solid rgba(184,195,232,0.2)",
+                  }}
+                >
+                  <span
+                    className="muestra-color"
+                    style={{ backgroundColor: hex, width: 20, height: 20, borderRadius: 4, flexShrink: 0 }}
+                    title={hex}
+                  />
+                  <span style={{ fontSize: 12 }}>
+                    <strong>{clave}</strong>
+                    <br />
+                    <code className="celda-mono">{hex}</code>
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+              <div className="panel-oscuro" style={{ padding: 12 }}>
+                <strong style={{ fontSize: 13 }}>Tipografía dominante</strong>
+                <ul style={{ margin: "6px 0 0 16px", padding: 0, fontSize: 13 }}>
+                  <li>Display: <code className="celda-mono">{disenoOptimo.tipografia_dominante.display}</code></li>
+                  <li>Cuerpo: <code className="celda-mono">{disenoOptimo.tipografia_dominante.cuerpo}</code></li>
+                  <li>Mono: <code className="celda-mono">{disenoOptimo.tipografia_dominante.mono}</code></li>
+                </ul>
+              </div>
+              <div className="panel-oscuro" style={{ padding: 12 }}>
+                <strong style={{ fontSize: 13 }}>Layout dominante</strong>
+                <ul style={{ margin: "6px 0 0 16px", padding: 0, fontSize: 13 }}>
+                  <li>Tipo: <strong>{disenoOptimo.layout_dominante.tipo}</strong></li>
+                  <li>Densidad: <strong>{disenoOptimo.layout_dominante.densidad}</strong></li>
+                </ul>
+                {disenoOptimo.layout_dominante.patrones_frecuentes.length > 0 && (
+                  <div className="etiqueta-lista" style={{ marginTop: 8 }}>
+                    {disenoOptimo.layout_dominante.patrones_frecuentes.map((p) => (
+                      <span key={p} className="etiqueta-item">{p}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <strong style={{ fontSize: 13 }}>
+                Brechas respecto a los tokens actuales ({disenoOptimo.brechas.length})
+              </strong>
+              {disenoOptimo.brechas.length === 0 ? (
+                <Aviso tipo="exito">No hay brechas detectadas frente a los tokens actuales.</Aviso>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+                  {disenoOptimo.brechas.map((b, idx) => (
+                    <div key={`${b.campo}-${idx}`} className="aviso aviso-info" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+                      <div>
+                        <strong>{b.campo}</strong>: <code className="celda-mono">{b.actual}</code> →{" "}
+                        <code className="celda-mono">{b.recomendado}</code>
+                      </div>
+                      <span className="ayuda-campo" style={{ margin: 0 }}>{b.motivo}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </Paso>
     </div>
   );

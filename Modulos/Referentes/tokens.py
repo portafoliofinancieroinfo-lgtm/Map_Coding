@@ -1,11 +1,15 @@
 """Definicion de tokens visuales M13, Zero, Questrade, contraste WCAG y exportacion CSS/Tailwind."""
 
+from collections import Counter
+import colorsys
 import json
 import re
 from typing import Any
 
+from Backend import colores as backend_colores
 from Backend import rutas
 from Backend.formatos import DIMENSIONES_FORMATO
+from Modulos.Referentes.ingestor import CONTEXTOS_APP, normalizar_contexto_app
 
 PALETA_M13: dict[str, str] = {
     "fondo_abismo": "#0D043A",
@@ -155,3 +159,215 @@ def exportar_tokens_codigo(tokens_dict: dict[str, Any] | None, formato: str) -> 
         }
 
     raise ValueError("Formato de exportacion no soportado. Usa 'css' o 'tailwind'.")
+
+
+_FUENTES_GENERICAS_TOKENS = {
+    "serif",
+    "sans-serif",
+    "monospace",
+    "system-ui",
+    "cursive",
+    "fantasy",
+    "ui-sans-serif",
+    "ui-serif",
+    "ui-monospace",
+    "inherit",
+}
+_FUENTES_MONO_CONOCIDAS = ("jetbrains mono", "fira code", "ibm plex mono", "consolas", "source code pro", "roboto mono")
+_DENSIDAD_POR_CONTEXTO = {
+    "saas_dashboard": "alta",
+    "herramienta_dev": "alta",
+    "fintech": "alta",
+    "ecommerce": "media",
+    "general": "media",
+    "landing_editorial": "editorial",
+}
+
+
+def _normalizar_hex6(valor: str) -> str | None:
+    limpio = (valor or "").strip()
+    if not limpio.startswith("#"):
+        limpio = f"#{limpio}"
+    if len(limpio) == 4 and _HEX_RE.match(limpio):
+        limpio = "#" + "".join(c * 2 for c in limpio[1:])
+    elif len(limpio) == 9 and re.fullmatch(r"#[0-9a-fA-F]{8}", limpio):
+        limpio = limpio[:7]
+    return backend_colores.normalizar_hex(limpio)
+
+
+def _saturacion_hex(hex6: str) -> float:
+    r, g, b = _hex_a_rgb(hex6)
+    return colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)[1]
+
+
+def _luminancia_hex(hex6: str) -> float:
+    return backend_colores.luminancia(_hex_a_rgb(hex6))
+
+
+def _elegir_texto_wcag(fondo_hex: str, candidatos: list[str], preferido_claro: bool) -> str:
+    """Elige un color de texto con contraste WCAG >= 4.5 sobre fondo_hex."""
+    ordenados = sorted(
+        candidatos,
+        key=lambda c: _luminancia_hex(c),
+        reverse=preferido_claro,
+    )
+    for cand in ordenados:
+        if calcular_contraste_wcag(fondo_hex, cand)["aa_normal"]:
+            return cand
+    return backend_colores.texto_legible_sobre(fondo_hex)
+
+
+def interpolar_diseno_optimo(
+    contexto_app: str,
+    referentes: list[dict[str, Any]],
+    tokens_actuales: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Interpola paleta WCAG, tipografia y layout optimos segun referentes del contexto."""
+    ctx = normalizar_contexto_app(contexto_app)
+    con_resumen = [r for r in referentes if isinstance(r.get("resumen"), dict) and r["resumen"]]
+    filtrados = [
+        r for r in con_resumen if normalizar_contexto_app(r.get("contexto_app")) == ctx
+    ]
+    fallback_general = False
+    if filtrados:
+        seleccionados = filtrados
+    else:
+        seleccionados = con_resumen
+        fallback_general = True
+
+    conteo_colores: Counter[str] = Counter()
+    conteo_fuentes: Counter[str] = Counter()
+    conteo_mono: Counter[str] = Counter()
+    conteo_patrones: Counter[str] = Counter()
+
+    for ref in seleccionados:
+        resumen = ref.get("resumen") or {}
+        for col in resumen.get("colores") or []:
+            hx = _normalizar_hex6(str(col))
+            if hx:
+                conteo_colores[hx] += 1
+        for fuente in resumen.get("fuentes") or []:
+            limpia = str(fuente or "").split(",")[0].strip().strip("\"'")
+            if not limpia or limpia.startswith("var(") or limpia.lower() in _FUENTES_GENERICAS_TOKENS:
+                continue
+            if any(m in limpia.lower() for m in _FUENTES_MONO_CONOCIDAS) or "mono" in limpia.lower():
+                conteo_mono[limpia] += 1
+            else:
+                conteo_fuentes[limpia] += 1
+        for patron in resumen.get("patrones") or []:
+            p = str(patron or "").strip().lower()
+            if p:
+                conteo_patrones[p] += 1
+
+    candidatos_hex = [hx for hx, _ in conteo_colores.most_common()]
+    oscuros = [hx for hx in candidatos_hex if _luminancia_hex(hx) < 0.16]
+    claros = [hx for hx in candidatos_hex if _luminancia_hex(hx) > 0.72]
+    medios = [hx for hx in candidatos_hex if 0.16 <= _luminancia_hex(hx) <= 0.72]
+
+    fondo_oscuro = min(oscuros, key=_luminancia_hex) if oscuros else PALETA_M13["fondo_abismo"]
+    fondo_claro = max(claros, key=_luminancia_hex) if claros else "#F8FAFC"
+    superficie = (
+        next((hx for hx in oscuros if hx != fondo_oscuro), None)
+        or (medios[0] if medios else "#141B3A")
+    )
+    texto_sobre_oscuro = _elegir_texto_wcag(fondo_oscuro, claros + ["#FFFFFF"], preferido_claro=True)
+    texto_sobre_claro = _elegir_texto_wcag(fondo_claro, oscuros + ["#0D043A"], preferido_claro=False)
+
+    vivos = sorted(
+        (
+            hx
+            for hx in candidatos_hex
+            if hx not in (fondo_oscuro, fondo_claro, texto_sobre_oscuro, texto_sobre_claro)
+            and _saturacion_hex(hx) >= 0.2
+            and calcular_contraste_wcag(fondo_oscuro, hx)["aa_grande"]
+        ),
+        key=lambda hx: (-conteo_colores[hx], -_saturacion_hex(hx)),
+    )
+    primario = vivos[0] if vivos else PALETA_M13["azul_primario"]
+    acento = next((hx for hx in vivos[1:] if hx != primario), PALETA_M13["acento_magenta"])
+
+    fuentes_top = [f for f, _ in conteo_fuentes.most_common(4)]
+    display = f"{fuentes_top[0]}, Inter, system-ui, sans-serif" if fuentes_top else TIPOGRAFIA_ZERO["titulos"]
+    cuerpo = (
+        f"{fuentes_top[1]}, system-ui, sans-serif"
+        if len(fuentes_top) > 1
+        else (f"{fuentes_top[0]}, system-ui, sans-serif" if fuentes_top else TIPOGRAFIA_ZERO["cuerpo"])
+    )
+    mono_top = [f for f, _ in conteo_mono.most_common(1)]
+    mono = f"{mono_top[0]}, Consolas, monospace" if mono_top else TIPOGRAFIA_ZERO["mono"]
+
+    patrones_frecuentes = [p for p, _ in conteo_patrones.most_common(4)]
+    layout_tipo = next((p for p in patrones_frecuentes if p in ("bento", "grid", "flex")), "grid")
+    densidad = _DENSIDAD_POR_CONTEXTO.get(ctx, "media")
+
+    actuales = tokens_actuales or cargar_tokens_personalizados()
+    paleta_actual = actuales.get("paleta_m13", PALETA_M13)
+    tipos_actuales = actuales.get("tipografia_zero", TIPOGRAFIA_ZERO)
+    contraste_actual = actuales.get("contraste_questrade", CONTRASTE_QUESTRADE)
+
+    brechas: list[dict[str, str]] = []
+    fondo_actual = str(paleta_actual.get("fondo_abismo") or PALETA_M13["fondo_abismo"])
+    texto_actual = str(contraste_actual.get("texto_sobre_oscuro") or CONTRASTE_QUESTRADE["texto_sobre_oscuro"])
+    if fondo_actual.upper() != fondo_oscuro.upper():
+        brechas.append({
+            "campo": "paleta_m13.fondo_abismo",
+            "actual": fondo_actual,
+            "recomendado": fondo_oscuro,
+            "motivo": f"Alineado al fondo dominante observado en referentes de contexto '{ctx}'.",
+        })
+    primario_actual = str(paleta_actual.get("azul_primario") or PALETA_M13["azul_primario"])
+    if primario_actual.upper() != primario.upper():
+        brechas.append({
+            "campo": "paleta_m13.azul_primario",
+            "actual": primario_actual,
+            "recomendado": primario,
+            "motivo": "Color primario dominante con contraste AA >= 3.0 para acciones.",
+        })
+    try:
+        ratio_actual = calcular_contraste_wcag(fondo_actual, texto_actual)["ratio"]
+    except ValueError:
+        ratio_actual = 0.0
+    if ratio_actual < 4.5:
+        brechas.append({
+            "campo": "contraste_questrade.texto_sobre_oscuro",
+            "actual": texto_actual,
+            "recomendado": texto_sobre_oscuro,
+            "motivo": f"El contraste actual ({ratio_actual}) es menor a WCAG AA 4.5.",
+        })
+    titulos_actual = str(tipos_actuales.get("titulos") or TIPOGRAFIA_ZERO["titulos"])
+    if titulos_actual.split(",")[0].strip().lower() != display.split(",")[0].strip().lower():
+        brechas.append({
+            "campo": "tipografia_zero.titulos",
+            "actual": titulos_actual,
+            "recomendado": display,
+            "motivo": f"Tipografia display dominante en referentes '{ctx}'.",
+        })
+
+    return {
+        "contexto_app": ctx,
+        "contextos_disponibles": list(CONTEXTOS_APP),
+        "referentes_usados": len(seleccionados),
+        "fallback_general": fallback_general,
+        "paleta_optima": {
+            "fondo_oscuro": fondo_oscuro,
+            "fondo_claro": fondo_claro,
+            "superficie": superficie,
+            "texto_sobre_oscuro": texto_sobre_oscuro,
+            "texto_sobre_claro": texto_sobre_claro,
+            "primario": primario,
+            "acento": acento,
+            "contraste_oscuro_wcag": calcular_contraste_wcag(fondo_oscuro, texto_sobre_oscuro)["ratio"],
+            "contraste_claro_wcag": calcular_contraste_wcag(fondo_claro, texto_sobre_claro)["ratio"],
+        },
+        "tipografia_dominante": {
+            "display": display,
+            "cuerpo": cuerpo,
+            "mono": mono,
+        },
+        "layout_dominante": {
+            "tipo": layout_tipo,
+            "densidad": densidad,
+            "patrones_frecuentes": patrones_frecuentes,
+        },
+        "brechas": brechas,
+    }

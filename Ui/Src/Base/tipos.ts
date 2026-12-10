@@ -15,6 +15,14 @@ export interface SaludServidor {
 export type ClaveColorPieza = "fondo" | "texto" | "primario" | "acento";
 export type ColoresPieza = Partial<Record<ClaveColorPieza, string>>;
 
+export type ContextoAppDiseno =
+  | "general"
+  | "saas_dashboard"
+  | "herramienta_dev"
+  | "landing_editorial"
+  | "ecommerce"
+  | "fintech";
+
 export type TipoReferente = "local" | "git" | "web";
 
 export interface ResumenAnalisisReferente {
@@ -32,6 +40,7 @@ export interface ReferenteWeb {
   tipo: TipoReferente | string;
   estado?: string;
   etiquetas?: string[];
+  contexto_app?: ContextoAppDiseno | string;
   guardado?: boolean;
   captura_url?: string;
   paleta: string[];
@@ -519,4 +528,116 @@ export interface SolicitudGuardarPiezaCatalogoVivo {
 export interface RespuestaGuardarPiezaCatalogoVivo {
   ok: boolean;
   pieza: PiezaCatalogoVivo;
+}
+
+export interface EstandarDocumentacion {
+  id: string;
+  nombre: string;
+  ruta_esperada: string;
+  proposito: string;
+  plantilla_base: string;
+}
+
+export interface SolicitudDiagnosticoEstructura {
+  ruta_app?: string;
+  patron_objetivo?: string;
+}
+
+export interface RespuestaDiagnosticoEstructura {
+  ruta_app: string;
+  patron_objetivo: string;
+  carpetas_detectadas: string[];
+  piezas_existentes: string[];
+  carpetas_faltantes: string[];
+  documentacion_presente: string[];
+  documentacion_faltante: string[];
+  movimientos_sugeridos: string[];
+  puntaje_organizacion: number;
+  puntaje_documentacion: number;
+  puntaje_documentacion_y_estructura: number;
+}
+
+export interface SolicitudPuntajeProyecto {
+  ruta_app?: string;
+  patron_objetivo?: string;
+  contexto_app?: string;
+}
+
+export interface MejoraPriorizadaProyecto {
+  eje: string;
+  titulo: string;
+  detalle: string;
+  impacto_puntos: number;
+}
+
+export interface RespuestaPuntajeProyecto {
+  ruta_app: string;
+  contexto_app: string;
+  puntaje_global: number;
+  puntaje_back: number;
+  puntaje_front: number;
+  puntaje_documentacion_y_estructura: number;
+  desglose: {
+    back: {
+      puntaje: number;
+      total_endpoints_back: number;
+      conectadas: number;
+      sin_consumidor: number;
+      sin_handler: number;
+      total_esquemas_sql: number;
+    };
+    front: {
+      puntaje: number;
+      ok_auditoria: boolean;
+      checks_ok: number;
+      total_checks: number;
+      contraste_wcag_ok: boolean;
+    };
+    documentacion_y_estructura: {
+      puntaje: number;
+      puntaje_organizacion: number;
+      puntaje_documentacion: number;
+      patron_objetivo: string;
+      carpetas_faltantes: string[];
+      documentacion_faltante: string[];
+      movimientos_sugeridos: string[];
+    };
+  };
+  mejoras_priorizadas: MejoraPriorizadaProyecto[];
+}
+
+export interface BrechaDisenoOptimo {
+  campo: string;
+  actual: string;
+  recomendado: string;
+  motivo: string;
+}
+
+export interface RespuestaDisenoOptimo {
+  contexto_app: string;
+  contextos_disponibles: string[];
+  referentes_usados: number;
+  fallback_general: boolean;
+  paleta_optima: {
+    fondo_oscuro: string;
+    fondo_claro: string;
+    superficie: string;
+    texto_sobre_oscuro: string;
+    texto_sobre_claro: string;
+    primario: string;
+    acento: string;
+    contraste_oscuro_wcag: number;
+    contraste_claro_wcag: number;
+  };
+  tipografia_dominante: {
+    display: string;
+    cuerpo: string;
+    mono: string;
+  };
+  layout_dominante: {
+    tipo: string;
+    densidad: string;
+    patrones_frecuentes: string[];
+  };
+  brechas: BrechaDisenoOptimo[];
 }

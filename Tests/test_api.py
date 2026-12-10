@@ -957,3 +957,132 @@ def test_catalogo_vivo_sincronizar_guardar_y_validar(tmp_path: Path, monkeypatch
         assert any(a["estado"] == "modificado_en_codigo" for a in datos_val["avisos"])
         assert any(e["estado"] == "origen_inexistente" for e in datos_val["errores"])
 
+
+def test_estandares_diagnostico_y_puntaje_proyecto(tmp_path: Path, monkeypatch) -> None:
+    """Valida estandares de documentacion, nuevos patrones, diagnostico de estructura y scorecard 3 pilares."""
+    db_temporal = tmp_path / "test_scorecard.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    proyecto = tmp_path / "mi_app"
+    (proyecto / "Api").mkdir(parents=True)
+    (proyecto / "Api" / "servidor.py").write_text(
+        "@app.get('/api/items')\ndef listar():\n    return []\n",
+        encoding="utf-8",
+    )
+    (proyecto / "Modulos" / "Items").mkdir(parents=True)
+    (proyecto / "Modulos" / "Items" / "logica.py").write_text("def ok():\n    return True\n", encoding="utf-8")
+    (proyecto / "Backend").mkdir(parents=True)
+    (proyecto / "Backend" / "base_datos.py").write_text("# db\n", encoding="utf-8")
+    (proyecto / "Backend" / "esquema.sql").write_text("CREATE TABLE items (id INTEGER PRIMARY KEY);\n", encoding="utf-8")
+    (proyecto / "README.md").write_text("# Mi App\n", encoding="utf-8")
+    (proyecto / "AGENTS.md").write_text("# AGENTS\n", encoding="utf-8")
+    (proyecto / "docs" / "adr").mkdir(parents=True)
+
+    with TestClient(app) as cliente:
+        r_refs = cliente.get("/api/codigo/referentes-arquitectura")
+        assert r_refs.status_code == 200
+        patrones = {r["patron"] for r in r_refs.json()["referentes"]}
+        assert {"screaming", "vertical_slice", "fsd"} <= patrones
+
+        r_est = cliente.get("/api/codigo/estandares-documentacion")
+        assert r_est.status_code == 200
+        ids_est = {e["id"] for e in r_est.json()["estandares"]}
+        assert {"agents_md", "diataxis", "adr", "arc42", "skill_md", "llms_txt"} == ids_est
+
+        r_diag = cliente.post(
+            "/api/codigo/diagnosticar-estructura",
+            json={"ruta_app": str(proyecto), "patron_objetivo": "monolito_modular"},
+        )
+        assert r_diag.status_code == 200
+        diag = r_diag.json()
+        assert "Tests/" in diag["carpetas_faltantes"]
+        assert 0 <= diag["puntaje_organizacion"] <= 100
+        assert 0 <= diag["puntaje_documentacion"] <= 100
+        assert 0 <= diag["puntaje_documentacion_y_estructura"] <= 100
+        assert diag["movimientos_sugeridos"]
+
+        r_score = cliente.post(
+            "/api/codigo/puntaje-proyecto",
+            json={
+                "ruta_app": str(proyecto),
+                "patron_objetivo": "monolito_modular",
+                "contexto_app": "herramienta_dev",
+            },
+        )
+        assert r_score.status_code == 200
+        score = r_score.json()
+        assert 0 <= score["puntaje_global"] <= 100
+        assert 0 <= score["puntaje_back"] <= 100
+        assert 0 <= score["puntaje_front"] <= 100
+        assert 0 <= score["puntaje_documentacion_y_estructura"] <= 100
+        assert set(score["desglose"].keys()) == {"back", "front", "documentacion_y_estructura"}
+        assert isinstance(score["mejoras_priorizadas"], list)
+        if score["mejoras_priorizadas"]:
+            assert set(score["mejoras_priorizadas"][0].keys()) == {
+                "eje",
+                "titulo",
+                "detalle",
+                "impacto_puntos",
+            }
+
+
+def test_contexto_app_referentes_y_diseno_optimo(tmp_path: Path, monkeypatch) -> None:
+    """Valida contexto_app en referentes CRUD/migracion y la interpolacion /api/frontend/diseno-optimo."""
+    db_temporal = tmp_path / "test_diseno_optimo.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    monkeypatch.setattr(rutas, "DATOS", tmp_path / "Datos")
+    base_datos.inicializar_bd(db_temporal)
+
+    repo_ref = tmp_path / "ref_saas"
+    repo_ref.mkdir()
+    (repo_ref / "estilos.css").write_text(
+        ":root { --bg: #0A0F1E; --fg: #F8FAFC; --pri: #3B82F6; --acc: #EC4899; }\n"
+        "body { font-family: 'Plus Jakarta Sans', sans-serif; display: grid; }\n"
+        "code { font-family: 'JetBrains Mono', monospace; }\n",
+        encoding="utf-8",
+    )
+
+    with TestClient(app) as cliente:
+        r_bad = cliente.post(
+            "/api/referentes",
+            json={"nombre": "Mal", "origen": str(repo_ref), "tipo": "local", "contexto_app": "invalido"},
+        )
+        assert r_bad.status_code == 400
+
+        r_ok = cliente.post(
+            "/api/referentes",
+            json={
+                "nombre": "Ref SaaS",
+                "origen": str(repo_ref),
+                "tipo": "local",
+                "contexto_app": "saas_dashboard",
+            },
+        )
+        assert r_ok.status_code == 201
+        ref_id = r_ok.json()["referente"]["id"]
+        assert r_ok.json()["referente"]["contexto_app"] == "saas_dashboard"
+
+        r_an = cliente.post(f"/api/referentes/{ref_id}/analizar")
+        assert r_an.status_code == 200
+
+        r_opt = cliente.post("/api/frontend/diseno-optimo", json={"contexto_app": "saas_dashboard"})
+        assert r_opt.status_code == 200
+        opt = r_opt.json()
+        assert opt["contexto_app"] == "saas_dashboard"
+        assert opt["referentes_usados"] == 1
+        assert opt["fallback_general"] is False
+        assert opt["paleta_optima"]["contraste_oscuro_wcag"] >= 4.5
+        assert opt["paleta_optima"]["contraste_claro_wcag"] >= 4.5
+        assert opt["layout_dominante"]["tipo"] == "grid"
+        assert opt["layout_dominante"]["densidad"] == "alta"
+
+        r_fallback = cliente.post("/api/frontend/diseno-optimo", json={"contexto_app": "fintech"})
+        assert r_fallback.status_code == 200
+        assert r_fallback.json()["fallback_general"] is True
+
+        r_patch = cliente.patch(f"/api/referentes/{ref_id}", json={"contexto_app": "fintech"})
+        assert r_patch.status_code == 200
+        assert r_patch.json()["referente"]["contexto_app"] == "fintech"
+
+

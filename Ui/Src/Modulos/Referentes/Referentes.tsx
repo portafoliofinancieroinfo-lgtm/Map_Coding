@@ -5,8 +5,21 @@ import type {
   ResultadoApi,
 } from "../../Base/api";
 import { Avanzado, Aviso, Ayuda, Paso } from "../../Base/componentes";
-import type { ReferenteWeb, TipoReferente } from "../../Base/tipos";
+import type { ContextoAppDiseno, ReferenteWeb, TipoReferente } from "../../Base/tipos";
 import "./referentes.css";
+
+const CONTEXTOS_APP: Array<{ id: ContextoAppDiseno; etiqueta: string }> = [
+  { id: "general", etiqueta: "General" },
+  { id: "saas_dashboard", etiqueta: "SaaS / Dashboard" },
+  { id: "herramienta_dev", etiqueta: "Herramienta Dev" },
+  { id: "landing_editorial", etiqueta: "Landing Editorial" },
+  { id: "ecommerce", etiqueta: "E-commerce" },
+  { id: "fintech", etiqueta: "Fintech" },
+];
+
+function etiquetaContexto(contexto?: string): string {
+  return CONTEXTOS_APP.find((c) => c.id === contexto)?.etiqueta ?? contexto ?? "General";
+}
 
 interface PropsReferentes {
   referentes: ReferenteWeb[];
@@ -17,11 +30,12 @@ interface PropsReferentes {
     origen: string;
     tipo: TipoReferente;
     etiquetas?: string[];
+    contexto_app?: string;
   }) => Promise<string | null>;
   onAnalizarReferente: (referenteId: number) => Promise<string | null>;
   onActualizarReferente: (
     referenteId: number,
-    cambios: { guardado?: boolean; etiquetas?: string[] }
+    cambios: { guardado?: boolean; etiquetas?: string[]; contexto_app?: string }
   ) => Promise<string | null>;
   onGenerarPlantilla?: (
     referenteId: number
@@ -62,6 +76,7 @@ export function Referentes({
   const [nombre, setNombre] = useState("");
   const [origen, setOrigen] = useState("");
   const [etiquetasTexto, setEtiquetasTexto] = useState("");
+  const [contextoApp, setContextoApp] = useState<ContextoAppDiseno>("general");
   const [soloGuardados, setSoloGuardados] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [errorRegistro, setErrorRegistro] = useState<string | null>(null);
@@ -88,6 +103,7 @@ export function Referentes({
         nombre: nombre.trim() || nombreDesdeOrigen(origenLimpio),
         origen: origenLimpio,
         tipo: deducirTipo(origenLimpio),
+        contexto_app: contextoApp,
         ...(etiquetas.length > 0 ? { etiquetas } : {}),
       });
       if (fallo) {
@@ -97,6 +113,7 @@ export function Referentes({
       setNombre("");
       setOrigen("");
       setEtiquetasTexto("");
+      setContextoApp("general");
     } finally {
       setEnviando(false);
     }
@@ -106,6 +123,15 @@ export function Referentes({
     setGuardandoId(ref.id);
     try {
       await onActualizarReferente(ref.id, { guardado: !ref.guardado });
+    } finally {
+      setGuardandoId(null);
+    }
+  }
+
+  async function manejarCambiarContexto(ref: ReferenteWeb, nuevoContexto: string) {
+    setGuardandoId(ref.id);
+    try {
+      await onActualizarReferente(ref.id, { contexto_app: nuevoContexto });
     } finally {
       setGuardandoId(null);
     }
@@ -209,6 +235,23 @@ export function Referentes({
               onChange={(evento) => setEtiquetasTexto(evento.target.value)}
             />
           </div>
+          <div className="campo-grupo" style={{ maxWidth: 320 }}>
+            <label className="campo-etiqueta" htmlFor="ref-contexto">
+              Contexto de la aplicación
+            </label>
+            <select
+              id="ref-contexto"
+              className="campo-select"
+              value={contextoApp}
+              onChange={(evento) => setContextoApp(evento.target.value as ContextoAppDiseno)}
+            >
+              {CONTEXTOS_APP.map((ctx) => (
+                <option key={ctx.id} value={ctx.id}>
+                  {ctx.etiqueta}
+                </option>
+              ))}
+            </select>
+          </div>
           <div>
             <button type="submit" className="boton-primario" disabled={enviando || !origen.trim()}>
               <Plus size={15} />
@@ -302,7 +345,10 @@ export function Referentes({
                     </div>
 
                     <div>
-                      <h3 style={{ margin: 0, fontSize: "16px" }}>{ref.nombre}</h3>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                        <h3 style={{ margin: 0, fontSize: "16px" }}>{ref.nombre}</h3>
+                        <span className="etiqueta-item">{etiquetaContexto(ref.contexto_app)}</span>
+                      </div>
                       {esUrl ? (
                         <a
                           href={ref.origen}
@@ -376,6 +422,25 @@ export function Referentes({
                           {estadoPlantilla.mensaje}
                         </div>
                       ))}
+
+                    <div className="campo-grupo" style={{ marginTop: 4 }}>
+                      <label className="campo-etiqueta" htmlFor={`ref-ctx-${ref.id}`}>
+                        Contexto
+                      </label>
+                      <select
+                        id={`ref-ctx-${ref.id}`}
+                        className="campo-select"
+                        disabled={guardando}
+                        value={ref.contexto_app ?? "general"}
+                        onChange={(evento) => void manejarCambiarContexto(ref, evento.target.value)}
+                      >
+                        {CONTEXTOS_APP.map((ctx) => (
+                          <option key={ctx.id} value={ctx.id}>
+                            {ctx.etiqueta}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
                     <div className="ref-acciones">
                       <button

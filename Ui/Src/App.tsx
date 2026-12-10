@@ -120,6 +120,7 @@ export function App() {
     origen: string;
     tipo: TipoReferente;
     etiquetas?: string[];
+    contexto_app?: string;
   }): Promise<string | null> {
     const resultado = await crearReferente(entrada);
     if (!resultado.ok) return resultado.error;
@@ -130,7 +131,7 @@ export function App() {
 
   async function manejarActualizarReferente(
     referenteId: number,
-    cambios: { guardado?: boolean; etiquetas?: string[] }
+    cambios: { guardado?: boolean; etiquetas?: string[]; contexto_app?: string }
   ): Promise<string | null> {
     const resultado = await actualizarReferente(referenteId, cambios);
     if (!resultado.ok) return resultado.error;

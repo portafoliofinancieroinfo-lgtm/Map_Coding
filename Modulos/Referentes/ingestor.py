@@ -22,6 +22,26 @@ _PATRON_SECCION = re.compile(r"<(section|header|main|footer|article)\b", re.IGNO
 _PATRON_DISENO = re.compile(r"\b(grid|bento|flex|hero)\b", re.IGNORECASE)
 _EXTENSIONES_ESCANEO = {".css", ".html", ".htm", ".tsx", ".jsx"}
 _CARPETAS_IGNORADAS = {"node_modules", ".git", "dist", "build", ".next", "__pycache__"}
+CONTEXTOS_APP: tuple[str, ...] = (
+    "general",
+    "saas_dashboard",
+    "herramienta_dev",
+    "landing_editorial",
+    "ecommerce",
+    "fintech",
+)
+
+
+def normalizar_contexto_app(contexto_app: str | None) -> str:
+    """Valida y normaliza contexto_app contra CONTEXTOS_APP (vacio -> 'general')."""
+    limpio = (contexto_app or "").strip().lower()
+    if not limpio:
+        return "general"
+    if limpio not in CONTEXTOS_APP:
+        raise ValueError(
+            f"Contexto de app no valido: '{contexto_app}'. Usa: {', '.join(CONTEXTOS_APP)}."
+        )
+    return limpio
 
 
 def _normalizar_etiquetas(etiquetas: list[str] | None) -> list[str]:
@@ -53,9 +73,11 @@ def _serializar_referente(fila: Any) -> dict[str, Any]:
     if not isinstance(etiquetas, list):
         etiquetas = []
     captura = str(item.get("captura_archivo") or "").strip()
+    ctx = str(item.get("contexto_app") or "").strip().lower()
     item["resumen"] = resumen
     item["etiquetas"] = [str(e) for e in etiquetas if str(e).strip()]
     item["guardado"] = bool(item.get("guardado", 0))
+    item["contexto_app"] = ctx if ctx in CONTEXTOS_APP else "general"
     item["captura_archivo"] = captura
     item["captura_url"] = f"/api/referentes/capturas/{captura}" if captura else ""
     return item
@@ -66,17 +88,19 @@ def registrar_referente(
     origen: str,
     tipo: str = "local",
     etiquetas: list[str] | None = None,
+    contexto_app: str = "general",
     db_path: Path | None = None,
 ) -> dict[str, Any]:
     """Registra un repositorio o URL de referencia en SQLite."""
     etiquetas_limpias = _normalizar_etiquetas(etiquetas)
+    ctx_limpio = normalizar_contexto_app(contexto_app)
     with base_datos.obtener_conexion(db_path) as conn:
         cursor = conn.execute(
             """
-            INSERT INTO referentes_web (nombre, origen, tipo, estado, etiquetas_json)
-            VALUES (?, ?, ?, 'pendiente', ?)
+            INSERT INTO referentes_web (nombre, origen, tipo, estado, etiquetas_json, contexto_app)
+            VALUES (?, ?, ?, 'pendiente', ?, ?)
             """,
-            (nombre, origen, tipo, json.dumps(etiquetas_limpias, ensure_ascii=False)),
+            (nombre, origen, tipo, json.dumps(etiquetas_limpias, ensure_ascii=False), ctx_limpio),
         )
         referente_id = cursor.lastrowid
         fila = conn.execute(
@@ -99,9 +123,10 @@ def actualizar_referente(
     referente_id: int,
     guardado: bool | None = None,
     etiquetas: list[str] | None = None,
+    contexto_app: str | None = None,
     db_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Actualiza estado guardado y/o etiquetas de un referente web."""
+    """Actualiza estado guardado, etiquetas y/o contexto_app de un referente web."""
     with base_datos.obtener_conexion(db_path) as conn:
         fila = conn.execute("SELECT * FROM referentes_web WHERE id = ?", (referente_id,)).fetchone()
         if not fila:
@@ -114,6 +139,9 @@ def actualizar_referente(
         if etiquetas is not None:
             campos.append("etiquetas_json = ?")
             valores.append(json.dumps(_normalizar_etiquetas(etiquetas), ensure_ascii=False))
+        if contexto_app is not None:
+            campos.append("contexto_app = ?")
+            valores.append(normalizar_contexto_app(contexto_app))
         valores.append(referente_id)
         conn.execute(f"UPDATE referentes_web SET {', '.join(campos)} WHERE id = ?", valores)
         actualizada = conn.execute("SELECT * FROM referentes_web WHERE id = ?", (referente_id,)).fetchone()

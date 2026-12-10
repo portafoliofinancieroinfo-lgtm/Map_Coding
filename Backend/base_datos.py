@@ -32,6 +32,8 @@ def inicializar_bd(db_path: Path | None = None) -> Path:
                 conn.execute("ALTER TABLE referentes_web ADD COLUMN captura_archivo TEXT NOT NULL DEFAULT ''")
             if "guardado" not in cols_ref:
                 conn.execute("ALTER TABLE referentes_web ADD COLUMN guardado INTEGER NOT NULL DEFAULT 0")
+            if "contexto_app" not in cols_ref:
+                conn.execute("ALTER TABLE referentes_web ADD COLUMN contexto_app TEXT NOT NULL DEFAULT 'general'")
     finally:
         conn.close()
     return destino

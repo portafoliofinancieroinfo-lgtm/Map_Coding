@@ -81,11 +81,13 @@ class ReferenteEntrada(BaseModel):
     origen: str = Field(..., min_length=1)
     tipo: str = Field(default="local")
     etiquetas: list[str] = Field(default_factory=list)
+    contexto_app: str = Field(default="general")
 
 
 class ReferenteActualizarEntrada(BaseModel):
     guardado: bool | None = Field(default=None)
     etiquetas: list[str] | None = Field(default=None)
+    contexto_app: str | None = Field(default=None)
 
 
 class TemplateExtraidoEntrada(BaseModel):
@@ -210,6 +212,21 @@ class MapaProyectoEntrada(BaseModel):
     forzar: bool = Field(default=False)
 
 
+class DiagnosticarEstructuraEntrada(BaseModel):
+    ruta_app: str = Field(default="")
+    patron_objetivo: str = Field(default="monolito_modular")
+
+
+class PuntajeProyectoEntrada(BaseModel):
+    ruta_app: str = Field(default="")
+    patron_objetivo: str = Field(default="monolito_modular")
+    contexto_app: str = Field(default="herramienta_dev")
+
+
+class DisenoOptimoEntrada(BaseModel):
+    contexto_app: str = Field(default="herramienta_dev")
+
+
 class InspectorVivoSesionEntrada(BaseModel):
     url_app: str = Field(..., min_length=1)
 
@@ -242,18 +259,20 @@ def crear_referente(datos: ReferenteEntrada) -> dict[str, Any]:
         origen=datos.origen,
         tipo=datos.tipo,
         etiquetas=datos.etiquetas,
+        contexto_app=datos.contexto_app,
     )
     return {"referente": referente}
 
 
 @app.patch("/api/referentes/{referente_id}")
 def actualizar_referente_endpoint(referente_id: int, datos: ReferenteActualizarEntrada) -> dict[str, Any]:
-    """Actualiza estado guardado y etiquetas de un referente web."""
+    """Actualiza estado guardado, etiquetas y contexto_app de un referente web."""
     return {
         "referente": ingestor.actualizar_referente(
             referente_id=referente_id,
             guardado=datos.guardado,
             etiquetas=datos.etiquetas,
+            contexto_app=datos.contexto_app,
         )
     }
 
@@ -352,6 +371,19 @@ def exportar_tokens_frontend(datos: ExportarTokensEntrada) -> dict[str, Any]:
     return tokens.exportar_tokens_codigo(datos.tokens, datos.formato)
 
 
+@app.post("/api/frontend/diseno-optimo")
+def calcular_diseno_optimo_frontend(datos: DisenoOptimoEntrada | None = None) -> dict[str, Any]:
+    """Interpola paleta WCAG, tipografia y layout optimos a partir de referentes del contexto."""
+    datos = datos or DisenoOptimoEntrada()
+    referentes = ingestor.listar_referentes()
+    tokens_actuales = tokens.cargar_tokens_personalizados()
+    return tokens.interpolar_diseno_optimo(
+        contexto_app=datos.contexto_app,
+        referentes=referentes,
+        tokens_actuales=tokens_actuales,
+    )
+
+
 @app.get("/api/frontend/catalogo")
 def obtener_catalogo_frontend(ruta_app: str = "") -> dict[str, Any]:
     """Lista las piezas del catalogo vivo guardadas para el proyecto indicado."""
@@ -404,6 +436,147 @@ def listar_referentes_arquitectura_endpoint(tipo_proyecto: str | None = None) ->
         "referentes": referentes_arquitectura.listar_referentes_arquitectura(tipo_proyecto),
         "tipos_proyecto": list(referentes_arquitectura.TIPOS_PROYECTO),
         "escenarios": list(referentes_arquitectura.ESCENARIOS),
+    }
+
+
+@app.get("/api/codigo/estandares-documentacion")
+def listar_estandares_documentacion_endpoint() -> dict[str, Any]:
+    """Lista los estandares de documentacion tecnica soportados."""
+    return {"estandares": referentes_arquitectura.listar_estandares_documentacion()}
+
+
+@app.post("/api/codigo/diagnosticar-estructura")
+def diagnosticar_estructura_endpoint(datos: DiagnosticarEstructuraEntrada | None = None) -> dict[str, Any]:
+    """Diagnostica carpetas y documentacion del proyecto frente a un patron objetivo."""
+    datos = datos or DiagnosticarEstructuraEntrada()
+    return referentes_arquitectura.diagnosticar_estructura_proyecto(
+        ruta_app=datos.ruta_app or None,
+        patron_objetivo=datos.patron_objetivo,
+    )
+
+
+@app.post("/api/codigo/puntaje-proyecto")
+def puntaje_proyecto_endpoint(datos: PuntajeProyectoEntrada | None = None) -> dict[str, Any]:
+    """Calcula el scorecard unificado (back, front, documentacion_y_estructura) y mejoras priorizadas."""
+    datos = datos or PuntajeProyectoEntrada()
+    ruta_objetivo = datos.ruta_app or None
+
+    mapa = cartografia.generar_mapa_proyecto(ruta_app=ruta_objetivo)
+    resumen_mapa = mapa.get("resumen") or {}
+    total_conex = int(resumen_mapa.get("total_conexiones") or 0)
+    conectadas = int(resumen_mapa.get("conectadas") or 0)
+    sin_consumidor = int(resumen_mapa.get("sin_consumidor") or 0)
+    sin_handler = int(resumen_mapa.get("sin_handler") or 0)
+    total_endpoints = int(resumen_mapa.get("total_endpoints_back") or 0)
+    total_sql = int(resumen_mapa.get("total_esquemas_sql") or 0)
+    if total_conex > 0:
+        base_back = round((conectadas / total_conex) * 80) + (10 if total_endpoints > 0 else 0) + (10 if total_sql > 0 else 0)
+    elif total_endpoints > 0:
+        base_back = 70 + (15 if total_sql > 0 else 0)
+    else:
+        base_back = 40
+    puntaje_back = max(0, min(100, base_back - min(20, sin_handler * 5)))
+
+    ui_res = auditor_ui_externa.ejecutar_auditoria_ui(ruta_app=ruta_objetivo)
+    checks_ui = ui_res.get("checks") or []
+    checks_ok = sum(1 for c in checks_ui if c.get("ok"))
+    tokens_actuales = tokens.cargar_tokens_personalizados()
+    fondo_actual = str(tokens_actuales.get("paleta_m13", {}).get("fondo_abismo") or "#0D043A")
+    texto_actual = str(tokens_actuales.get("contraste_questrade", {}).get("texto_sobre_oscuro") or "#FFFFFF")
+    try:
+        contraste_ok = bool(tokens.calcular_contraste_wcag(fondo_actual, texto_actual).get("aa_normal"))
+    except ValueError:
+        contraste_ok = False
+    base_ui = round((checks_ok / max(1, len(checks_ui))) * 85) if checks_ui else 50
+    puntaje_front = max(0, min(100, base_ui + (15 if contraste_ok else 0)))
+
+    diag = referentes_arquitectura.diagnosticar_estructura_proyecto(
+        ruta_app=ruta_objetivo,
+        patron_objetivo=datos.patron_objetivo,
+    )
+    puntaje_doc_est = int(diag["puntaje_documentacion_y_estructura"])
+    puntaje_global = round(0.35 * puntaje_back + 0.35 * puntaje_front + 0.30 * puntaje_doc_est)
+
+    mejoras: list[dict[str, Any]] = []
+    if sin_handler > 0:
+        mejoras.append({
+            "eje": "back",
+            "titulo": f"Resolver {sin_handler} llamadas API sin handler backend",
+            "detalle": "Conecta o elimina llamadas frontend que apuntan a endpoints inexistentes.",
+            "impacto_puntos": min(20, sin_handler * 5),
+        })
+    if sin_consumidor > 0:
+        mejoras.append({
+            "eje": "back",
+            "titulo": f"Revisar {sin_consumidor} endpoints sin consumidor frontend",
+            "detalle": "Documenta o poda endpoints huerfanos detectados por Cartografia.",
+            "impacto_puntos": min(12, sin_consumidor * 2),
+        })
+    if total_sql == 0:
+        mejoras.append({
+            "eje": "back",
+            "titulo": "Agregar esquema SQL versionado",
+            "detalle": "No se detectaron archivos .sql en el proyecto.",
+            "impacto_puntos": 10,
+        })
+    for chk in checks_ui:
+        if not chk.get("ok"):
+            mejoras.append({
+                "eje": "front",
+                "titulo": f"Corregir check UI '{chk.get('nombre')}'",
+                "detalle": str(chk.get("detalle") or "Revisar auditoria tecnica de UI."),
+                "impacto_puntos": 15,
+            })
+    if not contraste_ok:
+        mejoras.append({
+            "eje": "front",
+            "titulo": "Elevar contraste WCAG AA (>= 4.5) en tokens",
+            "detalle": f"El par {fondo_actual} / {texto_actual} no alcanza AA normal.",
+            "impacto_puntos": 15,
+        })
+    for sug in diag.get("movimientos_sugeridos", [])[:4]:
+        mejoras.append({
+            "eje": "documentacion_y_estructura",
+            "titulo": sug,
+            "detalle": f"Patron objetivo: {diag['patron_objetivo']}.",
+            "impacto_puntos": 10,
+        })
+    mejoras.sort(key=lambda m: -int(m["impacto_puntos"]))
+
+    return {
+        "ruta_app": diag["ruta_app"],
+        "contexto_app": datos.contexto_app,
+        "puntaje_global": puntaje_global,
+        "puntaje_back": puntaje_back,
+        "puntaje_front": puntaje_front,
+        "puntaje_documentacion_y_estructura": puntaje_doc_est,
+        "desglose": {
+            "back": {
+                "puntaje": puntaje_back,
+                "total_endpoints_back": total_endpoints,
+                "conectadas": conectadas,
+                "sin_consumidor": sin_consumidor,
+                "sin_handler": sin_handler,
+                "total_esquemas_sql": total_sql,
+            },
+            "front": {
+                "puntaje": puntaje_front,
+                "ok_auditoria": bool(ui_res.get("ok")),
+                "checks_ok": checks_ok,
+                "total_checks": len(checks_ui),
+                "contraste_wcag_ok": contraste_ok,
+            },
+            "documentacion_y_estructura": {
+                "puntaje": puntaje_doc_est,
+                "puntaje_organizacion": diag["puntaje_organizacion"],
+                "puntaje_documentacion": diag["puntaje_documentacion"],
+                "patron_objetivo": diag["patron_objetivo"],
+                "carpetas_faltantes": diag["carpetas_faltantes"],
+                "documentacion_faltante": diag["documentacion_faltante"],
+                "movimientos_sugeridos": diag["movimientos_sugeridos"],
+            },
+        },
+        "mejoras_priorizadas": mejoras,
     }
 
 

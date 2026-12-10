@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Award, FolderTree, Layers, Loader2, Plus, Trash2 } from "lucide-react";
+import { Award, FolderTree, Layers, Loader2, Plus, Stethoscope, Trash2 } from "lucide-react";
 import {
   compararArquitecturasCodigo,
   crearReferenteArquitectura,
+  diagnosticarEstructuraProyecto,
   eliminarReferenteArquitectura,
   listarReferentesArquitectura,
 } from "../../Base/api";
@@ -11,6 +12,7 @@ import type {
   EscenarioArquitectura,
   ReferenteArquitectura,
   RespuestaCompararArquitecturas,
+  RespuestaDiagnosticoEstructura,
   TipoProyectoArquitectura,
 } from "../../Base/tipos";
 
@@ -41,6 +43,11 @@ export function ReferentesArquitectura() {
   const [escenario, setEscenario] = useState<EscenarioArquitectura>("equilibrado");
   const [comparacion, setComparacion] = useState<RespuestaCompararArquitecturas | null>(null);
   const [comparando, setComparando] = useState(false);
+
+  const [rutaAppDiag, setRutaAppDiag] = useState("");
+  const [diagnosticando, setDiagnosticando] = useState(false);
+  const [errorDiagnostico, setErrorDiagnostico] = useState<string | null>(null);
+  const [diagnostico, setDiagnostico] = useState<RespuestaDiagnosticoEstructura | null>(null);
 
   // Formulario nuevo referente (solo estructura y criterios)
   const [nombre, setNombre] = useState("");
@@ -132,6 +139,26 @@ export function ReferentesArquitectura() {
 
   const tarjetasVisibles = referentes.filter((r) => r.tipo_proyecto === tipoActivo);
 
+  async function manejarDiagnosticarEstructura() {
+    const patronObjetivo =
+      comparacion?.recomendada?.patron ?? tarjetasVisibles[0]?.patron ?? "monolito_modular";
+    setDiagnosticando(true);
+    setErrorDiagnostico(null);
+    try {
+      const res = await diagnosticarEstructuraProyecto({
+        ruta_app: rutaAppDiag.trim() || undefined,
+        patron_objetivo: patronObjetivo,
+      });
+      if (!res.ok) {
+        setErrorDiagnostico(res.error);
+        return;
+      }
+      setDiagnostico(res.datos);
+    } finally {
+      setDiagnosticando(false);
+    }
+  }
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <Paso
@@ -190,6 +217,73 @@ export function ReferentesArquitectura() {
               <span className="etiqueta-item">{comparacion.recomendada.nombre}</span>
             </div>
             <p style={{ margin: 0 }}>{comparacion.motivo_recomendacion}</p>
+          </div>
+        )}
+
+        <div className="barra-acciones-linea" style={{ marginTop: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+          <div className="campo-grupo" style={{ minWidth: 240, flex: 1 }}>
+            <label className="campo-etiqueta" htmlFor="arq-ruta-diag">
+              Ruta del proyecto a diagnosticar (opcional)
+            </label>
+            <input
+              id="arq-ruta-diag"
+              className="campo-entrada"
+              placeholder="Vacío = Map_Coding"
+              value={rutaAppDiag}
+              onChange={(e) => setRutaAppDiag(e.target.value)}
+            />
+          </div>
+          <button
+            type="button"
+            className="boton-secundario"
+            disabled={diagnosticando}
+            onClick={() => void manejarDiagnosticarEstructura()}
+          >
+            {diagnosticando ? <Loader2 size={14} className="icono-girando" /> : <Stethoscope size={14} />}
+            <span>{diagnosticando ? "Diagnosticando…" : "Diagnosticar estructura de proyecto"}</span>
+          </button>
+        </div>
+
+        {errorDiagnostico && <Aviso tipo="alerta">{errorDiagnostico}</Aviso>}
+
+        {diagnostico && (
+          <div className="panel-oscuro" style={{ padding: 12, marginTop: 8, display: "flex", flexDirection: "column", gap: 8 }}>
+            <div className="etiqueta-lista">
+              <span className="etiqueta-item">Patrón: {diagnostico.patron_objetivo}</span>
+              <span className="etiqueta-item">
+                Puntaje estructura + docs: {diagnostico.puntaje_documentacion_y_estructura}/100
+              </span>
+            </div>
+            <div>
+              <strong style={{ fontSize: 13 }}>
+                Carpetas faltantes ({diagnostico.carpetas_faltantes.length})
+              </strong>
+              {diagnostico.carpetas_faltantes.length === 0 ? (
+                <p className="ayuda-campo">Todas las carpetas esperadas están presentes.</p>
+              ) : (
+                <div className="etiqueta-lista" style={{ marginTop: 4 }}>
+                  {diagnostico.carpetas_faltantes.map((c) => (
+                    <span key={c} className="etiqueta-item">
+                      {c}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div>
+              <strong style={{ fontSize: 13 }}>
+                Movimientos sugeridos ({diagnostico.movimientos_sugeridos.length})
+              </strong>
+              {diagnostico.movimientos_sugeridos.length === 0 ? (
+                <p className="ayuda-campo">No se sugieren movimientos estructurales.</p>
+              ) : (
+                <ul style={{ margin: "4px 0 0 18px", padding: 0, fontSize: 13 }}>
+                  {diagnostico.movimientos_sugeridos.map((m, idx) => (
+                    <li key={idx}>{m}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         )}
       </Paso>

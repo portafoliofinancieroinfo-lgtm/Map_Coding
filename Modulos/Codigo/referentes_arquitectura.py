@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from Backend import base_datos
+from Backend import base_datos, rutas
 
 TIPOS_PROYECTO: tuple[str, ...] = (
     "api_backend",
@@ -56,6 +56,42 @@ _CATALOGO_BASE: tuple[dict[str, Any], ...] = (
         "desventajas": ["Tiende a acoplar dominios entre si al crecer"],
         "cuando_usar": "Util para MVPs o APIs pequenas con pocas entidades y equipo reducido.",
         "etiquetas": ["crud", "mvp", "rapido"],
+    },
+    {
+        "nombre": "Screaming Architecture (Dominios de Negocio)",
+        "tipo_proyecto": "api_backend",
+        "patron": "screaming",
+        "estructura": ["<Dominio>/", "Facturacion/", "Inventario/", "Usuarios/", "SharedKernel/", "Tests/"],
+        "capas": ["Capacidades de negocio", "Nucleo compartido"],
+        "patrones": ["Ubiquitous Language", "Modularidad por dominio"],
+        "ventajas": ["El arbol de carpetas comunica que hace el sistema", "Aisla cambios por capacidad de negocio"],
+        "desventajas": ["Exige definir bien limites entre dominios para no duplicar utilidades"],
+        "cuando_usar": "Recomendado cuando el dominio de negocio es el centro y se busca claridad inmediata al abrir el repo.",
+        "etiquetas": ["ddd", "screaming", "dominio"],
+    },
+    {
+        "nombre": "Vertical Slice Architecture (VSA)",
+        "tipo_proyecto": "api_backend",
+        "patron": "vertical_slice",
+        "estructura": ["Features/<CasoDeUso>/Endpoint.py", "Features/<CasoDeUso>/Handler.py", "Features/<CasoDeUso>/Validador.py", "Shared/", "Tests/"],
+        "capas": ["Slices verticales por caso de uso", "Infraestructura compartida"],
+        "patrones": ["CQRS ligero", "Mediator / Handler por caso de uso"],
+        "ventajas": ["Cada feature cambia sin tocar otras capas globales", "Minimiza regresiones cruzadas"],
+        "desventajas": ["Puede repetir consultas simples entre slices si no se extrae lo comun con criterio"],
+        "cuando_usar": "Ideal para APIs con muchos casos de uso independientes y entregas frecuentes por feature.",
+        "etiquetas": ["vsa", "vertical-slice", "cqrs"],
+    },
+    {
+        "nombre": "Feature-Sliced Design (FSD)",
+        "tipo_proyecto": "frontend_spa",
+        "patron": "fsd",
+        "estructura": ["src/app/", "src/pages/", "src/widgets/", "src/features/", "src/entities/", "src/shared/"],
+        "capas": ["App", "Pages", "Widgets", "Features", "Entities", "Shared"],
+        "patrones": ["Jerarquia estricta de capas", "Public API por slice"],
+        "ventajas": ["Escala frontends grandes con reglas de importacion claras", "Evita dependencias circulares en UI"],
+        "desventajas": ["Curva inicial mas alta que una estructura plana"],
+        "cuando_usar": "Optimo para SPAs medianas/grandes con multiples equipos o dominios ricos en interfaz.",
+        "etiquetas": ["react", "fsd", "frontend", "escalable"],
     },
     {
         "nombre": "Modular por Dominio (Base + Modulos)",
@@ -165,12 +201,17 @@ def _serializar(fila: Any) -> dict[str, Any]:
 
 
 def asegurar_catalogo_base(db_path: Path | None = None) -> None:
-    """Siembra el catalogo base de referentes de arquitectura si la tabla esta vacia."""
+    """Siembra el catalogo base de referentes de arquitectura si faltan entradas base."""
     with base_datos.obtener_conexion(db_path) as conn:
-        total = conn.execute("SELECT COUNT(*) FROM referentes_arquitectura").fetchone()[0]
-        if total > 0:
-            return
+        existentes = {
+            fila[0]
+            for fila in conn.execute(
+                "SELECT patron FROM referentes_arquitectura WHERE es_base = 1"
+            ).fetchall()
+        }
         for ref in _CATALOGO_BASE:
+            if ref["patron"] in existentes:
+                continue
             conn.execute(
                 """
                 INSERT INTO referentes_arquitectura
@@ -322,4 +363,212 @@ def comparar_arquitecturas(
         "recomendada": recomendada,
         "motivo_recomendacion": motivo,
         "opciones": ordenadas,
+    }
+
+
+_ESTANDARES_DOCUMENTACION: tuple[dict[str, str], ...] = (
+    {
+        "id": "agents_md",
+        "nombre": "AGENTS.md",
+        "ruta_esperada": "AGENTS.md",
+        "proposito": "Contrato conciso para agentes de codigo con comandos reales de test/lint/build y reglas de fronteras.",
+        "plantilla_base": (
+            "# AGENTS.md\n\n"
+            "## Comandos de verificacion\n"
+            "- Tests: `pytest -q`\n"
+            "- Lint: `ruff check .`\n"
+            "- Build UI: `npm run build`\n\n"
+            "## Reglas de fronteras\n"
+            "- Flujo unidireccional: `Api -> Modulos -> Backend`.\n"
+        ),
+    },
+    {
+        "id": "diataxis",
+        "nombre": "Diataxis",
+        "ruta_esperada": "docs/tutorials|how-to|reference|explanation",
+        "proposito": "Separa la documentacion en 4 cuadrantes: tutoriales, guias practicas, referencia tecnica y explicacion.",
+        "plantilla_base": (
+            "# Documentacion (Diataxis)\n\n"
+            "- `docs/tutorials/` — Aprendizaje guiado paso a paso.\n"
+            "- `docs/how-to/` — Recetas orientadas a resolver una tarea.\n"
+            "- `docs/reference/` — Especificaciones, endpoints y CLI.\n"
+            "- `docs/explanation/` — Decisiones y contexto arquitectonico.\n"
+        ),
+    },
+    {
+        "id": "adr",
+        "nombre": "ADR (Architecture Decision Records)",
+        "ruta_esperada": "docs/adr/",
+        "proposito": "Registra decisiones tecnicas relevantes, su contexto, alternativas descartadas y consecuencias.",
+        "plantilla_base": (
+            "# ADR-0001: Titulo de la decision\n\n"
+            "- **Estado:** Aceptado\n"
+            "- **Contexto:** Que problema o restriccion origina la decision.\n"
+            "- **Decision:** Que arquitectura o patron se adopta.\n"
+            "- **Consecuencias:** Beneficios, trade-offs y reglas derivadas.\n"
+        ),
+    },
+    {
+        "id": "arc42",
+        "nombre": "arc42",
+        "ruta_esperada": "docs/arc42.md",
+        "proposito": "Plantilla estandar de 12 secciones para documentar arquitectura de software de principio a fin.",
+        "plantilla_base": (
+            "# Arquitectura (arc42)\n\n"
+            "1. Introduccion y metas\n"
+            "2. Restricciones\n"
+            "3. Alcance y contexto\n"
+            "4. Estrategia de solucion\n"
+            "5. Vista de bloques\n"
+            "6. Vista en ejecucion\n"
+            "7. Vista de despliegue\n"
+            "8. Conceptos transversales\n"
+            "9. Decisiones arquitectonicas\n"
+            "10. Requisitos de calidad\n"
+            "11. Riesgos y deuda tecnica\n"
+            "12. Glosario\n"
+        ),
+    },
+    {
+        "id": "skill_md",
+        "nombre": "SKILL.md",
+        "ruta_esperada": "skills/<nombre>/SKILL.md",
+        "proposito": "Empaqueta instrucciones reutilizables, flujos y restricciones para agentes compatibles con Agent Skills.",
+        "plantilla_base": (
+            "---\n"
+            "name: nombre-skill\n"
+            "description: Describe cuando activar esta skill y que resuelve.\n"
+            "---\n\n"
+            "# Instrucciones\n"
+            "1. Pasos concretos.\n"
+            "2. Criterios de verificacion.\n"
+        ),
+    },
+    {
+        "id": "llms_txt",
+        "nombre": "llms.txt",
+        "ruta_esperada": "llms.txt",
+        "proposito": "Indice plano en Markdown con enlaces canonicos para que LLMs y buscadores lean el proyecto rapido.",
+        "plantilla_base": (
+            "# Nombre del Proyecto\n\n"
+            "> Resumen corto del proposito y arquitectura.\n\n"
+            "## Documentacion clave\n"
+            "- [README](README.md): Vision general y arranque.\n"
+            "- [AGENTS](AGENTS.md): Reglas y comandos para agentes.\n"
+        ),
+    },
+)
+
+_CARPETAS_IGNORADAS_DIAG = {".git", ".venv", "venv", "node_modules", "__pycache__", "dist", "build", ".pytest_cache"}
+
+
+def listar_estandares_documentacion() -> list[dict[str, Any]]:
+    """Devuelve el catalogo de estandares de documentacion soportados."""
+    return [dict(item) for item in _ESTANDARES_DOCUMENTACION]
+
+
+def _existe_pieza_estructura(raiz: Path, pieza: str) -> bool:
+    """Evalua si una pieza de estructura (con posibles placeholders <...>) existe en el proyecto."""
+    limpia = pieza.strip().replace("\\", "/")
+    if not limpia:
+        return False
+    partes = [p for p in limpia.split("/") if p]
+    prefijo: list[str] = []
+    tiene_placeholder = False
+    for parte in partes:
+        if "<" in parte and ">" in parte:
+            tiene_placeholder = True
+            break
+        prefijo.append(parte)
+    if not prefijo:
+        return any(p.is_dir() and p.name not in _CARPETAS_IGNORADAS_DIAG for p in raiz.iterdir())
+    objetivo = raiz.joinpath(*prefijo)
+    if not objetivo.exists():
+        return False
+    if tiene_placeholder and objetivo.is_dir():
+        return any(p.name not in _CARPETAS_IGNORADAS_DIAG for p in objetivo.iterdir())
+    return True
+
+
+def diagnosticar_estructura_proyecto(
+    ruta_app: str | None = None,
+    patron_objetivo: str = "monolito_modular",
+) -> dict[str, Any]:
+    """Diagnostica carpetas de 1er/2do nivel y documentacion frente a un patron objetivo."""
+    ruta_limpia = (ruta_app or "").strip()
+    raiz = Path(ruta_limpia).expanduser().resolve() if ruta_limpia else rutas.RAIZ.resolve()
+    if not raiz.exists() or not raiz.is_dir():
+        raise ValueError(f"La ruta del proyecto no existe o no es un directorio: {raiz}")
+
+    patron_limpio = (patron_objetivo or "monolito_modular").strip().lower()
+    por_patron = {ref["patron"]: ref for ref in _CATALOGO_BASE}
+    if patron_limpio not in por_patron:
+        validos = ", ".join(sorted(por_patron))
+        raise ValueError(f"Patron objetivo no valido: {patron_objetivo}. Usa: {validos}.")
+
+    carpetas_detectadas: list[str] = []
+    for nivel1 in sorted(raiz.iterdir(), key=lambda p: p.name.lower()):
+        if not nivel1.is_dir() or nivel1.name in _CARPETAS_IGNORADAS_DIAG or nivel1.name.startswith("."):
+            continue
+        carpetas_detectadas.append(f"{nivel1.name}/")
+        for nivel2 in sorted(nivel1.iterdir(), key=lambda p: p.name.lower()):
+            if nivel2.is_dir() and nivel2.name not in _CARPETAS_IGNORADAS_DIAG and not nivel2.name.startswith("."):
+                carpetas_detectadas.append(f"{nivel1.name}/{nivel2.name}/")
+
+    estructura_esperada: list[str] = list(por_patron[patron_limpio]["estructura"])
+    piezas_existentes: list[str] = []
+    carpetas_faltantes: list[str] = []
+    for pieza in estructura_esperada:
+        if _existe_pieza_estructura(raiz, pieza):
+            piezas_existentes.append(pieza)
+        else:
+            carpetas_faltantes.append(pieza)
+
+    docs_chequeo: list[tuple[str, bool, int]] = [
+        ("README.md", (raiz / "README.md").is_file(), 20),
+        ("AGENTS.md", (raiz / "AGENTS.md").is_file(), 25),
+        ("docs/ o Documentacion/", (raiz / "docs").is_dir() or (raiz / "Documentacion").is_dir(), 25),
+        ("docs/adr/", (raiz / "docs" / "adr").is_dir(), 15),
+        ("llms.txt", (raiz / "llms.txt").is_file(), 10),
+        ("skills/", (raiz / "skills").is_dir(), 5),
+    ]
+    documentacion_presente = [nombre for nombre, ok, _ in docs_chequeo if ok]
+    documentacion_faltante = [nombre for nombre, ok, _ in docs_chequeo if not ok]
+
+    movimientos_sugeridos: list[str] = []
+    for faltante in carpetas_faltantes[:5]:
+        movimientos_sugeridos.append(f"Crear estructura '{faltante}' alineada con {patron_limpio}.")
+    for doc_faltante in documentacion_faltante[:4]:
+        movimientos_sugeridos.append(f"Agregar '{doc_faltante}' para elevar trazabilidad y contexto IA.")
+
+    docs_sueltos_raiz = [
+        p.name
+        for p in raiz.iterdir()
+        if p.is_file()
+        and p.suffix.lower() == ".md"
+        and p.name.lower() not in {"readme.md", "agents.md", "changelog.md", "license.md"}
+    ]
+    if docs_sueltos_raiz:
+        movimientos_sugeridos.append(
+            f"Mover archivos Markdown sueltos de la raiz ({', '.join(sorted(docs_sueltos_raiz)[:4])}) a Documentacion/ o docs/."
+        )
+
+    puntaje_organizacion = round((len(piezas_existentes) / max(1, len(estructura_esperada))) * 100)
+    if docs_sueltos_raiz:
+        puntaje_organizacion = max(0, puntaje_organizacion - min(15, len(docs_sueltos_raiz) * 5))
+    puntaje_documentacion = sum(peso for _, ok, peso in docs_chequeo if ok)
+    puntaje_combinado = round(0.5 * puntaje_organizacion + 0.5 * puntaje_documentacion)
+
+    return {
+        "ruta_app": str(raiz),
+        "patron_objetivo": patron_limpio,
+        "carpetas_detectadas": carpetas_detectadas,
+        "piezas_existentes": piezas_existentes,
+        "carpetas_faltantes": carpetas_faltantes,
+        "documentacion_presente": documentacion_presente,
+        "documentacion_faltante": documentacion_faltante,
+        "movimientos_sugeridos": movimientos_sugeridos,
+        "puntaje_organizacion": puntaje_organizacion,
+        "puntaje_documentacion": puntaje_documentacion,
+        "puntaje_documentacion_y_estructura": puntaje_combinado,
     }

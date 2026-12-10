@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS referentes_web (
     etiquetas_json TEXT NOT NULL DEFAULT '[]',
     captura_archivo TEXT NOT NULL DEFAULT '',
     guardado INTEGER NOT NULL DEFAULT 0,
+    contexto_app TEXT NOT NULL DEFAULT 'general',
     actualizado_en TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

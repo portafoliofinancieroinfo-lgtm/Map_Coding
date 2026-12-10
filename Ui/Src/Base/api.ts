@@ -1,6 +1,7 @@
 import type {
   ArchivoDocumentacion,
   ArquetipoApp,
+  EstandarDocumentacion,
   FrameworkExportacion,
   HerramientaMcp,
   MarcadorInspectorVivo,
@@ -13,12 +14,15 @@ import type {
   RespuestaCambiosInspectorVivo,
   RespuestaCatalogoVivo,
   RespuestaCompararArquitecturas,
+  RespuestaDiagnosticoEstructura,
+  RespuestaDisenoOptimo,
   RespuestaExplorarProyecto,
   RespuestaExportarKitWeb,
   RespuestaGenerarApp,
   RespuestaGuardarPiezaCatalogoVivo,
   RespuestaLeerArchivo,
   RespuestaMapaProyecto,
+  RespuestaPuntajeProyecto,
   RespuestaSesionInspectorVivo,
   RespuestaValidarCatalogoVivo,
   ResultadoContrasteWcag,
@@ -30,8 +34,10 @@ import type {
   SolicitudAuditoria,
   SolicitudAuditoriaUi,
   SolicitudAutoAnalisis,
+  SolicitudDiagnosticoEstructura,
   SolicitudGenerarApp,
   SolicitudGuardarPiezaCatalogoVivo,
+  SolicitudPuntajeProyecto,
   TemplateExtraido,
   TipoReferente,
   TokensFrontend,
@@ -167,6 +173,7 @@ function normalizarReferente(crudo: Record<string, unknown>): ReferenteWeb {
     tipo: typeof crudo.tipo === "string" ? crudo.tipo : "web",
     estado: typeof crudo.estado === "string" ? crudo.estado : "registrado",
     etiquetas: Array.isArray(crudo.etiquetas) ? textos(crudo.etiquetas) : [],
+    contexto_app: typeof crudo.contexto_app === "string" ? crudo.contexto_app : undefined,
     guardado: Boolean(crudo.guardado),
     captura_url: typeof crudo.captura_url === "string" ? crudo.captura_url : "",
     paleta,
@@ -194,6 +201,7 @@ export async function crearReferente(entrada: {
   origen: string;
   tipo: TipoReferente | string;
   etiquetas?: string[];
+  contexto_app?: string;
 }): Promise<ResultadoApi<ReferenteWeb>> {
   const resultado = await enviarJson<{ referente: Record<string, unknown> }>(
     "/api/referentes",
@@ -204,7 +212,7 @@ export async function crearReferente(entrada: {
 
 export async function actualizarReferente(
   referenteId: number,
-  cambios: { guardado?: boolean; etiquetas?: string[] }
+  cambios: { guardado?: boolean; etiquetas?: string[]; contexto_app?: string }
 ): Promise<ResultadoApi<ReferenteWeb>> {
   const resultado = await enviarJson<{ referente: Record<string, unknown> }>(
     `/api/referentes/${referenteId}`,
@@ -575,5 +583,48 @@ export function guardarPiezaCatalogoVivo(
       : {}),
     ...(entrada.variantes !== undefined ? { variantes: entrada.variantes } : {}),
     ...(entrada.dialogos !== undefined ? { dialogos: entrada.dialogos } : {}),
+  });
+}
+
+export async function obtenerEstandaresDocumentacion(): Promise<
+  ResultadoApi<EstandarDocumentacion[]>
+> {
+  const res = await llamarApi<{ estandares?: EstandarDocumentacion[] }>(
+    "/api/codigo/estandares-documentacion"
+  );
+  return transformar(res, (crudo) => (Array.isArray(crudo.estandares) ? crudo.estandares : []));
+}
+
+export function diagnosticarEstructuraProyecto(
+  datos: SolicitudDiagnosticoEstructura = {}
+): Promise<ResultadoApi<RespuestaDiagnosticoEstructura>> {
+  return enviarJson<RespuestaDiagnosticoEstructura>(
+    "/api/codigo/diagnosticar-estructura",
+    {
+      ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
+      ...(datos.patron_objetivo?.trim()
+        ? { patron_objetivo: datos.patron_objetivo.trim() }
+        : {}),
+    }
+  );
+}
+
+export function obtenerPuntajeProyecto(
+  datos: SolicitudPuntajeProyecto = {}
+): Promise<ResultadoApi<RespuestaPuntajeProyecto>> {
+  return enviarJson<RespuestaPuntajeProyecto>("/api/codigo/puntaje-proyecto", {
+    ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
+    ...(datos.patron_objetivo?.trim()
+      ? { patron_objetivo: datos.patron_objetivo.trim() }
+      : {}),
+    ...(datos.contexto_app?.trim() ? { contexto_app: datos.contexto_app.trim() } : {}),
+  });
+}
+
+export function obtenerDisenoOptimo(
+  contextoApp: string
+): Promise<ResultadoApi<RespuestaDisenoOptimo>> {
+  return enviarJson<RespuestaDisenoOptimo>("/api/frontend/diseno-optimo", {
+    contexto_app: contextoApp,
   });
 }
