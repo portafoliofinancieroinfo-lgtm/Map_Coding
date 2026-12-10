@@ -161,6 +161,8 @@ export function Analisis({
   const docRes = resultado?.desglose.documentacion_y_estructura;
   const frontRes = resultado?.desglose.front;
   const backRes = resultado?.desglose.back;
+  const origRes = resultado?.desglose.originalidad;
+  const puntajeOrig = resultado?.puntaje_originalidad ?? origRes?.puntaje;
   const disenoRec = frontRes?.diseno_recomendado;
   const compRec = frontRes?.componentes_recomendados;
   const cartoRes = backRes?.cartografia_resumen;
@@ -395,6 +397,20 @@ export function Analisis({
                       <span>· Front: {resultado.seguridad_por_pilar.front}</span>
                       <span>· Back: {resultado.seguridad_por_pilar.back}</span>
                     </div>
+                  </div>
+
+                  <div className="ref-tarjeta sello-tarjeta" style={{ padding: 12 }}>
+                    <span className="ayuda-campo" style={{ margin: 0 }}>
+                      Originalidad (Sello)
+                    </span>
+                    <strong style={{ fontSize: 22 }}>
+                      {typeof puntajeOrig === "number" ? `${puntajeOrig}/100` : "--"}
+                    </strong>
+                    <span className="ayuda-campo" style={{ margin: 0, fontSize: 11 }}>
+                      {origRes
+                        ? `${origRes.total_hallazgos} hallazgo(s)`
+                        : "Sin evaluar"}
+                    </span>
                   </div>
                 </div>
 
@@ -632,6 +648,54 @@ export function Analisis({
                       </span>
                     )}
                   </div>
+                </div>
+              )}
+
+              {origRes && (
+                <div className="panel-oscuro sello-bloque">
+                  <div className="sello-cabecera">
+                    <strong>
+                      Eje Originalidad — Sello ({typeof puntajeOrig === "number" ? `${puntajeOrig}/100` : "--"})
+                    </strong>
+                    <span className="etiqueta-item">
+                      Hallazgos: {origRes.total_hallazgos}
+                    </span>
+                  </div>
+
+                  <div className="sello-desglose">
+                    <span className="sello-nivel">
+                      Piso: {origRes.desglose.piso ?? 0}
+                    </span>
+                    <span className="sello-nivel">
+                      Reflejo: {origRes.desglose.reflejo ?? 0}
+                    </span>
+                    <span className="sello-nivel">
+                      Acabado: {origRes.desglose.acabado ?? 0}
+                    </span>
+                  </div>
+
+                  {origRes.hallazgos.length === 0 ? (
+                    <p className="ayuda-campo" style={{ margin: 0 }}>
+                      Sin hallazgos de originalidad pendientes.
+                    </p>
+                  ) : (
+                    <div className="sello-lista">
+                      {origRes.hallazgos.map((h, idx) => (
+                        <div key={`${h.id}-${h.archivo}-${h.linea}-${idx}`} className="sello-hallazgo">
+                          <div className="sello-hallazgo-top">
+                            <span className="etiqueta-item">{h.id}</span>
+                            <span className="sello-nivel-badge">{h.nivel}</span>
+                            <code className="sello-ubicacion">
+                              {h.archivo}:{h.linea}
+                            </code>
+                          </div>
+                          {h.como_arreglar && (
+                            <p className="sello-arreglar">{h.como_arreglar}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 

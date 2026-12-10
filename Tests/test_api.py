@@ -1120,7 +1120,13 @@ def test_estandares_diagnostico_y_puntaje_proyecto(tmp_path: Path, monkeypatch) 
         assert 0 <= score["puntaje_back"] <= 100
         assert 0 <= score["puntaje_front"] <= 100
         assert 0 <= score["puntaje_documentacion_y_estructura"] <= 100
-        assert set(score["desglose"].keys()) == {"back", "front", "documentacion_y_estructura"}
+        assert 0 <= score["puntaje_originalidad"] <= 100
+        assert set(score["desglose"].keys()) == {
+            "back",
+            "front",
+            "documentacion_y_estructura",
+            "originalidad",
+        }
         assert isinstance(score["mejoras_priorizadas"], list)
         if score["mejoras_priorizadas"]:
             assert set(score["mejoras_priorizadas"][0].keys()) == {

@@ -8,6 +8,7 @@ import re
 from typing import Any
 
 from Backend import colores as backend_colores
+from Backend.colores import _hex_a_rgb, calcular_contraste_wcag
 from Backend import rutas
 from Backend.formatos import DIMENSIONES_FORMATO
 from Modulos.Referentes.ingestor import CONTEXTOS_APP, normalizar_contexto_app
@@ -54,41 +55,6 @@ def obtener_tokens_estudio() -> dict[str, Any]:
         "contraste_questrade": dict(CONTRASTE_QUESTRADE),
         "formatos_101_genai": FORMATOS_101_GENAI,
         "radios": {"tarjeta_px": 14, "boton_px": 10},
-    }
-
-
-def _hex_a_rgb(color: str) -> tuple[int, int, int]:
-    coincidencia = _HEX_RE.match((color or "").strip())
-    if not coincidencia:
-        raise ValueError(f"Color hexadecimal invalido: '{color}'.")
-    hex_str = coincidencia.group(1)
-    if len(hex_str) == 3:
-        hex_str = "".join(c * 2 for c in hex_str)
-    return int(hex_str[0:2], 16), int(hex_str[2:4], 16), int(hex_str[4:6], 16)
-
-
-def _luminancia_relativa(rgb: tuple[int, int, int]) -> float:
-    def _canal(c: int) -> float:
-        s = c / 255.0
-        return s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4
-
-    r, g, b = rgb
-    return 0.2126 * _canal(r) + 0.7152 * _canal(g) + 0.0722 * _canal(b)
-
-
-def calcular_contraste_wcag(color_a: str, color_b: str) -> dict[str, Any]:
-    """Calcula la relacion de contraste WCAG 2.1 entre dos colores hexadecimales."""
-    l1 = _luminancia_relativa(_hex_a_rgb(color_a))
-    l2 = _luminancia_relativa(_hex_a_rgb(color_b))
-    claro, oscuro = (l1, l2) if l1 >= l2 else (l2, l1)
-    ratio = round((claro + 0.05) / (oscuro + 0.05), 2)
-    return {
-        "color_a": color_a,
-        "color_b": color_b,
-        "ratio": ratio,
-        "aa_normal": ratio >= 4.5,
-        "aa_grande": ratio >= 3.0,
-        "aaa_normal": ratio >= 7.0,
     }
 
 

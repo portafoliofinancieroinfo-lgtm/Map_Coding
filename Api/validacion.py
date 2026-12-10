@@ -175,6 +175,22 @@ ESQUEMA_AUDITORIA_UI_ENTRADA: dict[str, Any] = {
     },
 }
 
+ESQUEMA_SELLO_ENTRADA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "ruta_app": {"type": "string", "default": ""},
+        "guardar_hallazgos": {"type": "boolean", "default": False},
+    },
+}
+
+ESQUEMA_SELLO_RENDER_ENTRADA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "ruta_app": {"type": "string", "default": ""},
+        "url_app": {"type": "string", "default": ""},
+    },
+}
+
 ESQUEMA_EXPLORAR_PROYECTO_ENTRADA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -344,6 +360,20 @@ def validar_auditoria_ui_entrada(datos: Any = None) -> dict[str, Any]:
     """Valida entrada para ejecutar auditoria tecnica de UI."""
     return aplicar_esquema(
         ESQUEMA_AUDITORIA_UI_ENTRADA,
+        datos,
+        validadores={"url_app": auditor_ui_externa.validar_url_local},
+    )
+
+
+def validar_sello_entrada(datos: Any = None) -> dict[str, Any]:
+    """Valida entrada para evaluar el Sello de Originalidad."""
+    return aplicar_esquema(ESQUEMA_SELLO_ENTRADA, datos)
+
+
+def validar_sello_render_entrada(datos: Any = None) -> dict[str, Any]:
+    """Valida entrada para evaluar el Sello de Originalidad sobre render local."""
+    return aplicar_esquema(
+        ESQUEMA_SELLO_RENDER_ENTRADA,
         datos,
         validadores={"url_app": auditor_ui_externa.validar_url_local},
     )

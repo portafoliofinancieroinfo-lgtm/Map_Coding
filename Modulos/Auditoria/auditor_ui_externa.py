@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 
 from Backend import rutas
 
-_IGNORAR_DIRS = {".venv", "node_modules", "__pycache__", ".git", "dist", "build", ".pytest_cache"}
+_IGNORAR_DIRS = {".venv", "node_modules", "__pycache__", ".git", "dist", "build", ".pytest_cache", "fixtures"}
 _EXT_FUENTES_UI = {".tsx", ".jsx", ".vue", ".svelte", ".html", ".ts", ".js"}
 _EXT_JSX = {".tsx", ".jsx"}
 _ETIQUETAS_GLOBALES = ("button", "input", "select", "textarea", "dialog", "table", "a", "body", "h1", "h2", "h3")

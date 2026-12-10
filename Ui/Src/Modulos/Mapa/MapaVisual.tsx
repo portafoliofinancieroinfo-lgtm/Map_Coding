@@ -10,12 +10,14 @@ import {
   Monitor,
   Play,
   RefreshCw,
+  ShieldCheck,
   Smartphone,
   Tablet,
   Trash2,
 } from "lucide-react";
 import {
   elegirCarpetaSistema,
+  evaluarSello,
   generarCambiosMapa,
   generarMapaProyecto,
   iniciarSesionInspectorVivo,
@@ -30,6 +32,7 @@ import type {
   MarcadorInspectorVivo,
   PiezaCatalogoVivo,
   RespuestaMapaProyecto,
+  ResultadoSello,
 } from "../../Base/tipos";
 import "./mapa.css";
 
@@ -121,6 +124,8 @@ export function MapaVisual() {
 
   const [cargandoIndice, setCargandoIndice] = useState(false);
   const [cargandoVivo, setCargandoVivo] = useState(false);
+  const [sello, setSello] = useState<ResultadoSello | null>(null);
+  const [cargandoSello, setCargandoSello] = useState(false);
   const [estadoAviso, setEstadoAviso] = useState<{ tipo: "info" | "alerta" | "exito"; texto: string } | null>(null);
   const [copiadoReciente, setCopiadoReciente] = useState<"" | "cambios" | "contexto">("");
 
@@ -239,12 +244,43 @@ export function MapaVisual() {
         setPiezas(resCatalogo.datos.piezas);
       }
 
+      const resSello = await evaluarSello((resMapa.datos.ruta_app || rutaApp).trim());
+      if (resSello.ok) {
+        setSello(resSello.datos);
+      }
+
       setEstadoAviso({
         tipo: "exito",
         texto: `Indexado: ${resMapa.datos.resumen.total_front} archivos front, ${resMapa.datos.resumen.total_endpoints_back} endpoints y ${resCatalogo.ok ? resCatalogo.datos.resumen.total : 0} piezas de catalogo.`,
       });
     } finally {
       setCargandoIndice(false);
+    }
+  }
+
+  async function manejarEvaluarSello() {
+    setCargandoSello(true);
+    setEstadoAviso(null);
+    try {
+      const res = await evaluarSello(rutaApp.trim());
+      if (!res.ok) {
+        setEstadoAviso({ tipo: "alerta", texto: res.error });
+        return;
+      }
+      setSello(res.datos);
+    } finally {
+      setCargandoSello(false);
+    }
+  }
+
+  function manejarClickHallazgoSello(archivo: string, linea: number) {
+    const coincidencia = mapa?.front.find((item) => coincidenRutas(item.archivo, archivo));
+    setArchivoSeleccionado(coincidencia ? coincidencia.archivo : archivo);
+    if (coincidencia) {
+      setModo("relaciones");
+    }
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(`${archivo}:${linea}`).catch(() => undefined);
     }
   }
 
@@ -547,6 +583,9 @@ export function MapaVisual() {
               </>
             )}
             <span className="mapa-pildora">Catalogo: {piezas.length}</span>
+            <span className={`mapa-pildora ${sello && sello.puntaje >= 80 ? "ok" : ""}`}>
+              Sello: {sello ? `${sello.puntaje}/100` : "--"}
+            </span>
           </div>
         </div>
       </header>
@@ -994,6 +1033,73 @@ export function MapaVisual() {
                 {mapa
                   ? "No hay endpoints cruzados para el origen actual."
                   : "Indexa el proyecto para cruzar rutas API y handlers archivo:linea."}
+              </p>
+            )}
+          </div>
+
+          <div className="sello-tarjeta-inspector">
+            <div className="sello-cabecera">
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <ShieldCheck size={14} />
+                <strong>Sello de originalidad</strong>
+              </div>
+              <button
+                type="button"
+                className="mapa-chip"
+                onClick={() => void manejarEvaluarSello()}
+                disabled={cargandoSello}
+              >
+                <RefreshCw size={12} className={cargandoSello ? "girar" : undefined} />
+                <span>{cargandoSello ? "Evaluando..." : "Evaluar Sello"}</span>
+              </button>
+            </div>
+
+            {sello ? (
+              <>
+                <div className="sello-puntaje-fila">
+                  <strong className="sello-puntaje-valor">{sello.puntaje}/100</strong>
+                  <span className="ayuda-campo" style={{ margin: 0 }}>
+                    {sello.total_hallazgos} hallazgo(s)
+                  </span>
+                </div>
+
+                <div className="sello-desglose">
+                  <span className="sello-nivel">Piso: {sello.desglose.piso ?? 0}</span>
+                  <span className="sello-nivel">Reflejo: {sello.desglose.reflejo ?? 0}</span>
+                  <span className="sello-nivel">Acabado: {sello.desglose.acabado ?? 0}</span>
+                </div>
+
+                {sello.hallazgos.length === 0 ? (
+                  <p className="ayuda-campo" style={{ margin: 0 }}>
+                    Sin hallazgos de originalidad.
+                  </p>
+                ) : (
+                  <div className="sello-lista">
+                    {sello.hallazgos.map((h, idx) => (
+                      <div key={`${h.id}-${h.archivo}-${h.linea}-${idx}`} className="sello-hallazgo">
+                        <div className="sello-hallazgo-top">
+                          <span className="etiqueta-item">{h.id}</span>
+                          <span className="sello-nivel-badge">{h.nivel}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="sello-ruta-btn"
+                          title="Seleccionar en mapa y copiar archivo:linea"
+                          onClick={() => manejarClickHallazgoSello(h.archivo, h.linea)}
+                        >
+                          {h.archivo}:{h.linea}
+                        </button>
+                        {h.como_arreglar && (
+                          <p className="sello-arreglar">{h.como_arreglar}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="ayuda-campo" style={{ margin: 0 }}>
+                Pulsa <strong>Evaluar Sello</strong> o actualiza el mapa para medir originalidad sin IA.
               </p>
             )}
           </div>

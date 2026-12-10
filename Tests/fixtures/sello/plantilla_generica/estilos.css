@@ -1,0 +1,45 @@
+body {
+  margin: 0;
+  font-family: Inter, system-ui, sans-serif;
+  background-color: #0f172a;
+  color: #e2e8f0;
+  width: 100vw;
+}
+
+.hero-generico {
+  padding: 17px;
+  background: linear-gradient(135deg, #6366f1, #3b82f6);
+}
+
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 14px;
+}
+
+.texto-gradiente {
+  color: #a855f7;
+}
+
+.rejilla-tres {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 13px;
+}
+
+.card-generica {
+  background: #1e293b;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  padding: 15px;
+  transition: all 0.2s ease;
+}
+
+.btn-primario {
+  background: #6366f1;
+  color: #ffffff;
+  border-radius: 12px;
+  outline: none;
+  padding: 11px 19px;
+  transition: all 0.2s ease;
+}

@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 from Api import validacion
 from Api.enrutador import Enrutador, ErrorHttp, Peticion, Respuesta
 from Backend import base_datos, rutas
-from Modulos.Auditoria import auditor, auditor_ui_externa, examen_pisa
+from Modulos.Auditoria import auditor, auditor_ui_externa, examen_pisa, sello
 from Modulos.Codigo import (
     cartografia,
     explorador,
@@ -550,9 +550,42 @@ def diagnosticar_estructura_endpoint(datos: dict[str, Any] | None = None) -> dic
     )
 
 
+def _obtener_exoneraciones_sello(proyecto_ruta: str) -> dict[str, str]:
+    """Extrae exoneraciones de reglas R\\d+ desde las decisiones del proyecto."""
+    exoneradas: dict[str, str] = {}
+    for item in decisiones.listar_decisiones(proyecto_ruta, limite=200):
+        titulo = str(item.get("titulo") or "")
+        motivo = str(item.get("decision") or titulo).strip()
+        for regla_id in re.findall(r"\bR\d+\b", titulo.upper()):
+            exoneradas.setdefault(regla_id, motivo)
+    return exoneradas
+
+
+def _guardar_hallazgos_sello(proyecto_ruta: str, resultado: dict[str, Any]) -> None:
+    """Persiste hallazgos del Sello de Originalidad en el mundo del proyecto."""
+    mapa_sev = {"piso": "alta", "reflejo": "media", "acabado": "baja"}
+    for item in resultado.get("hallazgos") or []:
+        nivel = str(item.get("nivel") or "reflejo").lower()
+        evidencia = item.get("evidencia") or []
+        archivo_rel = str(evidencia[0]).split(":", 1)[0] if evidencia else ""
+        detalle = str(item.get("como_arreglar") or "")
+        if evidencia:
+            detalle = f"{detalle}\n\nEvidencia:\n- " + "\n- ".join(
+                str(ev) for ev in evidencia[:5]
+            )
+        hallazgos.guardar_hallazgo(
+            proyecto_ruta=proyecto_ruta,
+            titulo=f"[{item.get('id')}] {item.get('descripcion') or item.get('id')}",
+            descripcion=detalle.strip(),
+            severidad=mapa_sev.get(nivel, "media"),
+            archivo_relacionado=archivo_rel,
+            etiquetas=["sello", nivel, str(item.get("id") or "")],
+        )
+
+
 def _normalizar_alcance_puntaje(alcance: list[str] | None) -> list[str]:
     """Valida y normaliza los ejes solicitados para el scorecard del proyecto."""
-    ejes_default = ["documentacion", "front", "back"]
+    ejes_default = ["documentacion", "front", "back", "originalidad"]
     if alcance is None:
         return ejes_default
     normalizados: list[str] = []
@@ -561,10 +594,10 @@ def _normalizar_alcance_puntaje(alcance: list[str] | None) -> list[str]:
         eje = str(item or "").strip().lower()
         if not eje:
             continue
-        if eje not in {"documentacion", "front", "back"}:
+        if eje not in {"documentacion", "front", "back", "originalidad"}:
             raise ErrorHttp(
                 400,
-                f"Eje de alcance no valido: '{item}'. Usa: documentacion, front, back.",
+                f"Eje de alcance no valido: '{item}'. Usa: documentacion, front, back, originalidad.",
             )
         if eje not in vistos:
             vistos.add(eje)
@@ -588,6 +621,7 @@ def puntaje_proyecto_endpoint(datos: dict[str, Any] | None = None) -> dict[str, 
     puntaje_back: int | None = None
     puntaje_front: int | None = None
     puntaje_doc_est: int | None = None
+    puntaje_originalidad: int | None = None
     desglose: dict[str, Any] = {}
     mejoras: list[dict[str, Any]] = []
     lineas_ia: list[str] = [
@@ -731,11 +765,46 @@ def puntaje_proyecto_endpoint(datos: dict[str, Any] | None = None) -> dict[str, 
                 "impacto_puntos": 10,
             })
 
-    pesos = {"back": 0.35, "front": 0.35, "documentacion": 0.30}
+    if "originalidad" in alcance:
+        sello_res = sello.evaluar_sello(
+            ruta_resuelta,
+            exoneradas=_obtener_exoneraciones_sello(ruta_resuelta),
+        )
+        puntaje_originalidad = int(sello_res["puntaje"])
+        hallazgos_sello = sello_res.get("hallazgos") or []
+        desglose["originalidad"] = {
+            "puntaje": puntaje_originalidad,
+            "desglose_niveles": sello_res.get("resumen_niveles") or {},
+            "total_hallazgos": len(hallazgos_sello),
+            "hallazgos": [
+                {
+                    "id": h["id"],
+                    "nivel": h["nivel"],
+                    "descripcion": h["descripcion"],
+                    "ocurrencias": h.get("ocurrencias", 1),
+                }
+                for h in hallazgos_sello[:10]
+            ],
+        }
+        for hallazgo_sello in hallazgos_sello[:5]:
+            mejoras.append({
+                "eje": "originalidad",
+                "titulo": f"[{hallazgo_sello['id']}] {hallazgo_sello['descripcion']}",
+                "detalle": str(hallazgo_sello.get("como_arreglar") or ""),
+                "impacto_puntos": int(hallazgo_sello.get("peso") or 4),
+            })
+
+    pesos = {
+        "back": 0.30,
+        "front": 0.25,
+        "documentacion": 0.25,
+        "originalidad": 0.20,
+    }
     puntajes_eje = {
         "back": puntaje_back,
         "front": puntaje_front,
         "documentacion": puntaje_doc_est,
+        "originalidad": puntaje_originalidad,
     }
     peso_total = sum(pesos[e] for e in alcance)
     puntaje_global = round(
@@ -789,6 +858,14 @@ def puntaje_proyecto_endpoint(datos: dict[str, Any] | None = None) -> dict[str, 
             f"- Carpetas faltantes: {', '.join(d['carpetas_faltantes']) or 'ninguna'}",
             f"- Documentacion faltante: {', '.join(d['documentacion_faltante']) or 'ninguna'}",
         ])
+    if "originalidad" in alcance and puntaje_originalidad is not None:
+        orig = desglose["originalidad"]
+        niv = orig["desglose_niveles"]
+        lineas_ia.extend([
+            "",
+            f"## Originalidad ({puntaje_originalidad}/100)",
+            f"- Hallazgos: {orig['total_hallazgos']} (piso: {niv.get('piso', 0)}, reflejo: {niv.get('reflejo', 0)}, acabado: {niv.get('acabado', 0)})",
+        ])
 
     seg_pilares = pisa_res["seguridad_por_pilar"]
     lineas_ia.extend([
@@ -815,6 +892,7 @@ def puntaje_proyecto_endpoint(datos: dict[str, Any] | None = None) -> dict[str, 
         "puntaje_back": puntaje_back,
         "puntaje_front": puntaje_front,
         "puntaje_documentacion_y_estructura": puntaje_doc_est,
+        "puntaje_originalidad": puntaje_originalidad,
         "puntaje_seguridad": pisa_res["puntaje_seguridad"],
         "seguridad_por_pilar": pisa_res["seguridad_por_pilar"],
         "examen_pisa": pisa_res,
@@ -957,6 +1035,44 @@ def ejecutar_auditoria_ui(datos: dict[str, Any] | None = None) -> dict[str, Any]
         ruta_app=entrada["ruta_app"],
         url_app=entrada["url_app"],
         incluir_proporciones=entrada["incluir_proporciones"],
+    )
+
+
+@enrutador.ruta("POST", "/api/auditoria/sello")
+def ejecutar_auditoria_sello(datos: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Evalua el Sello de Originalidad estatico aplicando exoneraciones de decisiones."""
+    entrada = validacion.validar_sello_entrada(datos)
+    ruta_limpia = (entrada["ruta_app"] or "").strip()
+    ruta_obj = (
+        str(Path(ruta_limpia).expanduser().resolve())
+        if ruta_limpia
+        else str(rutas.RAIZ.resolve())
+    )
+    resultado = sello.evaluar_sello(
+        ruta_obj,
+        exoneradas=_obtener_exoneraciones_sello(ruta_obj),
+    )
+    if entrada.get("guardar_hallazgos"):
+        _guardar_hallazgos_sello(ruta_obj, resultado)
+    return resultado
+
+
+@enrutador.ruta("POST", "/api/auditoria/sello-render")
+def ejecutar_auditoria_sello_render(datos: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Evalua el Sello de Originalidad sobre un render local en Playwright."""
+    entrada = validacion.validar_sello_render_entrada(datos)
+    url_app = (entrada.get("url_app") or "").strip()
+    if not url_app:
+        raise ValueError("url_app es obligatoria para evaluar el sello en render.")
+    ruta_limpia = (entrada.get("ruta_app") or "").strip()
+    ruta_obj = (
+        str(Path(ruta_limpia).expanduser().resolve())
+        if ruta_limpia
+        else str(rutas.RAIZ.resolve())
+    )
+    return sello.evaluar_sello_render(
+        url_app,
+        exoneradas=_obtener_exoneraciones_sello(ruta_obj),
     )
 
 
@@ -1220,6 +1336,35 @@ def _mcp_mundo_listar(args: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "tipo": tipo, "items": items}
 
 
+def _mcp_sello_evaluar(args: dict[str, Any]) -> dict[str, Any]:
+    ruta_limpia = str(args.get("ruta_app") or "").strip()
+    ruta_obj = (
+        str(Path(ruta_limpia).expanduser().resolve())
+        if ruta_limpia
+        else str(rutas.RAIZ.resolve())
+    )
+    exoneradas = _obtener_exoneraciones_sello(ruta_obj)
+    url_app = str(args.get("url_app") or "").strip()
+    if url_app:
+        resultado = sello.evaluar_sello_render(url_app, exoneradas=exoneradas)
+    else:
+        resultado = sello.evaluar_sello(ruta_obj, exoneradas=exoneradas)
+    if bool(args.get("guardar_hallazgos")):
+        _guardar_hallazgos_sello(ruta_obj, resultado)
+    return resultado
+
+
+def _mcp_sello_comparar_referentes(args: dict[str, Any]) -> dict[str, Any]:
+    ruta_limpia = str(args.get("ruta_app") or "").strip()
+    ruta_obj = (
+        str(Path(ruta_limpia).expanduser().resolve())
+        if ruta_limpia
+        else str(rutas.RAIZ.resolve())
+    )
+    refs = referentes.listar_referentes(ruta_obj)
+    return sello.comparar_referentes_sello(ruta_obj, refs)
+
+
 def _registrar_herramientas_mcp_estudio() -> None:
     """Conecta los ejecutores reales de Map_Coding al registro MCP."""
     servidor_mcp.registrar_ejecutores_mcp(
@@ -1269,6 +1414,8 @@ def _registrar_herramientas_mcp_estudio() -> None:
             "mundo_guardar_documento": _mcp_mundo_guardar_documento,
             "mundo_registrar_decision": _mcp_mundo_registrar_decision,
             "mundo_listar": _mcp_mundo_listar,
+            "sello_evaluar": _mcp_sello_evaluar,
+            "sello_comparar_referentes": _mcp_sello_comparar_referentes,
         }
     )
 

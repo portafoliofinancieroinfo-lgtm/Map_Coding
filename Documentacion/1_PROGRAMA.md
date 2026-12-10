@@ -23,7 +23,7 @@ Organizados en `ELEMENTOS_NAV` (vigilados por `cohesion_y_poda` con `MAX_VISTAS_
 2. **Documentacion** (`documentacion`): visor vivo de los archivos `.md` en `Documentacion/`, pestana de Auto-Auditoria + Auditoria tecnica de UI (propia o externa), estandares de documentacion (`AGENTS.md`, `Diataxis`, `ADR`, `arc42`, `SKILL.md`, `llms.txt`) y referencias estandar.
 3. **Front** (`front`): pestanas `referentes` (carpeta local, Git, URL publica con Playwright y etiqueta `contexto_app`), `templates` (extraccion y exportacion a HTML/CSS, React, Vue y Svelte), `tokens` (Design Tokens + verificador WCAG 2.1 + interpolacion de diseno optimo por contexto + exportacion CSS/Tailwind), `componentes` (Playground, Inspector visual en vivo con proxy localhost + copia de `CAMBIOS MAPA` al portapapeles, y Catalogo vivo sincronizado por hash con los archivos origen) y `landings`.
 4. **Back** (`back`): pestanas `arquitecturas` (referentes en tarjetas incluyendo Screaming, VSA y FSD + comparador) y `entorno` (diagnostico tecnico + inspector SQLite).
-5. **Analisis** (`analisis`): diagnostico unificado con Scorecard 0-100, Examen PISA, seguridad y propuestas de Frontend.
+5. **Analisis** (`analisis`): diagnostico unificado con Scorecard 0-100 (ejes Documentación y Estructura, Front, Back, Seguridad OWASP y Originalidad / Sello), Examen PISA y propuestas de Frontend.
 6. **Mundo** (`mundo`): memoria persistente del proyecto en SQLite con tarjetas de conteo, modo solo lectura cuando no hay IA conectada y 5 pestanas (`Referentes`, `Documentos`, `Hallazgos`, `Decisiones`, `Propuestas`).
 
 ## Integracion con Map_Marketing y clientes IA
@@ -37,21 +37,27 @@ Organizados en `ELEMENTOS_NAV` (vigilados por `cohesion_y_poda` con `MAX_VISTAS_
   - Enlaces externos (`Familia Maps`): `Map_Marketing` (`http://127.0.0.1:8766`).
   - Pie lateral: estado del servidor (`Conectado` / `Sin conexión`), indicador de estado IA (`IA conectada: <cliente>` / `Sin IA, modo visor`) y selector de tema (`Grafito`, `Negro`, `Esmeralda`, `Púrpura`).
   - Cabecera superior: boton `Actualizar`.
-- **1. Documentación (`Ui/Src/Modulos/Documentacion/Documentacion.tsx` + `Auditoria.tsx`):**
+- **1. Mapa Visual (`Ui/Src/Modulos/Mapa/MapaVisual.tsx`):**
+  - Modos de lienzo: `Vista en vivo`, `Objetos visuales`, `Relaciones (Codigo)`.
+  - Acciones: `Elegir carpeta`, `Actualizar mapa`, `Conectar en vivo`, `Marcar #n`, `Evaluar Sello` (`POST /api/auditoria/sello`, visible tambien en modo visor sin IA, con tarjeta de puntaje 0-100, desglose `piso`/`reflejo`/`acabado` y hallazgos clicables `archivo:linea`), `Copiar CAMBIOS MAPA` y `Copiar CONTEXTO MAPA`.
+- **2. Documentación (`Ui/Src/Modulos/Documentacion/Documentacion.tsx` + `Auditoria.tsx`):**
   - Sub-pestanas: `Manual del programa`, `Auto-Auditoría`, `Referencias`.
   - Acciones: selector de archivo `.md`, boton `Recargar`, y en Auto-Auditoría boton `Ejecutar auditoria` (checks de pytest, fronteras, SQLite, `cohesion_y_poda`, build UI y auditoria profunda opcional).
-- **2. Front (`Ui/Src/Modulos/Frontend/` + `Referentes/`):**
+- **3. Front (`Ui/Src/Modulos/Frontend/` + `Referentes/`):**
   - Sub-pestanas: `Referencias externas · Web`, `Templates extraídas`, `Design Tokens y WCAG`, `Componentes UI`, `Landings`.
   - En `Referencias externas · Web`: registrar referente, `Analizar`, guardar/etiquetar.
   - En `Templates extraídas`: extraer desde URL/carpeta, exportar a HTML/React/Vue/Svelte, eliminar.
   - En `Design Tokens y WCAG`: editar tokens, verificar contraste WCAG AA/AAA, interpolar diseno optimo (`POST /api/frontend/diseno-optimo`), exportar CSS/Tailwind.
   - En `Componentes UI`: `Playground`, `Inspector en vivo` (`Iniciar sesión`, `Copiar CAMBIOS MAPA para IA`), `Catálogo vivo` (`Sincronizar`, `Validar`, `Editar snapshot`, `Copiar contexto para IA`).
-- **3. Back (`Ui/Src/Modulos/Codigo/`):**
+- **4. Back (`Ui/Src/Modulos/Codigo/`):**
   - Sub-pestanas: `Proyectos y Código`, `Referencias externas · Arquitecturas`, `Entorno y Base de Datos`.
   - En `Proyectos y Código`: `Generar app` (con bloqueo en modo visor y boton `Copiar configuracion MCP` si no hay IA conectada), `Auto-analizar` (`Copiar alcance /swarm para IA`), `Explorar`, `Generar Mapa` (`Copiar contexto para IA`), `Diagnosticar estructura` (`POST /api/codigo/diagnosticar-estructura`) y `Scorecard` (`POST /api/codigo/puntaje-proyecto` con ejes `back`, `front`, `documentacion_y_estructura`).
   - En `Referencias externas · Arquitecturas`: listar, filtrar, comparar escenarios y registrar referentes.
   - En `Entorno y Base de Datos`: inspeccionar tablas SQLite, variables de entorno y probar endpoints locales.
-- **4. Mundo (`Ui/Src/Modulos/Mundo/Mundo.tsx`):**
+- **5. Análisis (`Ui/Src/Modulos/Analisis/Analisis.tsx`):**
+  - Scorecard 0-100 (`POST /api/codigo/puntaje-proyecto`): tarjetas de `Puntaje Global`, `Documentación y Estructura`, `Front`, `Back`, `Seguridad (OWASP)` y el cuarto eje `Originalidad (Sello)` con desglose por nivel (`piso`, `reflejo`, `acabado`) y lista de hallazgos (`id`, `nivel`, `archivo:linea`, `como_arreglar`).
+  - Examen PISA y propuestas de Frontend interactivas.
+- **6. Mundo (`Ui/Src/Modulos/Mundo/Mundo.tsx`):**
   - Sub-pestanas: `Referentes`, `Documentos`, `Hallazgos`, `Decisiones`, `Propuestas`.
   - Tarjetas de resumen: `Referentes`, `Documentos`, `Hallazgos abiertos`, `Decisiones`, `Propuestas`.
   - Banner informativo de modo solo lectura (`BloqueoModoIa`) cuando no hay IA conectada, manteniendo visibles las pestanas y registros guardados.

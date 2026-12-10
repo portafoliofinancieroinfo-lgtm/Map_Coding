@@ -309,6 +309,44 @@ _CATALOGO_HERRAMIENTAS_MCP: list[dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "nombre": "sello_evaluar",
+        "modulo": "codigo",
+        "escritura": False,
+        "descripcion": "Evalua el Sello de Originalidad estatico (ruta_app) o renderizado (url_app), aplicando exoneraciones y guardando hallazgos opcionalmente.",
+        "parametros": {
+            "ruta_app": "string (opcional)",
+            "url_app": "string (opcional)",
+            "guardar_hallazgos": "boolean (opcional)",
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ruta_app": {"type": "string"},
+                "url_app": {"type": "string"},
+                "guardar_hallazgos": {"type": "boolean", "default": False},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "nombre": "sello_comparar_referentes",
+        "modulo": "codigo",
+        "escritura": False,
+        "descripcion": "Compara un proyecto contra los referentes del mundo del proyecto para estimar afinidad visual informativa.",
+        "parametros": {
+            "ruta_app": "string (opcional)",
+        },
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ruta_app": {"type": "string"},
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+    },
 ]
 
 _MOTORES_MCP_DEFINICION: tuple[dict[str, str], ...] = (

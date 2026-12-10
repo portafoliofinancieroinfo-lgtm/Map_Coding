@@ -725,6 +725,32 @@ export interface RespuestaSembrarReferentes {
   referentes: ReferenteWeb[];
 }
 
+export interface HallazgoSello {
+  id: string;
+  nivel: string;
+  peso: number;
+  archivo: string;
+  linea: number;
+  detalle: string;
+  como_detectar: string;
+  como_arreglar: string;
+  exonerada: boolean;
+}
+
+export interface ResultadoSello {
+  ok: boolean;
+  puntaje: number;
+  desglose: {
+    piso?: number;
+    reflejo?: number;
+    acabado?: number;
+    [nivel: string]: number | undefined;
+  };
+  hallazgos: HallazgoSello[];
+  pendientes_ia?: number;
+  total_hallazgos: number;
+}
+
 export interface RespuestaPuntajeProyecto {
   ruta_app: string;
   contexto_app: string;
@@ -733,6 +759,7 @@ export interface RespuestaPuntajeProyecto {
   puntaje_back: number | null;
   puntaje_front: number | null;
   puntaje_documentacion_y_estructura: number | null;
+  puntaje_originalidad?: number | null;
   puntaje_seguridad: number;
   seguridad_por_pilar: {
     documentacion: number;
@@ -769,6 +796,7 @@ export interface RespuestaPuntajeProyecto {
       documentacion_faltante: string[];
       movimientos_sugeridos: string[];
     };
+    originalidad?: ResultadoSello;
   };
   mejoras_priorizadas: MejoraPriorizadaProyecto[];
   texto_para_ia?: string;

@@ -34,6 +34,7 @@ import type {
   ResultadoContrasteWcag,
   ResultadoElegirCarpeta,
   ResultadoExportarFramework,
+  ResultadoSello,
   ResultadoValidarCarpeta,
   ResumenAnalisisReferente,
   SaludServidor,
@@ -457,6 +458,12 @@ export function ejecutarAuditoriaUi(
     ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
     ...(datos.url_app?.trim() ? { url_app: datos.url_app.trim() } : {}),
     incluir_proporciones: datos.incluir_proporciones ?? Boolean(datos.url_app?.trim()),
+  });
+}
+
+export function evaluarSello(rutaApp: string): Promise<ResultadoApi<ResultadoSello>> {
+  return enviarJson<ResultadoSello>("/api/auditoria/sello", {
+    ruta_app: rutaApp,
   });
 }
 
