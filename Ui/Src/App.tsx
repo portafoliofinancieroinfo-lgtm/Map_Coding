@@ -29,8 +29,6 @@ import type {
   VistaEstudio,
 } from "./Base/tipos";
 import { Analisis } from "./Modulos/Analisis/Analisis";
-import { Codigo } from "./Modulos/Codigo/Codigo";
-import { EntornoBackend } from "./Modulos/Codigo/EntornoBackend";
 import { ReferentesArquitectura } from "./Modulos/Codigo/ReferentesArquitectura";
 import { Documentacion } from "./Modulos/Documentacion/Documentacion";
 import { Referentes } from "./Modulos/Referentes/Referentes";
@@ -56,18 +54,16 @@ const ELEMENTOS_NAV: Array<{
   {
     id: "back",
     etiqueta: "Back",
-    subtitulo: "Arquitecturas de referencia, Explorador/Cartografía y Entorno BD.",
+    subtitulo: "Arquitecturas de referencia, seguridad estructural e interconexiones.",
     icono: Code2,
   },
   {
     id: "analisis",
     etiqueta: "Análisis",
-    subtitulo: "Scorecard 0–100, diagnóstico por ejes y auditoría técnica.",
+    subtitulo: "Scorecard 0–100, Examen PISA, auditoría técnica, cartografía y entorno BD.",
     icono: Activity,
   },
 ];
-
-type TabBack = "arquitecturas" | "proyectos" | "entorno";
 
 const TEMAS_ESTUDIO: Array<{
   id: TemaEstudio;
@@ -82,7 +78,6 @@ const TEMAS_ESTUDIO: Array<{
 
 export function App() {
   const [vista, setVista] = useState<VistaEstudio>("documentacion");
-  const [tabBack, setTabBack] = useState<TabBack>("arquitecturas");
 
   const [salud, setSalud] = useState<SaludServidor>({
     estado: "cargando",
@@ -334,37 +329,19 @@ export function App() {
               onAnalizarReferente={manejarAnalizarReferente}
               onActualizarReferente={manejarActualizarReferente}
               onEliminarReferente={manejarEliminarReferente}
+              onRecargarReferentes={(nuevos) => {
+                if (nuevos) {
+                  setReferentes(nuevos);
+                  setErrorReferentes(null);
+                  return;
+                }
+                void cargarDatosEstudio();
+              }}
             />
           </div>
 
           <div hidden={vista !== "back"}>
-            <div className="grupo-chips" style={{ marginBottom: 14 }}>
-              {(
-                [
-                  ["arquitecturas", "Arquitecturas"],
-                  ["proyectos", "Explorador y Cartografía"],
-                  ["entorno", "Entorno y BD"],
-                ] as Array<[TabBack, string]>
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`chip-formato ${tabBack === id ? "activo" : ""}`}
-                  onClick={() => setTabBack(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div hidden={tabBack !== "arquitecturas"}>
-              <ReferentesArquitectura />
-            </div>
-            <div hidden={tabBack !== "proyectos"}>
-              <Codigo />
-            </div>
-            <div hidden={tabBack !== "entorno"}>
-              <EntornoBackend />
-            </div>
+            <ReferentesArquitectura />
           </div>
 
           <div hidden={vista !== "analisis"}>

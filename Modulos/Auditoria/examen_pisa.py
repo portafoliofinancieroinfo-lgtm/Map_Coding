@@ -1,0 +1,633 @@
+"""Examen PISA determinista para documentacion, front, back y seguridad (OWASP ASVS)."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import re
+from typing import Any
+
+_CARPETAS_IGNORADAS = {
+    ".git",
+    ".venv",
+    "venv",
+    "node_modules",
+    "__pycache__",
+    "dist",
+    "build",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".next",
+    ".turbo",
+}
+_CARPETAS_PROHIBIDAS = {"utils", "helpers", "common", "misc"}
+_EXTENSIONES_FRONT = {".tsx", ".jsx", ".ts", ".js", ".css", ".scss", ".html", ".htm", ".vue", ".svelte"}
+_EXTENSIONES_BACK = {".py", ".go", ".rs", ".java", ".kt", ".rb", ".php", ".cs"}
+_EXTENSIONES_CODIGO = _EXTENSIONES_FRONT | _EXTENSIONES_BACK | {".json", ".yaml", ".yml", ".toml", ".sql"}
+
+_RE_VAR_CSS = re.compile(r"--[a-zA-Z0-9_-]{2,}\s*:")
+_RE_INLINE_STYLE = re.compile(r"""(?:style\s*=\s*\{\{|style\s*=\s*["'][^"']+["'])""")
+_RE_A11Y = re.compile(r"""\b(?:aria-[a-z-]+|alt\s*=|htmlFor\s*=|for\s*=)""")
+_RE_ERROR_UI = re.compile(r"""(?:role\s*=\s*["']alert["']|ErrorBoundary|error\s*&&|setError\(|catch\s*\()""")
+_RE_RESPONSIVE = re.compile(r"""(?:@media\s*\(|sm:|md:|lg:|xl:)""")
+_RE_VALIDACION_BACK = re.compile(r"""\b(?:BaseModel|field_validator|model_validator|TypedDict|dataclass|zod|z\.object|Joi\.)\b""")
+_RE_ERRORES_BACK = re.compile(r"""(?:exception_handler|HTTPException|@app\.errorhandler|try\s*:)""")
+
+_RE_SECRETO_HARDCODED = re.compile(
+    r"""(?:sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)"""
+)
+_RE_XSS_FRONT = re.compile(r"""(?:dangerouslySetInnerHTML|\.innerHTML\s*=|\beval\s*\(|new\s+Function\s*\()""")
+_RE_HREF_JS = re.compile(r"""href\s*=\s*["']\s*javascript:""", re.IGNORECASE)
+_RE_TARGET_BLANK = re.compile(r"""<a\b[^>]*target\s*=\s*["']_blank["'][^>]*>""", re.IGNORECASE)
+_RE_REL_SEGURO = re.compile(r"""rel\s*=\s*["'][^"']*(?:noopener|noreferrer)[^"']*["']""", re.IGNORECASE)
+_RE_DOC_WRITE = re.compile(r"""\bdocument\.write\s*\(""")
+_RE_EXEC_INSEGURA_BACK = re.compile(
+    r"""(?:\bos\.system\s*\(|\bpickle\.loads\s*\(|\byaml\.load\s*\((?![^)]*Loader\s*=\s*(?:yaml\.)?SafeLoader)|subprocess\.[a-z_]+\([^)]*shell\s*=\s*True)"""
+)
+_RE_SQL_FSTRING = re.compile(
+    r"""\.execute(?:many)?\s*\(\s*f["'][^"']*\b(?:SELECT|INSERT|UPDATE|DELETE|DROP|ALTER)\b""",
+    re.IGNORECASE,
+)
+_RE_CORS_WILDCARD = re.compile(r"""allow_origins\s*=\s*\[\s*["']\*["']\s*\]""")
+_RE_CORS_CREDS = re.compile(r"""allow_credentials\s*=\s*True""")
+_RE_PATH_RESOLVE = re.compile(r"""\.resolve\s*\(|is_relative_to\s*\(""")
+
+
+def _es_archivo_test(rel_path: str) -> bool:
+    norm = rel_path.replace("\\", "/").lower()
+    partes = norm.split("/")
+    nombre = partes[-1]
+    if any(p in {"tests", "test", "__tests__", "spec", "specs"} for p in partes[:-1]):
+        return True
+    return (
+        nombre.startswith("test_")
+        or nombre.endswith("_test.py")
+        or nombre.endswith("_test.go")
+        or ".test." in nombre
+        or ".spec." in nombre
+    )
+
+
+def _iterar_archivos(raiz: Path, limite: int = 800) -> list[tuple[Path, str]]:
+    """Lista archivos del proyecto de forma determinista excluyendo carpetas ignoradas."""
+    encontrados: list[tuple[Path, str]] = []
+    for carpeta, subcarpetas, archivos in os.walk(raiz):
+        subcarpetas[:] = sorted(d for d in subcarpetas if d not in _CARPETAS_IGNORADAS)
+        for nombre in sorted(archivos):
+            ruta = Path(carpeta) / nombre
+            try:
+                rel = ruta.relative_to(raiz).as_posix()
+            except ValueError:
+                continue
+            encontrados.append((ruta, rel))
+            if len(encontrados) >= limite:
+                return encontrados
+    return encontrados
+
+
+def _leer_lineas_seguras(ruta: Path, max_bytes: int = 200_000) -> list[str]:
+    try:
+        if ruta.stat().st_size > max_bytes:
+            return []
+        return ruta.read_text(encoding="utf-8", errors="ignore").splitlines()
+    except OSError:
+        return []
+
+
+def _buscar_patron(
+    archivos: list[tuple[Path, str]],
+    patron: re.Pattern[str],
+    extensiones: set[str] | None = None,
+    excluir_tests: bool = False,
+    limite: int = 8,
+) -> list[str]:
+    hallazgos: list[str] = []
+    for ruta, rel in archivos:
+        if extensiones and ruta.suffix.lower() not in extensiones:
+            continue
+        if excluir_tests and _es_archivo_test(rel):
+            continue
+        if rel.endswith("Modulos/Auditoria/examen_pisa.py"):
+            continue
+        for idx, linea in enumerate(_leer_lineas_seguras(ruta), start=1):
+            if patron.search(linea):
+                hallazgos.append(f"{rel}:{idx}")
+                if len(hallazgos) >= limite:
+                    return hallazgos
+    return hallazgos
+
+
+def _pregunta(
+    qid: str,
+    eje: str,
+    pilar_asociado: str,
+    pregunta: str,
+    aprobado: bool,
+    que_si: str,
+    que_no: str,
+    peso: int,
+    evidencia: list[str] | None = None,
+) -> dict[str, Any]:
+    return {
+        "id": qid,
+        "eje": eje,
+        "pilar_asociado": pilar_asociado,
+        "pregunta": pregunta,
+        "aprobado": bool(aprobado),
+        "que_si": que_si,
+        "que_no": que_no,
+        "peso": int(peso),
+        "evidencia": list(evidencia or []),
+    }
+
+
+def _evaluar_documentacion(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str, Any]]:
+    readme = raiz / "README.md"
+    readme_ok = readme.is_file() and readme.stat().st_size > 50
+    agents = raiz / "AGENTS.md"
+    agents_ok = agents.is_file() and agents.stat().st_size > 20
+
+    docs_md = [
+        rel
+        for _, rel in archivos
+        if (rel.startswith("docs/") or rel.startswith("Documentacion/")) and rel.endswith(".md")
+    ]
+    adrs_md = [
+        rel
+        for _, rel in archivos
+        if (rel.startswith("docs/adr/") or rel.startswith("Documentacion/adr/")) and rel.endswith(".md")
+    ]
+    ejemplos_env = [
+        rel
+        for _, rel in archivos
+        if Path(rel).name in {".env.example", ".env.template", "config.example.json", "config.example.yaml"}
+    ]
+    contratos = [
+        rel
+        for _, rel in archivos
+        if rel.endswith(".sql") or "openapi" in rel.lower() or "schema" in Path(rel).name.lower()
+    ]
+    sufijos_tmp = {".tmp", ".bak", ".old", ".orig"}
+    nombres_tmp = {"thumbs.db", ".ds_store", "debug.log", "nul"}
+    temporales = [
+        rel
+        for _, rel in archivos
+        if "/" not in rel and (Path(rel).suffix.lower() in sufijos_tmp or Path(rel).name.lower() in nombres_tmp)
+    ]
+
+    return [
+        _pregunta(
+            "doc_readme", "documentacion", "documentacion",
+            "Existe README.md con descripcion util del proyecto?",
+            readme_ok,
+            "README.md presente con contenido base.",
+            "Falta README.md o esta practicamente vacio en la raiz.",
+            4, ["README.md"] if readme_ok else [],
+        ),
+        _pregunta(
+            "doc_agents", "documentacion", "documentacion",
+            "Existe AGENTS.md con reglas y comandos reales de verificacion?",
+            agents_ok,
+            "AGENTS.md presente en la raiz.",
+            "Falta AGENTS.md para guiar a agentes y colaboradores.",
+            5, ["AGENTS.md"] if agents_ok else [],
+        ),
+        _pregunta(
+            "doc_carpeta", "documentacion", "documentacion",
+            "Existe carpeta docs/ o Documentacion/ con guias Markdown?",
+            bool(docs_md),
+            f"Documentacion encontrada ({len(docs_md)} archivos).",
+            "No hay archivos .md en docs/ ni Documentacion/.",
+            4, docs_md[:5],
+        ),
+        _pregunta(
+            "doc_adr", "documentacion", "documentacion",
+            "Se registran decisiones arquitectonicas (ADR) en docs/adr/?",
+            bool(adrs_md),
+            "Registros ADR presentes.",
+            "Faltan ADRs en docs/adr/.",
+            3, adrs_md[:5],
+        ),
+        _pregunta(
+            "doc_env_example", "documentacion", "documentacion",
+            "Existe .env.example o plantilla de configuracion sin secretos?",
+            bool(ejemplos_env),
+            "Plantilla de configuracion encontrada.",
+            "Falta .env.example para documentar variables de entorno.",
+            3, ejemplos_env[:3],
+        ),
+        _pregunta(
+            "doc_contratos", "documentacion", "documentacion",
+            "Existen contratos o esquemas versionados (SQL, OpenAPI o schema)?",
+            bool(contratos),
+            "Contratos/esquemas versionados presentes.",
+            "No se detectaron archivos .sql, OpenAPI o schema.",
+            4, contratos[:5],
+        ),
+        _pregunta(
+            "doc_sin_temporales", "documentacion", "documentacion",
+            "La raiz esta libre de archivos temporales o basura (.tmp, .bak, debug.log)?",
+            not temporales,
+            "Raiz limpia de archivos temporales.",
+            f"Archivos temporales en raiz: {', '.join(temporales[:4])}.",
+            3, temporales[:5],
+        ),
+    ]
+
+
+def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str, Any]]:
+    archivos_front = [(r, rel) for r, rel in archivos if r.suffix.lower() in _EXTENSIONES_FRONT]
+    if not archivos_front:
+        return [
+            _pregunta(
+                "front_tokens_css", "front", "front",
+                "Existen variables/tokens CSS definidos?",
+                True, "Proyecto sin capa frontend detectada (no aplica penalizacion).", "", 3, [],
+            ),
+            _pregunta(
+                "front_sin_inline_excesivo", "front", "front",
+                "El frontend evita estilos inline excesivos?",
+                True, "Sin archivos frontend.", "", 3, [],
+            ),
+            _pregunta(
+                "front_accesibilidad", "front", "front",
+                "Se usan atributos de accesibilidad (aria-, alt, htmlFor)?",
+                True, "Sin archivos frontend.", "", 4, [],
+            ),
+            _pregunta(
+                "front_tooling", "front", "front",
+                "Existe configuracion de TypeScript o linter en UI?",
+                True, "Sin archivos frontend.", "", 3, [],
+            ),
+            _pregunta(
+                "front_componentes_compartidos", "front", "front",
+                "Existen componentes reutilizables separados?",
+                True, "Sin archivos frontend.", "", 4, [],
+            ),
+            _pregunta(
+                "front_manejo_errores", "front", "front",
+                "La UI contempla estados o alertas de error?",
+                True, "Sin archivos frontend.", "", 3, [],
+            ),
+            _pregunta(
+                "front_responsive", "front", "front",
+                "La interfaz contempla reglas responsive (@media o breakpoints)?",
+                True, "Sin archivos frontend.", "", 3, [],
+            ),
+        ]
+
+    tokens_ev = _buscar_patron(archivos_front, _RE_VAR_CSS, {".css", ".scss", ".html"})
+    inline_ev = _buscar_patron(archivos_front, _RE_INLINE_STYLE, {".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte"}, limite=12)
+    a11y_ev = _buscar_patron(archivos_front, _RE_A11Y, {".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte"})
+    err_ev = _buscar_patron(archivos_front, _RE_ERROR_UI, {".tsx", ".jsx", ".ts", ".js", ".vue", ".svelte"})
+    resp_ev = _buscar_patron(archivos_front, _RE_RESPONSIVE, {".css", ".scss", ".tsx", ".jsx", ".html"})
+
+    tooling_ev = [
+        rel
+        for _, rel in archivos
+        if Path(rel).name in {"tsconfig.json", "eslint.config.js", "eslint.config.mjs", ".eslintrc.json", "biome.json"}
+    ]
+    comp_ev = [
+        rel
+        for _, rel in archivos_front
+        if any(seg in rel.lower() for seg in ("/base/", "/components/", "/shared/", "/ui/"))
+        and Path(rel).suffix.lower() in {".tsx", ".jsx", ".vue", ".svelte"}
+    ]
+
+    return [
+        _pregunta(
+            "front_tokens_css", "front", "front",
+            "Existen variables/tokens CSS definidos para mantener consistencia visual?",
+            bool(tokens_ev),
+            "Tokens CSS (--*) detectados.",
+            "No se detectaron variables CSS (--*) en estilos.",
+            4, tokens_ev[:5],
+        ),
+        _pregunta(
+            "front_sin_inline_excesivo", "front", "front",
+            "Se evitan estilos inline excesivos (<= 8 ocurrencias)?",
+            len(inline_ev) <= 8,
+            "Uso controlado de estilos inline.",
+            f"Exceso de estilos inline ({len(inline_ev)}+ ocurrencias).",
+            3, inline_ev[:5],
+        ),
+        _pregunta(
+            "front_accesibilidad", "front", "front",
+            "Se incluyen atributos de accesibilidad (aria-*, alt, htmlFor)?",
+            bool(a11y_ev),
+            "Atributos de accesibilidad presentes.",
+            "No se detectaron atributos aria-*, alt ni htmlFor.",
+            4, a11y_ev[:5],
+        ),
+        _pregunta(
+            "front_tooling", "front", "front",
+            "Esta configurado tsconfig.json o linter de frontend?",
+            bool(tooling_ev),
+            "Configuracion de tipado/lint UI presente.",
+            "Falta tsconfig.json o configuracion de linter UI.",
+            3, tooling_ev[:4],
+        ),
+        _pregunta(
+            "front_componentes_compartidos", "front", "front",
+            "Se organizan componentes reutilizables (Base/, components/, shared/)?",
+            bool(comp_ev),
+            "Componentes reutilizables detectados.",
+            "Falta separacion en componentes reutilizables.",
+            4, comp_ev[:5],
+        ),
+        _pregunta(
+            "front_manejo_errores", "front", "front",
+            "La interfaz maneja y muestra errores (role='alert', catch, estados de error)?",
+            bool(err_ev),
+            "Manejo de errores en UI detectado.",
+            "No se detecto manejo explicito de errores en UI.",
+            3, err_ev[:5],
+        ),
+        _pregunta(
+            "front_responsive", "front", "front",
+            "Se contemplan estilos responsive (@media o utilidades responsive)?",
+            bool(resp_ev),
+            "Reglas responsive detectadas.",
+            "Sin media queries ni breakpoints responsive detectados.",
+            3, resp_ev[:5],
+        ),
+    ]
+
+
+def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str, Any]]:
+    tests_ev = [rel for _, rel in archivos if _es_archivo_test(rel)]
+    manifiestos = [
+        rel
+        for _, rel in archivos
+        if Path(rel).name in {"requirements.txt", "pyproject.toml", "package.json", "go.mod", "Cargo.toml"}
+    ]
+    prohibidas: list[str] = []
+    for carpeta, subcarpetas, _ in os.walk(raiz):
+        subcarpetas[:] = sorted(d for d in subcarpetas if d not in _CARPETAS_IGNORADAS)
+        for d in subcarpetas:
+            if d.lower() in _CARPETAS_PROHIBIDAS:
+                prohibidas.append((Path(carpeta) / d).relative_to(raiz).as_posix())
+
+    valid_ev = _buscar_patron(archivos, _RE_VALIDACION_BACK, _EXTENSIONES_BACK | {".ts", ".js"}, excluir_tests=True)
+    err_ev = _buscar_patron(archivos, _RE_ERRORES_BACK, _EXTENSIONES_BACK | {".ts", ".js"}, excluir_tests=True)
+
+    dirs_n1 = {p.name.lower() for p in raiz.iterdir() if p.is_dir() and p.name not in _CARPETAS_IGNORADAS}
+    capas_ok = (
+        {"api", "modulos", "backend"} <= dirs_n1
+        or {"routes", "services", "repositories"} <= dirs_n1
+        or {"domain", "application", "adapters"} <= dirs_n1
+        or len(dirs_n1 & {"api", "backend", "modulos", "src", "app", "server", "services"}) >= 2
+    )
+    capas_ev = sorted(d + "/" for d in dirs_n1 if d in {"api", "modulos", "backend", "routes", "services", "repositories", "domain", "application", "adapters", "src"})
+
+    lint_back_ev = [
+        rel
+        for _, rel in archivos
+        if Path(rel).name in {"pyproject.toml", "ruff.toml", ".ruff.toml", "mypy.ini", ".golangci.yml", "pytest.ini"}
+    ]
+
+    return [
+        _pregunta(
+            "back_tests", "back", "back",
+            "Existen tests automatizados en el proyecto?",
+            bool(tests_ev),
+            f"Tests automatizados presentes ({len(tests_ev)} archivos).",
+            "No se detectaron archivos de test.",
+            5, tests_ev[:5],
+        ),
+        _pregunta(
+            "back_manifiesto", "back", "back",
+            "Existe manifiesto de dependencias (requirements.txt, pyproject.toml, package.json, go.mod)?",
+            bool(manifiestos),
+            "Manifiesto de dependencias presente.",
+            "Falta manifiesto de dependencias.",
+            4, manifiestos[:4],
+        ),
+        _pregunta(
+            "back_sin_carpetas_prohibidas", "back", "back",
+            "El proyecto evita carpetas genericas prohibidas (utils/, helpers/, common/, misc/)?",
+            not prohibidas,
+            "Sin carpetas genericas prohibidas.",
+            f"Carpetas prohibidas detectadas: {', '.join(prohibidas[:4])}.",
+            4, prohibidas[:5],
+        ),
+        _pregunta(
+            "back_validacion_esquemas", "back", "back",
+            "Se validan entradas con esquemas tipados (Pydantic, Zod, dataclass, etc.)?",
+            bool(valid_ev),
+            "Validacion de esquemas detectada.",
+            "No se detectaron modelos/esquemas de validacion en backend.",
+            4, valid_ev[:5],
+        ),
+        _pregunta(
+            "back_manejo_errores", "back", "back",
+            "Existe manejo centralizado o estructurado de errores en backend?",
+            bool(err_ev),
+            "Manejo de errores detectado en backend.",
+            "No se detectaron manejadores de excepciones en backend.",
+            3, err_ev[:5],
+        ),
+        _pregunta(
+            "back_separacion_capas", "back", "back",
+            "Existe separacion clara de capas (ej. Api/Modulos/Backend)?",
+            capas_ok,
+            "Separacion de capas detectada.",
+            "Estructura plana sin separacion clara de capas.",
+            4, capas_ev[:5],
+        ),
+        _pregunta(
+            "back_lint_o_tipos", "back", "back",
+            "Existe configuracion de linter o pruebas/tipado (ruff, pytest, mypy)?",
+            bool(lint_back_ev),
+            "Configuracion de calidad backend presente.",
+            "Falta pyproject.toml, ruff.toml o pytest.ini.",
+            3, lint_back_ev[:4],
+        ),
+    ]
+
+
+def _evaluar_seguridad(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str, Any]]:
+    # Pilar Documentacion (OWASP ASVS: gestion de secretos y configuracion)
+    gitignore = raiz / ".gitignore"
+    gi_ok = False
+    if gitignore.is_file():
+        gi_txt = gitignore.read_text(encoding="utf-8", errors="ignore").lower()
+        gi_ok = ".env" in gi_txt and (".db" in gi_txt or "*.db" in gi_txt or ".sqlite" in gi_txt)
+
+    secretos_ev = _buscar_patron(archivos, _RE_SECRETO_HARDCODED, _EXTENSIONES_CODIGO, excluir_tests=True)
+    claves_expuestas = [
+        rel
+        for _, rel in archivos
+        if (Path(rel).name == ".env" or Path(rel).suffix.lower() in {".pem", ".key"})
+        and not rel.startswith("Datos/")
+    ]
+
+    # Pilar Front (OWASP ASVS: XSS, DOM seguro)
+    xss_ev = _buscar_patron(archivos, _RE_XSS_FRONT, _EXTENSIONES_FRONT, excluir_tests=True)
+    href_js_ev = _buscar_patron(archivos, _RE_HREF_JS, _EXTENSIONES_FRONT, excluir_tests=True)
+    doc_write_ev = _buscar_patron(archivos, _RE_DOC_WRITE, _EXTENSIONES_FRONT, excluir_tests=True)
+
+    enlaces_inseguros: list[str] = []
+    for ruta, rel in archivos:
+        if ruta.suffix.lower() not in _EXTENSIONES_FRONT or _es_archivo_test(rel):
+            continue
+        for idx, linea in enumerate(_leer_lineas_seguras(ruta), start=1):
+            if _RE_TARGET_BLANK.search(linea) and not _RE_REL_SEGURO.search(linea):
+                enlaces_inseguros.append(f"{rel}:{idx}")
+                if len(enlaces_inseguros) >= 5:
+                    break
+        if len(enlaces_inseguros) >= 5:
+            break
+
+    # Pilar Back (OWASP ASVS: ejecucion, SQLi, CORS, Path Traversal)
+    exec_ev = _buscar_patron(archivos, _RE_EXEC_INSEGURA_BACK, _EXTENSIONES_BACK, excluir_tests=True)
+    sql_ev = _buscar_patron(archivos, _RE_SQL_FSTRING, _EXTENSIONES_BACK, excluir_tests=True)
+
+    cors_inseguro: list[str] = []
+    tiene_resolve = bool(_buscar_patron(archivos, _RE_PATH_RESOLVE, _EXTENSIONES_BACK, excluir_tests=True))
+    usa_rutas_archivo = bool(_buscar_patron(archivos, re.compile(r"\bPath\s*\("), _EXTENSIONES_BACK, excluir_tests=True))
+    for ruta, rel in archivos:
+        if ruta.suffix.lower() not in _EXTENSIONES_BACK or _es_archivo_test(rel):
+            continue
+        txt = "\n".join(_leer_lineas_seguras(ruta))
+        if _RE_CORS_WILDCARD.search(txt) and _RE_CORS_CREDS.search(txt):
+            cors_inseguro.append(rel)
+
+    rutas_ok = (not usa_rutas_archivo) or tiene_resolve
+
+    return [
+        _pregunta(
+            "seg_doc_gitignore", "seguridad", "documentacion",
+            "El archivo .gitignore ignora .env y bases de datos (.db/.sqlite)?",
+            gi_ok,
+            ".gitignore protege .env y archivos .db.",
+            "Falta .gitignore o no ignora .env y .db.",
+            5, [".gitignore"] if gi_ok else [],
+        ),
+        _pregunta(
+            "seg_doc_sin_secretos_repo", "seguridad", "documentacion",
+            "El codigo esta libre de API keys, tokens o claves privadas hardcodeadas?",
+            not secretos_ev,
+            "Sin secretos hardcodeados detectados.",
+            "Posibles secretos o claves hardcodeadas en codigo.",
+            6, secretos_ev[:5],
+        ),
+        _pregunta(
+            "seg_doc_sin_env_expuesto", "seguridad", "documentacion",
+            "No hay archivos .env ni llaves (.pem/.key) expuestas fuera de Datos/?",
+            not claves_expuestas,
+            "Sin archivos .env o llaves expuestas en el arbol.",
+            f"Archivos sensibles expuestos: {', '.join(claves_expuestas[:4])}.",
+            4, claves_expuestas[:5],
+        ),
+        _pregunta(
+            "seg_front_sin_xss", "seguridad", "front",
+            "El frontend esta libre de dangerouslySetInnerHTML, innerHTML y eval()?",
+            not xss_ev,
+            "Sin vectores XSS directos en frontend.",
+            "Uso inseguro de dangerouslySetInnerHTML, innerHTML o eval().",
+            6, xss_ev[:5],
+        ),
+        _pregunta(
+            "seg_front_enlaces_seguros", "seguridad", "front",
+            "Los enlaces externos usan rel='noopener' y evitan href='javascript:'?",
+            not href_js_ev and not enlaces_inseguros,
+            "Enlaces y esquemas de URL seguros.",
+            "Enlaces _blank sin noopener o uso de javascript: en href.",
+            4, (href_js_ev + enlaces_inseguros)[:5],
+        ),
+        _pregunta(
+            "seg_front_sin_document_write", "seguridad", "front",
+            "El frontend evita document.write()?",
+            not doc_write_ev,
+            "Sin llamadas a document.write().",
+            "Uso detectado de document.write().",
+            3, doc_write_ev[:5],
+        ),
+        _pregunta(
+            "seg_back_sin_ejecucion_insegura", "seguridad", "back",
+            "El backend evita os.system, pickle.loads, yaml.load inseguro y shell=True?",
+            not exec_ev,
+            "Sin primitivas de ejecucion o deserializacion insegura.",
+            "Uso de ejecucion o deserializacion insegura en backend.",
+            6, exec_ev[:5],
+        ),
+        _pregunta(
+            "seg_back_sql_parametrizado", "seguridad", "back",
+            "Las consultas SQL evitan f-strings (execute(f'...')) y usan parametros?",
+            not sql_ev,
+            "Consultas SQL sin f-strings interpolados.",
+            "SQL construido con f-string detectado (riesgo de SQL injection).",
+            6, sql_ev[:5],
+        ),
+        _pregunta(
+            "seg_back_cors_y_rutas", "seguridad", "back",
+            "CORS evita '*' con credenciales y las rutas validan traversal (.resolve())?",
+            (not cors_inseguro) and rutas_ok,
+            "Configuracion CORS y validacion de rutas seguras.",
+            "CORS wildcard con credenciales o manejo de rutas sin .resolve().",
+            5, cors_inseguro[:4],
+        ),
+    ]
+
+
+def _calcular_puntaje(preguntas: list[dict[str, Any]]) -> int:
+    total_peso = sum(int(p["peso"]) for p in preguntas)
+    if total_peso <= 0:
+        return 100
+    ganado = sum(int(p["peso"]) for p in preguntas if p["aprobado"])
+    return max(0, min(100, round((ganado / total_peso) * 100)))
+
+
+def ejecutar_examen_pisa(
+    ruta_destino: Path | str,
+    alcance: list[str] | None = None,
+) -> dict[str, Any]:
+    """Ejecuta el Examen PISA completo (documentacion, front, back y seguridad OWASP ASVS)."""
+    raiz = Path(ruta_destino).expanduser().resolve()
+    if not raiz.exists() or not raiz.is_dir():
+        raise ValueError(f"La ruta del proyecto no existe o no es un directorio: {raiz}")
+
+    archivos = _iterar_archivos(raiz)
+    por_eje = {
+        "documentacion": _evaluar_documentacion(raiz, archivos),
+        "front": _evaluar_front(raiz, archivos),
+        "back": _evaluar_back(raiz, archivos),
+        "seguridad": _evaluar_seguridad(raiz, archivos),
+    }
+
+    alcance_norm = {str(a).strip().lower() for a in (alcance or []) if str(a).strip()}
+    if not alcance_norm:
+        preguntas = (
+            por_eje["documentacion"]
+            + por_eje["front"]
+            + por_eje["back"]
+            + por_eje["seguridad"]
+        )
+    else:
+        preguntas = []
+        for eje in ("documentacion", "front", "back"):
+            if eje in alcance_norm:
+                preguntas.extend(por_eje[eje])
+        for q in por_eje["seguridad"]:
+            if "seguridad" in alcance_norm or q["pilar_asociado"] in alcance_norm:
+                preguntas.append(q)
+
+    seg_eval = [q for q in preguntas if q["eje"] == "seguridad"] or por_eje["seguridad"]
+    seguridad_por_pilar = {
+        pilar: _calcular_puntaje([q for q in por_eje["seguridad"] if q["pilar_asociado"] == pilar])
+        for pilar in ("documentacion", "front", "back")
+    }
+    aprobadas = sum(1 for q in preguntas if q["aprobado"])
+    reprobadas = len(preguntas) - aprobadas
+
+    return {
+        "puntaje_pisa": _calcular_puntaje(preguntas),
+        "puntaje_seguridad": _calcular_puntaje(seg_eval),
+        "seguridad_por_pilar": seguridad_por_pilar,
+        "total_preguntas": len(preguntas),
+        "aprobadas": aprobadas,
+        "reprobadas": reprobadas,
+        "preguntas": preguntas,
+    }

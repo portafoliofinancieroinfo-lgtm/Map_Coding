@@ -24,7 +24,9 @@ import type {
   RespuestaGuardarPiezaCatalogoVivo,
   RespuestaLeerArchivo,
   RespuestaMapaProyecto,
+  RespuestaProponerFrontends,
   RespuestaPuntajeProyecto,
+  RespuestaSembrarReferentes,
   RespuestaSesionInspectorVivo,
   RespuestaValidarCatalogoVivo,
   ResultadoContrasteWcag,
@@ -671,4 +673,33 @@ export function analizarAplicacionFrontend(
       ...(datos.contexto_app !== undefined ? { contexto_app: datos.contexto_app } : {}),
     }
   );
+}
+
+export function proponerFrontendsInteractivos(
+  datos: { ruta_app?: string; contexto_app?: string; nombre_app?: string } = {}
+): Promise<ResultadoApi<RespuestaProponerFrontends>> {
+  return enviarJson<RespuestaProponerFrontends>("/api/frontend/proponer-frontends", {
+    ...(datos.ruta_app?.trim() ? { ruta_app: datos.ruta_app.trim() } : {}),
+    ...(datos.contexto_app?.trim() ? { contexto_app: datos.contexto_app.trim() } : {}),
+    ...(datos.nombre_app?.trim() ? { nombre_app: datos.nombre_app.trim() } : {}),
+  });
+}
+
+export async function sembrarReferentesBase(): Promise<ResultadoApi<RespuestaSembrarReferentes>> {
+  const resultado = await enviarJson<{
+    ok: boolean;
+    insertados: number;
+    existentes: number;
+    total: number;
+    referentes?: Record<string, unknown>[];
+  }>("/api/referentes/sembrar-base", {});
+  return transformar(resultado, (datos) => ({
+    ok: Boolean(datos.ok),
+    insertados: typeof datos.insertados === "number" ? datos.insertados : 0,
+    existentes: typeof datos.existentes === "number" ? datos.existentes : 0,
+    total: typeof datos.total === "number" ? datos.total : 0,
+    referentes: Array.isArray(datos.referentes)
+      ? datos.referentes.map(normalizarReferente)
+      : [],
+  }));
 }

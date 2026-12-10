@@ -2,6 +2,7 @@
 
 from collections import Counter
 import colorsys
+from html import escape
 import json
 import re
 from typing import Any
@@ -370,4 +371,152 @@ def interpolar_diseno_optimo(
             "patrones_frecuentes": patrones_frecuentes,
         },
         "brechas": brechas,
+    }
+
+
+def _construir_html_preview_seguro(
+    nombre_app: str,
+    titulo_propuesta: str,
+    paleta: dict[str, str],
+    tipografia: dict[str, str],
+    pantallas: list[dict[str, Any]],
+) -> str:
+    """Genera HTML autocontenido seguro (sin <script> ni atributos on*=) para previsualizacion."""
+    app_seguro = escape(nombre_app or "MiApp")
+    titulo_seguro = escape(titulo_propuesta)
+    fondo = escape(paleta["fondo"])
+    superficie = escape(paleta["superficie"])
+    texto = escape(paleta["texto"])
+    primario = escape(paleta["primario"])
+    acento = escape(paleta["acento"])
+    fuente_display = escape(tipografia["display"])
+    fuente_cuerpo = escape(tipografia["cuerpo"])
+
+    tarjetas = []
+    for p in pantallas[:3]:
+        nombre_p = escape(str(p.get("nombre") or "Vista"))
+        botones = "".join(
+            f"<span class='btn'>{escape(str(b))}</span>" for b in (p.get("botones") or [])[:3]
+        )
+        comps = ", ".join(escape(str(c)) for c in (p.get("componentes") or [])[:4])
+        tarjetas.append(
+            f"<article class='card'><h3>{nombre_p}</h3><p class='muted'>{comps}</p><div class='actions'>{botones}</div></article>"
+        )
+
+    return (
+        "<!DOCTYPE html><html lang='es'><head><meta charset='utf-8'/>"
+        f"<title>{app_seguro} - {titulo_seguro}</title>"
+        "<style>"
+        f"body{{margin:0;padding:24px;background:{fondo};color:{texto};font-family:{fuente_cuerpo};}}"
+        f"h1,h2,h3{{font-family:{fuente_display};margin:0 0 8px 0;}}"
+        f".bar{{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:{superficie};border-radius:12px;border:1px solid rgba(148,163,184,0.25);margin-bottom:18px;}}"
+        f".badge{{background:{acento};color:{fondo};padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;}}"
+        ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;}"
+        f".card{{background:{superficie};padding:16px;border-radius:12px;border:1px solid rgba(148,163,184,0.22);}}"
+        ".muted{opacity:.78;font-size:13px;margin:0 0 12px 0;}"
+        ".actions{display:flex;gap:8px;flex-wrap:wrap;}"
+        f".btn{{background:{primario};color:#FFFFFF;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:600;}}"
+        "</style></head><body>"
+        f"<header class='bar'><strong>{app_seguro}</strong><span class='badge'>{titulo_seguro}</span></header>"
+        f"<main class='grid'>{''.join(tarjetas)}</main>"
+        "</body></html>"
+    )
+
+
+def proponer_frontends_interactivos(
+    contexto_app: str,
+    referentes: list[dict[str, Any]],
+    nombre_app: str = "MiApp",
+) -> dict[str, Any]:
+    """Genera 3 propuestas de frontend basadas en referentes reales y tokens WCAG."""
+    ctx = normalizar_contexto_app(contexto_app)
+    nombre_limpio = (nombre_app or "").strip()[:60] or "MiApp"
+    optimo = interpolar_diseno_optimo(ctx, referentes)
+    pal = optimo["paleta_optima"]
+    tipo = optimo["tipografia_dominante"]
+
+    pantallas_por_contexto: dict[str, list[dict[str, Any]]] = {
+        "herramienta_dev": [
+            {"nombre": "Workspace y Explorador", "botones": ["Analizar", "Exportar"], "componentes": ["ArbolArchivo", "PanelCodigo", "BadgeEstado"]},
+            {"nombre": "Auditoria y Seguridad", "botones": ["Ejecutar PISA", "Copiar Plan"], "componentes": ["Scorecard", "TablaHallazgos", "AlertaSeguridad"]},
+            {"nombre": "Tokens y Preview", "botones": ["Aplicar Tema", "Guardar"], "componentes": ["SelectorPaleta", "PreviewMarco"]},
+        ],
+        "fintech": [
+            {"nombre": "Resumen Ejecutivo", "botones": ["Transferir", "Exportar CSV"], "componentes": ["KpiCard", "GraficoFlujo", "TablaMovimientos"]},
+            {"nombre": "Cuentas y Reglas", "botones": ["Nueva Regla", "Auditar"], "componentes": ["ListaCuentas", "ModalConfirmacion"]},
+        ],
+        "ecommerce": [
+            {"nombre": "Catalogo y Colecciones", "botones": ["Agregar", "Filtrar"], "componentes": ["GridProducto", "BarraFiltros", "BadgeStock"]},
+            {"nombre": "Checkout Seguro", "botones": ["Pagar", "Aplicar Cupon"], "componentes": ["ResumenCarrito", "FormularioPago"]},
+        ],
+        "saas_dashboard": [
+            {"nombre": "Panel Operativo", "botones": ["Crear", "Compartir"], "componentes": ["BentoKpi", "TablaActividad", "Buscador"]},
+            {"nombre": "Configuracion y Equipo", "botones": ["Invitar", "Guardar"], "componentes": ["ListaMiembros", "TarjetaPermisos"]},
+        ],
+    }
+    pantallas_base = pantallas_por_contexto.get(ctx, pantallas_por_contexto["saas_dashboard"])
+
+    especs = [
+        {
+            "id": "propuesta_dark_pro",
+            "nombre": "Dark Pro Operativo",
+            "tema": "oscuro",
+            "descripcion": f"Interfaz oscura de alta densidad optimizada para '{ctx}' con contraste WCAG {pal['contraste_oscuro_wcag']}:1.",
+            "paleta": {
+                "fondo": pal["fondo_oscuro"],
+                "superficie": pal["superficie"],
+                "texto": pal["texto_sobre_oscuro"],
+                "primario": pal["primario"],
+                "acento": pal["acento"],
+            },
+        },
+        {
+            "id": "propuesta_editorial_claro",
+            "nombre": "Editorial Claro WCAG",
+            "tema": "claro",
+            "descripcion": f"Diseno luminoso de lectura comoda para '{ctx}' con contraste {pal['contraste_claro_wcag']}:1.",
+            "paleta": {
+                "fondo": pal["fondo_claro"],
+                "superficie": "#FFFFFF",
+                "texto": pal["texto_sobre_claro"],
+                "primario": pal["primario"],
+                "acento": pal["acento"],
+            },
+        },
+        {
+            "id": "propuesta_bento_modular",
+            "nombre": "Bento Modular Hibrido",
+            "tema": "hibrido",
+            "descripcion": f"Arquitectura modular tipo bento basada en {optimo['referentes_usados']} referentes del contexto '{ctx}'.",
+            "paleta": {
+                "fondo": "#0F172A",
+                "superficie": "#1E293B",
+                "texto": "#F8FAFC",
+                "primario": pal["primario"],
+                "acento": "#38BDF8",
+            },
+        },
+    ]
+
+    propuestas: list[dict[str, Any]] = []
+    for esp in especs:
+        html_preview = _construir_html_preview_seguro(
+            nombre_app=nombre_limpio,
+            titulo_propuesta=esp["nombre"],
+            paleta=esp["paleta"],
+            tipografia=tipo,
+            pantallas=pantallas_base,
+        )
+        propuestas.append({
+            **esp,
+            "tipografia": dict(tipo),
+            "pantallas": pantallas_base,
+            "html_preview": html_preview,
+        })
+
+    return {
+        "contexto_app": ctx,
+        "nombre_app": nombre_limpio,
+        "referentes_usados": optimo["referentes_usados"],
+        "propuestas": propuestas,
     }

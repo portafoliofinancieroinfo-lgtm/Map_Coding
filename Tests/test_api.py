@@ -988,7 +988,18 @@ def test_estandares_diagnostico_y_puntaje_proyecto(tmp_path: Path, monkeypatch) 
         r_est = cliente.get("/api/codigo/estandares-documentacion")
         assert r_est.status_code == 200
         ids_est = {e["id"] for e in r_est.json()["estandares"]}
-        assert {"agents_md", "diataxis", "adr", "arc42", "skill_md", "llms_txt"} == ids_est
+        assert {
+            "agents_md",
+            "diataxis",
+            "adr",
+            "arc42",
+            "skill_md",
+            "llms_txt",
+            "owasp_asvs",
+            "openapi_contratos",
+            "runbook_operacion",
+            "design_system_docs",
+        } <= ids_est
 
         r_diag = cliente.post(
             "/api/codigo/diagnosticar-estructura",
@@ -1310,6 +1321,101 @@ def test_scorecard_interconexiones_y_puntaje_por_alcance(tmp_path: Path, monkeyp
         assert "## Back" in todo["texto_para_ia"]
         assert "## Front" in todo["texto_para_ia"]
         assert "## Documentacion y Estructura" in todo["texto_para_ia"]
+        assert "## Seguridad" in todo["texto_para_ia"]
+        assert "examen_pisa" in todo and todo["examen_pisa"]["total_preguntas"] >= 28
+        assert {"documentacion", "front", "back"} <= set(todo["seguridad_por_pilar"].keys())
+
+
+def test_examen_pisa_seguridad_siembra_base_y_proponer_frontends(tmp_path: Path, monkeypatch) -> None:
+    """Valida Examen PISA (XSS + SQL f-string), siembra de 6 referentes, catalogo ampliado y 3 propuestas UI."""
+    from Modulos.Auditoria import examen_pisa
+
+    db_temporal = tmp_path / "test_pisa_propuestas.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    monkeypatch.setattr(rutas, "DATOS", tmp_path / "Datos")
+    base_datos.inicializar_bd(db_temporal)
+
+    proyecto_riesgo = tmp_path / "app_riesgo"
+    (proyecto_riesgo / "Api").mkdir(parents=True)
+    (proyecto_riesgo / "Modulos" / "Core").mkdir(parents=True)
+    (proyecto_riesgo / "Backend").mkdir(parents=True)
+    (proyecto_riesgo / "Ui" / "Src").mkdir(parents=True)
+    (proyecto_riesgo / "README.md").write_text("# App Riesgo\nProyecto de prueba para Examen PISA.\n" * 2, encoding="utf-8")
+    (proyecto_riesgo / "Ui" / "Src" / "App.tsx").write_text(
+        "export function App({ html }: { html: string }) {\n"
+        "  return <div dangerouslySetInnerHTML={{ __html: html }} />;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (proyecto_riesgo / "Api" / "servidor.py").write_text(
+        "def buscar(conn, uid: str):\n"
+        "    return conn.execute(f\"SELECT * FROM usuarios WHERE id = '{uid}'\").fetchall()\n",
+        encoding="utf-8",
+    )
+
+    pisa = examen_pisa.ejecutar_examen_pisa(proyecto_riesgo)
+    assert pisa["total_preguntas"] >= 28
+    assert pisa["aprobadas"] + pisa["reprobadas"] == pisa["total_preguntas"]
+    assert 0 <= pisa["puntaje_pisa"] <= 100
+    assert 0 <= pisa["puntaje_seguridad"] < 100
+    assert set(pisa["seguridad_por_pilar"].keys()) == {"documentacion", "front", "back"}
+
+    por_id = {q["id"]: q for q in pisa["preguntas"]}
+    assert por_id["seg_front_sin_xss"]["aprobado"] is False
+    assert any("App.tsx:2" in ev for ev in por_id["seg_front_sin_xss"]["evidencia"])
+    assert por_id["seg_back_sql_parametrizado"]["aprobado"] is False
+    assert any("servidor.py:2" in ev for ev in por_id["seg_back_sql_parametrizado"]["evidencia"])
+
+    with TestClient(app) as cliente:
+        r_puntaje = cliente.post(
+            "/api/codigo/puntaje-proyecto",
+            json={"ruta_app": str(proyecto_riesgo), "alcance": ["documentacion", "front", "back"]},
+        )
+        assert r_puntaje.status_code == 200
+        pdata = r_puntaje.json()
+        assert "examen_pisa" in pdata and "puntaje_seguridad" in pdata and "seguridad_por_pilar" in pdata
+        assert any("Seguridad" in m["titulo"] for m in pdata["mejoras_priorizadas"])
+        assert "## Seguridad" in pdata["texto_para_ia"]
+
+        r_sembrar_1 = cliente.post("/api/referentes/sembrar-base")
+        assert r_sembrar_1.status_code == 200
+        s1 = r_sembrar_1.json()
+        assert s1["ok"] is True
+        assert s1["insertados"] == 6
+        assert s1["total"] >= 6
+
+        r_sembrar_2 = cliente.post("/api/referentes/sembrar-base")
+        assert r_sembrar_2.status_code == 200
+        s2 = r_sembrar_2.json()
+        assert s2["insertados"] == 0 and s2["existentes"] == 6
+
+        r_prop = cliente.post(
+            "/api/frontend/proponer-frontends",
+            json={
+                "ruta_app": str(proyecto_riesgo),
+                "contexto_app": "herramienta_dev",
+                "nombre_app": "<script>alert(1)</script>DemoApp",
+            },
+        )
+        assert r_prop.status_code == 200
+        prop_data = r_prop.json()
+        assert len(prop_data["propuestas"]) == 3
+        for p in prop_data["propuestas"]:
+            assert {"id", "nombre", "tema", "descripcion", "paleta", "tipografia", "pantallas", "html_preview"} <= set(p.keys())
+            assert p["pantallas"] and all({"nombre", "botones", "componentes"} <= set(v.keys()) for v in p["pantallas"])
+            html_lower = p["html_preview"].lower()
+            assert "<script" not in html_lower
+            assert "onerror=" not in html_lower and "onclick=" not in html_lower
+
+        refs_arq = {r["patron"]: r for r in cliente.get("/api/codigo/referentes-arquitectura").json()["referentes"]}
+        for patron in ("monorepo_turborepo", "event_driven", "clean_onion", "bff", "jamstack_ssr"):
+            assert patron in refs_arq
+            assert {"scorecard", "seguridad", "interconexiones"} <= set(refs_arq[patron].keys())
+
+        ests = {e["id"]: e for e in cliente.get("/api/codigo/estandares-documentacion").json()["estandares"]}
+        for est_id in ("owasp_asvs", "openapi_contratos", "runbook_operacion", "design_system_docs"):
+            assert est_id in ests
+            assert {"scorecard", "seguridad", "interconexiones"} <= set(ests[est_id].keys())
 
 
 

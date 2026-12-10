@@ -169,8 +169,8 @@ export function ReferentesArquitectura() {
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <Paso
         numero={1}
-        titulo="Comparar opciones y recomendar arquitectura"
-        ayuda="Elige el tipo de proyecto y tu escenario para comparar opciones y ver la mejor recomendación con su motivo."
+        titulo="Elige y compara la arquitectura ideal para tu proyecto"
+        ayuda="Selecciona el tipo de aplicación y cómo va a crecer para recibir una recomendación clara y revisar si tus carpetas cumplen el estándar."
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div className="grupo-chips">
@@ -304,8 +304,8 @@ export function ReferentesArquitectura() {
 
       <Paso
         numero={2}
-        titulo={`Tarjetas de referentes de código (${tarjetasVisibles.length})`}
-        ayuda="Solo estructura de carpetas, capas, patrones y criterios de uso (sin código fuente completo)."
+        titulo={`Arquitecturas de referencia (${tarjetasVisibles.length})`}
+        ayuda="Cada tarjeta muestra cómo organizar las carpetas, su Scorecard de calidad, reglas de seguridad e interconexión entre Front, Back y Documentación."
       >
         {error && <Aviso tipo="alerta">{error}</Aviso>}
         {cargando ? (
@@ -413,7 +413,7 @@ export function ReferentesArquitectura() {
 
                   {ref.scorecard && ref.scorecard.criterios.length > 0 && (
                     <div>
-                      <span className="campo-etiqueta">Criterios del Scorecard</span>
+                      <span className="campo-etiqueta">Scorecard ({ref.scorecard.puntaje_base}/100)</span>
                       <ul style={{ margin: "4px 0 0 18px", padding: 0, fontSize: 12 }}>
                         {ref.scorecard.criterios.map((c, i) => (
                           <li key={i}>{c}</li>
@@ -422,9 +422,20 @@ export function ReferentesArquitectura() {
                     </div>
                   )}
 
+                  {ref.seguridad && ref.seguridad.length > 0 && (
+                    <div>
+                      <span className="campo-etiqueta">Seguridad</span>
+                      <ul style={{ margin: "4px 0 0 18px", padding: 0, fontSize: 12 }}>
+                        {ref.seguridad.map((regla, i) => (
+                          <li key={i}>{regla}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
                   {ref.interconexiones && (
                     <div>
-                      <span className="campo-etiqueta">Interconexiones</span>
+                      <span className="campo-etiqueta">Interconexiones Front / Back / Docs</span>
                       <div style={{ display: "flex", flexDirection: "column", gap: 3, marginTop: 4, fontSize: 12 }}>
                         {ref.interconexiones.front && (
                           <span className="ayuda-campo" style={{ margin: 0 }}>

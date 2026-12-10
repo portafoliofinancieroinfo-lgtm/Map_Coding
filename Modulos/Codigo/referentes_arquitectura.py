@@ -285,6 +285,136 @@ _CATALOGO_BASE: tuple[dict[str, Any], ...] = (
             "documentacion": "Comentarios de cabecera y README corto.",
         },
     },
+    {
+        "nombre": "Monorepo Turborepo (Apps + Packages)",
+        "tipo_proyecto": "fullstack_local",
+        "patron": "monorepo_turborepo",
+        "estructura": ["apps/web/", "apps/api/", "packages/ui/", "packages/types/", "turbo.json"],
+        "capas": ["Aplicaciones desplegables", "Paquetes compartidos", "Pipeline cacheado"],
+        "patrones": ["Workspace monorepo", "Remote/Local build cache", "Contratos compartidos"],
+        "ventajas": ["Builds incrementales rapidos", "Design system y tipos compartidos sin publicar npm"],
+        "desventajas": ["Requiere disciplina en limites de paquetes y grafos de tareas"],
+        "cuando_usar": "Ideal cuando conviven multiples apps (web, admin, api) que comparten UI y tipos.",
+        "etiquetas": ["monorepo", "turborepo", "typescript", "escala"],
+        "scorecard": {
+            "puntaje_base": 91,
+            "criterios": ["Cache de tareas en turbo.json", "UI compartida en packages/ui", "Tipos compartidos sin ciclos"],
+            "ideal_para": "Equipos fullstack con varias aplicaciones y un sistema de diseno comun.",
+        },
+        "seguridad": {
+            "controles": ["Aislamiento de variables .env por app", "Lockfile unico auditado", "Cero secretos en packages compartidos"],
+            "nivel_asvs": "L2",
+        },
+        "interconexiones": {
+            "front": "apps/web importa componentes de packages/ui y clientes tipados de packages/types.",
+            "back": "apps/api exporta esquemas OpenAPI/JSON que sincronizan packages/types.",
+            "documentacion": "Documentar grafo de paquetes y convenciones de workspace en AGENTS.md.",
+        },
+    },
+    {
+        "nombre": "Arquitectura Event-Driven (Eventos y Colas)",
+        "tipo_proyecto": "api_backend",
+        "patron": "event_driven",
+        "estructura": ["events/", "producers/", "consumers/", "handlers/", "Tests/"],
+        "capas": ["Productores", "Bus/Cola de eventos", "Consumidores idempotentes"],
+        "patrones": ["Pub/Sub", "Outbox pattern", "Idempotency keys"],
+        "ventajas": ["Desacopla procesos largos de la respuesta HTTP", "Tolera picos de carga"],
+        "desventajas": ["Mayor complejidad de observabilidad y consistencia eventual"],
+        "cuando_usar": "Recomendado para flujos asincronos, webhooks, notificaciones y procesamiento en segundo plano.",
+        "etiquetas": ["eventos", "colas", "asincrono", "escalable"],
+        "scorecard": {
+            "puntaje_base": 89,
+            "criterios": ["Consumidores idempotentes", "Dead-letter queue configurada", "Esquemas de eventos versionados"],
+            "ideal_para": "Backends con tareas asincronas, integraciones externas o alto volumen.",
+        },
+        "seguridad": {
+            "controles": ["Validacion de esquema en cada evento", "Firma HMAC en webhooks", "Sin payloads con credenciales"],
+            "nivel_asvs": "L2",
+        },
+        "interconexiones": {
+            "front": "La UI consulta estado de jobs por polling o SSE sin bloquear el hilo principal.",
+            "back": "Separa endpoints HTTP rapidos de workers consumidores desacoplados.",
+            "documentacion": "Registrar catalogo de eventos, reintentos y DLQ en docs/reference/.",
+        },
+    },
+    {
+        "nombre": "Clean / Onion Architecture",
+        "tipo_proyecto": "api_backend",
+        "patron": "clean_onion",
+        "estructura": ["domain/entities/", "application/use_cases/", "infrastructure/db/", "interfaces/http/", "Tests/"],
+        "capas": ["Entidades de dominio", "Casos de uso", "Interfaces", "Infraestructura"],
+        "patrones": ["Dependency Rule hacia adentro", "Use Case Interactor", "Repository"],
+        "ventajas": ["Nucleo de negocio independiente de frameworks y BD", "Pruebas unitarias ultra rapidas"],
+        "desventajas": ["Mayor cantidad de mapeos DTO entre capas"],
+        "cuando_usar": "Optimo para sistemas de vida larga con reglas criticas y cambios tecnologicos frecuentes.",
+        "etiquetas": ["clean", "onion", "ddd", "testable"],
+        "scorecard": {
+            "puntaje_base": 90,
+            "criterios": ["Regla de dependencia estricta hacia el centro", "Casos de uso puros", "Tests de dominio sin BD"],
+            "ideal_para": "Aplicaciones empresariales o fintech con logica compleja y auditoria estricta.",
+        },
+        "seguridad": {
+            "controles": ["Validacion en bordes de entrada", "Entidades con invariantes", "Infraestructura sin SQL interpolado"],
+            "nivel_asvs": "L2",
+        },
+        "interconexiones": {
+            "front": "Interfaces HTTP exponen DTOs estables sin filtrar modelos internos de dominio.",
+            "back": "Infraestructura implementa repositorios definidos por el dominio.",
+            "documentacion": "Documentar fronteras de capas en AGENTS.md y decisiones en docs/adr/.",
+        },
+    },
+    {
+        "nombre": "Backend for Frontend (BFF)",
+        "tipo_proyecto": "fullstack_local",
+        "patron": "bff",
+        "estructura": ["bff/routes/", "bff/aggregators/", "bff/auth/", "ui/src/", "Tests/"],
+        "capas": ["UI Cliente", "Capa BFF adaptadora", "Servicios/APIs origen"],
+        "patrones": ["API Aggregation", "Session Cookie Proxy", "Payload Shaping"],
+        "ventajas": ["Reduce round-trips desde el navegador", "Oculta tokens y servicios internos al cliente"],
+        "desventajas": ["Agrega una capa intermedia que mantener sincronizada"],
+        "cuando_usar": "Ideal cuando el frontend consume multiples APIs o necesita sesion segura via cookies HttpOnly.",
+        "etiquetas": ["bff", "proxy", "seguridad", "fullstack"],
+        "scorecard": {
+            "puntaje_base": 88,
+            "criterios": ["Agregacion orientada a pantalla", "Tokens protegidos en servidor", "Timeouts y circuit breaker"],
+            "ideal_para": "Apps web que integran varias APIs externas o requieren autenticacion robusta.",
+        },
+        "seguridad": {
+            "controles": ["Cookies HttpOnly/SameSite", "Sin API keys en bundle JS", "Validacion estricta de origen CORS"],
+            "nivel_asvs": "L2",
+        },
+        "interconexiones": {
+            "front": "La UI consume un solo endpoint por vista sin manejar secretos ni multiples dominios.",
+            "back": "Orquesta llamadas a microservicios/BD y normaliza errores hacia la UI.",
+            "documentacion": "Mantener contratos BFF <-> UI en OpenAPI y flujos de sesion en docs/.",
+        },
+    },
+    {
+        "nombre": "Jamstack / SSR Hibrido",
+        "tipo_proyecto": "frontend_spa",
+        "patron": "jamstack_ssr",
+        "estructura": ["src/routes/", "src/components/", "src/lib/server/", "public/", "Tests/"],
+        "capas": ["Rutas SSR/SSG", "Componentes UI", "Loaders de servidor"],
+        "patrones": ["Islands / Partial Hydration", "Edge Caching", "Progressive Enhancement"],
+        "ventajas": ["Excelente SEO y Core Web Vitals (LCP/CLS)", "Menor JavaScript enviado al navegador"],
+        "desventajas": ["Exige cuidar limites entre codigo de servidor y cliente"],
+        "cuando_usar": "Recomendado para sitios publicos, e-commerce, documentacion y landings de alto rendimiento.",
+        "etiquetas": ["ssr", "jamstack", "seo", "performance"],
+        "scorecard": {
+            "puntaje_base": 89,
+            "criterios": ["Separacion server/client", "Hidratacion minima", "Headers de cache y seguridad"],
+            "ideal_para": "Portales editoriales, e-commerce y aplicaciones orientadas a SEO y velocidad.",
+        },
+        "seguridad": {
+            "controles": ["Cero secretos en codigo cliente", "Sanitizacion HTML en SSR", "CSP y headers de seguridad"],
+            "nivel_asvs": "L2",
+        },
+        "interconexiones": {
+            "front": "Renderiza HTML inicial rapido y delega interactividad puntual a islas cliente.",
+            "back": "Loaders server-side validan sesion y consultan APIs antes de renderizar.",
+            "documentacion": "Documentar estrategia de cache, rutas SSR y variables publicas vs privadas.",
+        },
+    },
 )
 
 
@@ -306,13 +436,21 @@ _METADATOS_CATALOGO_POR_PATRON: dict[str, dict[str, Any]] = {
 }
 
 
-def _construir_metadatos_arquitectura(item: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
-    """Obtiene o calcula scorecard e interconexiones para una arquitectura."""
+def _construir_metadatos_arquitectura(item: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str], dict[str, Any]]:
+    """Obtiene o calcula scorecard, interconexiones y seguridad para una arquitectura."""
     patron = str(item.get("patron") or "").strip().lower()
     base = _METADATOS_CATALOGO_POR_PATRON.get(patron)
     if base:
         sc_base = base["scorecard"]
         inter_base = base["interconexiones"]
+        seg_base = base.get("seguridad") or {
+            "controles": [
+                "Validacion de entradas en bordes HTTP",
+                "Secretos fuera del repositorio (.gitignore)",
+                "Consultas parametrizadas sin interpolacion",
+            ],
+            "nivel_asvs": "L1",
+        }
         return (
             {
                 "puntaje_base": int(sc_base["puntaje_base"]),
@@ -323,6 +461,10 @@ def _construir_metadatos_arquitectura(item: dict[str, Any]) -> tuple[dict[str, A
                 "front": str(inter_base["front"]),
                 "back": str(inter_base["back"]),
                 "documentacion": str(inter_base["documentacion"]),
+            },
+            {
+                "controles": list(seg_base["controles"]),
+                "nivel_asvs": str(seg_base["nivel_asvs"]),
             },
         )
 
@@ -370,6 +512,14 @@ def _construir_metadatos_arquitectura(item: dict[str, Any]) -> tuple[dict[str, A
             "back": inter_back,
             "documentacion": inter_doc,
         },
+        {
+            "controles": [
+                "Validacion de entradas con esquemas tipados",
+                "Proteccion de .env y archivos .db en .gitignore",
+                "Sin ejecucion dinamica ni SQL interpolado",
+            ],
+            "nivel_asvs": "L1",
+        },
     )
 
 
@@ -389,9 +539,10 @@ def _serializar(fila: Any) -> dict[str, Any]:
             valor = []
         item[dest] = valor if isinstance(valor, list) else []
     item["es_base"] = bool(item.get("es_base", 0))
-    scorecard, interconexiones = _construir_metadatos_arquitectura(item)
+    scorecard, interconexiones, seguridad = _construir_metadatos_arquitectura(item)
     item["scorecard"] = scorecard
     item["interconexiones"] = interconexiones
+    item["seguridad"] = seguridad
     return item
 
 
@@ -737,6 +888,128 @@ _ESTANDARES_DOCUMENTACION: tuple[dict[str, Any], ...] = (
             "back": "Enlaza contratos OpenAPI/MCP y estructura de modulos backend.",
         },
     },
+    {
+        "id": "owasp_asvs",
+        "nombre": "Checklist OWASP ASVS",
+        "ruta_esperada": "docs/seguridad/asvs.md",
+        "proposito": "Define controles verificables de seguridad para documentacion/secretos, frontend (XSS) y backend (SQLi/CORS/rutas).",
+        "plantilla_base": (
+            "# Seguridad (OWASP ASVS)\n\n"
+            "- [ ] `.gitignore` excluye `.env`, `.db` y llaves privadas.\n"
+            "- [ ] Front sin `dangerouslySetInnerHTML`, `innerHTML` ni `eval()`.\n"
+            "- [ ] Back sin SQL con f-strings, `os.system` ni CORS `*` con credenciales.\n"
+        ),
+        "scorecard": {
+            "puntaje_referencia": 20,
+            "criterios": [
+                "Gestion de secretos y .gitignore verificada",
+                "Prevencion XSS y enlaces seguros en frontend",
+                "Consultas parametrizadas, CORS estricto y validacion de rutas en backend",
+            ],
+            "impacto_si_falta": "Quedan expuestas vulnerabilidades comunes (XSS, SQLi, fugas de .env o traversal).",
+        },
+        "seguridad": {
+            "nivel": "ASVS L1/L2",
+            "pilares": ["documentacion", "front", "back"],
+        },
+        "interconexiones": {
+            "front": "Exige cero XSS, sanitizacion y manejo seguro de enlaces externos.",
+            "back": "Exige validacion de entrada, SQL parametrizado y defensa contra path traversal.",
+        },
+    },
+    {
+        "id": "openapi_contratos",
+        "nombre": "Contratos OpenAPI",
+        "ruta_esperada": "docs/reference/openapi.yaml",
+        "proposito": "Especifica endpoints, esquemas de peticion/respuesta y codigos de error como fuente unica de verdad.",
+        "plantilla_base": (
+            "openapi: 3.1.0\n"
+            "info:\n"
+            "  title: API del Proyecto\n"
+            "  version: 0.1.0\n"
+            "paths:\n"
+            "  /api/salud:\n"
+            "    get:\n"
+            "      summary: Estado del servidor\n"
+        ),
+        "scorecard": {
+            "puntaje_referencia": 15,
+            "criterios": [
+                "Esquemas de entrada y salida tipados",
+                "Codigos de error documentados (400, 404, 503)",
+                "Sincronizado con clientes TypeScript del frontend",
+            ],
+            "impacto_si_falta": "El frontend y backend divergen en nombres de campos y producen errores en runtime.",
+        },
+        "seguridad": {
+            "nivel": "Validacion de contratos",
+            "pilares": ["back", "front"],
+        },
+        "interconexiones": {
+            "front": "Permite generar o validar tipos TypeScript en Ui/Src/Base/api.ts.",
+            "back": "Alinea modelos Pydantic de Api/ con la documentacion publica.",
+        },
+    },
+    {
+        "id": "runbook_operacion",
+        "nombre": "Runbook de Operacion",
+        "ruta_esperada": "docs/how-to/runbook.md",
+        "proposito": "Documenta arranque, respaldos de BD, rotacion de llaves y recuperacion ante fallos en produccion o local.",
+        "plantilla_base": (
+            "# Runbook de Operacion\n\n"
+            "## Arranque y salud\n"
+            "- Endpoint: `GET /api/salud`\n\n"
+            "## Respaldo y recuperacion\n"
+            "- Respaldar base SQLite antes de migraciones.\n"
+        ),
+        "scorecard": {
+            "puntaje_referencia": 10,
+            "criterios": [
+                "Pasos de arranque y verificacion de salud",
+                "Procedimiento de respaldo y rollback",
+                "Manejo de incidentes y logs sin secretos",
+            ],
+            "impacto_si_falta": "Ante caidas o corrupcion de datos no hay procedimiento reproducible.",
+        },
+        "seguridad": {
+            "nivel": "Continuidad operativa",
+            "pilares": ["documentacion", "back"],
+        },
+        "interconexiones": {
+            "front": "Documenta manejo de estados degradados cuando el backend no responde.",
+            "back": "Define respaldos de Datos/*.db, logs seguros y limites de timeout.",
+        },
+    },
+    {
+        "id": "design_system_docs",
+        "nombre": "Guia de Design System",
+        "ruta_esperada": "docs/reference/design-system.md",
+        "proposito": "Documenta tokens de color, contraste WCAG, tipografia, espaciado y catalogo de componentes compartidos.",
+        "plantilla_base": (
+            "# Design System\n\n"
+            "## Tokens\n"
+            "- Colores semanticos y contraste minimo WCAG AA (4.5:1).\n\n"
+            "## Componentes base\n"
+            "- Boton, Tarjeta, Modal, Alerta (`role='alert'`).\n"
+        ),
+        "scorecard": {
+            "puntaje_referencia": 15,
+            "criterios": [
+                "Tokens CSS documentados con contraste WCAG",
+                "Catalogo de componentes compartidos y variantes",
+                "Reglas de accesibilidad (aria-*, foco, teclado)",
+            ],
+            "impacto_si_falta": "Cada pantalla inventa estilos distintos y se duplican componentes JSX.",
+        },
+        "seguridad": {
+            "nivel": "UI consistente y accesible",
+            "pilares": ["front", "documentacion"],
+        },
+        "interconexiones": {
+            "front": "Mantiene paridad entre tokens CSS y componentes en Ui/Src/Base/.",
+            "back": "Conecta con /api/frontend/tokens y /api/frontend/proponer-frontends.",
+        },
+    },
 )
 
 _CARPETAS_IGNORADAS_DIAG = {".git", ".venv", "venv", "node_modules", "__pycache__", "dist", "build", ".pytest_cache"}
@@ -753,6 +1026,13 @@ def listar_estandares_documentacion() -> list[dict[str, Any]]:
             "impacto_si_falta": str(item["scorecard"]["impacto_si_falta"]),
         }
         copia["interconexiones"] = dict(item["interconexiones"])
+        copia["seguridad"] = dict(
+            item.get("seguridad")
+            or {
+                "nivel": "Estandar base",
+                "pilares": ["documentacion"],
+            }
+        )
         salida.append(copia)
     return salida
 

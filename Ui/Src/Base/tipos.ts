@@ -183,6 +183,7 @@ export interface ReferenteArquitectura {
   es_base: boolean;
   scorecard?: ScorecardReferenteArquitectura;
   interconexiones?: InterconexionesReferencia;
+  seguridad?: string[];
   creado_en?: string;
 }
 
@@ -610,6 +611,7 @@ export interface EstandarDocumentacion {
   plantilla_base: string;
   scorecard?: ScorecardEstandarDocumentacion;
   interconexiones?: InterconexionesReferencia;
+  seguridad?: string[];
 }
 
 export interface SolicitudDiagnosticoEstructura {
@@ -647,6 +649,75 @@ export interface MejoraPriorizadaProyecto {
   impacto_puntos: number;
 }
 
+export interface PreguntaExamenPisa {
+  id: string;
+  eje: "documentacion" | "front" | "back" | "seguridad" | string;
+  pilar_asociado: "documentacion" | "front" | "back" | string;
+  pregunta: string;
+  aprobado: boolean;
+  que_si: string;
+  que_no: string;
+  peso: number;
+  evidencia: string[];
+}
+
+export interface ResumenExamenPisa {
+  puntaje_pisa: number;
+  puntaje_seguridad: number;
+  seguridad_por_pilar: {
+    documentacion: number;
+    front: number;
+    back: number;
+    [pilar: string]: number;
+  };
+  total_preguntas: number;
+  aprobadas: number;
+  reprobadas: number;
+  preguntas: PreguntaExamenPisa[];
+}
+
+export interface PantallaPropuestaFrontend {
+  nombre: string;
+  botones: string[];
+  componentes: string[];
+}
+
+export interface PropuestaFrontendInteractiva {
+  id: string;
+  nombre: string;
+  tema: "oscuro" | "claro" | "hibrido" | string;
+  descripcion: string;
+  paleta: {
+    fondo: string;
+    superficie: string;
+    texto: string;
+    primario: string;
+    acento: string;
+  };
+  tipografia: {
+    display: string;
+    cuerpo: string;
+    mono: string;
+  };
+  pantallas: PantallaPropuestaFrontend[];
+  html_preview: string;
+}
+
+export interface RespuestaProponerFrontends {
+  contexto_app: string;
+  nombre_app: string;
+  referentes_usados: number;
+  propuestas: PropuestaFrontendInteractiva[];
+}
+
+export interface RespuestaSembrarReferentes {
+  ok: boolean;
+  insertados: number;
+  existentes: number;
+  total: number;
+  referentes: ReferenteWeb[];
+}
+
 export interface RespuestaPuntajeProyecto {
   ruta_app: string;
   contexto_app: string;
@@ -655,6 +726,14 @@ export interface RespuestaPuntajeProyecto {
   puntaje_back: number | null;
   puntaje_front: number | null;
   puntaje_documentacion_y_estructura: number | null;
+  puntaje_seguridad: number;
+  seguridad_por_pilar: {
+    documentacion: number;
+    front: number;
+    back: number;
+    [pilar: string]: number;
+  };
+  examen_pisa?: ResumenExamenPisa;
   desglose: {
     back?: {
       puntaje: number;

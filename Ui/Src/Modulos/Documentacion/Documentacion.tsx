@@ -168,6 +168,17 @@ export function Documentacion() {
               </div>
             )}
 
+            {estandarActivo.seguridad && estandarActivo.seguridad.length > 0 && (
+              <div className="ref-tarjeta" style={{ padding: 12, gap: 6 }}>
+                <strong style={{ fontSize: 13 }}>Seguridad</strong>
+                <ul style={{ margin: "0 0 0 18px", padding: 0, fontSize: 13 }}>
+                  {estandarActivo.seguridad.map((regla, idx) => (
+                    <li key={idx}>{regla}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {estandarActivo.interconexiones && (
               <div className="ref-tarjeta" style={{ padding: 12, gap: 6 }}>
                 <strong style={{ fontSize: 13 }}>Interconexiones Front / Back</strong>
@@ -253,6 +264,17 @@ export function Documentacion() {
                         <ul style={{ margin: "2px 0 0 18px", padding: 0, fontSize: 12 }}>
                           {est.scorecard.criterios.slice(0, 3).map((c, idx) => (
                             <li key={idx}>{c}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {est.seguridad && est.seguridad.length > 0 && (
+                      <div className="campo-grupo">
+                        <span className="campo-etiqueta">Seguridad</span>
+                        <ul style={{ margin: "2px 0 0 18px", padding: 0, fontSize: 12 }}>
+                          {est.seguridad.slice(0, 2).map((regla, idx) => (
+                            <li key={idx}>{regla}</li>
                           ))}
                         </ul>
                       </div>

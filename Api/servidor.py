@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
 from Backend import base_datos, rutas
-from Modulos.Auditoria import auditor, auditor_ui_externa
+from Modulos.Auditoria import auditor, auditor_ui_externa, examen_pisa
 from Modulos.Codigo import (
     cartografia,
     explorador,
@@ -234,6 +234,12 @@ class DisenoOptimoEntrada(BaseModel):
     contexto_app: str = Field(default="herramienta_dev")
 
 
+class ProponerFrontendsEntrada(BaseModel):
+    ruta_app: str = Field(default="")
+    contexto_app: str = Field(default="herramienta_dev")
+    nombre_app: str = Field(default="")
+
+
 class InspectorVivoSesionEntrada(BaseModel):
     url_app: str = Field(..., min_length=1)
 
@@ -250,6 +256,12 @@ def obtener_salud() -> dict[str, Any]:
         "estado": "ok",
         "servicio": "Map_Coding",
     }
+
+
+@app.post("/api/referentes/sembrar-base")
+def sembrar_referentes_base_endpoint() -> dict[str, Any]:
+    """Siembra 6 referentes visuales de alta gama de forma idempotente."""
+    return ingestor.sembrar_referentes_base()
 
 
 @app.get("/api/referentes")
@@ -429,6 +441,20 @@ def calcular_diseno_optimo_frontend(datos: DisenoOptimoEntrada | None = None) ->
         contexto_app=datos.contexto_app,
         referentes=referentes,
         tokens_actuales=tokens_actuales,
+    )
+
+
+@app.post("/api/frontend/proponer-frontends")
+def proponer_frontends_endpoint(datos: ProponerFrontendsEntrada | None = None) -> dict[str, Any]:
+    """Genera 3 propuestas de frontend interactivas basadas en referentes reales."""
+    datos = datos or ProponerFrontendsEntrada()
+    ruta_limpia = (datos.ruta_app or "").strip()
+    nombre = (datos.nombre_app or "").strip() or (Path(ruta_limpia).name if ruta_limpia else "MiApp")
+    referentes = ingestor.listar_referentes()
+    return tokens.proponer_frontends_interactivos(
+        contexto_app=datos.contexto_app,
+        referentes=referentes,
+        nombre_app=nombre,
     )
 
 
@@ -889,6 +915,25 @@ def puntaje_proyecto_endpoint(datos: PuntajeProyectoEntrada | None = None) -> di
     puntaje_global = round(
         sum(pesos[e] * int(puntajes_eje[e] or 0) for e in alcance) / max(0.01, peso_total)
     )
+
+    pisa_res = examen_pisa.ejecutar_examen_pisa(Path(ruta_resuelta), alcance=alcance)
+    for hallazgo in pisa_res.get("preguntas") or []:
+        if hallazgo.get("eje") != "seguridad" or hallazgo.get("aprobado"):
+            continue
+        pilar = str(hallazgo.get("pilar_asociado") or "back")
+        if pilar not in alcance:
+            continue
+        evidencia = ", ".join(hallazgo.get("evidencia") or [])
+        detalle = str(hallazgo.get("que_no") or hallazgo.get("pregunta") or "")
+        if evidencia:
+            detalle = f"{detalle} Evidencia: {evidencia}."
+        mejoras.append({
+            "eje": pilar if len(alcance) == 1 else "seguridad",
+            "titulo": f"[Seguridad/{pilar}] {hallazgo.get('pregunta')}",
+            "detalle": detalle,
+            "impacto_puntos": min(25, int(hallazgo.get("peso") or 5) * 3),
+        })
+
     mejoras.sort(key=lambda m: -int(m["impacto_puntos"]))
 
     lineas_ia[1] = f"- Ruta: {ruta_resuelta}"
@@ -919,6 +964,14 @@ def puntaje_proyecto_endpoint(datos: PuntajeProyectoEntrada | None = None) -> di
             f"- Documentacion faltante: {', '.join(d['documentacion_faltante']) or 'ninguna'}",
         ])
 
+    seg_pilares = pisa_res["seguridad_por_pilar"]
+    lineas_ia.extend([
+        "",
+        f"## Seguridad ({pisa_res['puntaje_seguridad']}/100) | Examen PISA ({pisa_res['puntaje_pisa']}/100)",
+        f"- Pilares OWASP ASVS -> Documentacion: {seg_pilares['documentacion']}/100 | Front: {seg_pilares['front']}/100 | Back: {seg_pilares['back']}/100",
+        f"- Criterios PISA aprobados: {pisa_res['aprobadas']}/{pisa_res['total_preguntas']}",
+    ])
+
     lineas_ia.extend(["", "## Mejoras priorizadas"])
     if mejoras:
         for idx, mej in enumerate(mejoras, start=1):
@@ -936,6 +989,9 @@ def puntaje_proyecto_endpoint(datos: PuntajeProyectoEntrada | None = None) -> di
         "puntaje_back": puntaje_back,
         "puntaje_front": puntaje_front,
         "puntaje_documentacion_y_estructura": puntaje_doc_est,
+        "puntaje_seguridad": pisa_res["puntaje_seguridad"],
+        "seguridad_por_pilar": pisa_res["seguridad_por_pilar"],
+        "examen_pisa": pisa_res,
         "desglose": desglose,
         "mejoras_priorizadas": mejoras,
         "texto_para_ia": "\n".join(lineas_ia),

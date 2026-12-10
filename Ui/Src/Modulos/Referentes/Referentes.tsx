@@ -10,9 +10,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type {
-  RespuestaGenerarPlantillaReferente,
-  ResultadoApi,
+import {
+  sembrarReferentesBase,
+  type RespuestaGenerarPlantillaReferente,
+  type ResultadoApi,
 } from "../../Base/api";
 import { Avanzado, Aviso, Ayuda } from "../../Base/componentes";
 import type {
@@ -70,6 +71,7 @@ interface PropsReferentes {
   onGenerarPlantilla?: (
     referenteId: number
   ) => Promise<ResultadoApi<RespuestaGenerarPlantillaReferente>>;
+  onRecargarReferentes?: (referentes?: ReferenteWeb[]) => Promise<void> | void;
 }
 
 interface EstadoPlantillaTarjeta {
@@ -135,6 +137,7 @@ export function Referentes({
   onActualizarReferente,
   onEliminarReferente,
   onGenerarPlantilla,
+  onRecargarReferentes,
 }: PropsReferentes) {
   const [modalAbierto, setModalAbierto] = useState(false);
   const [referenteActivoId, setReferenteActivoId] = useState<number | null>(null);
@@ -155,6 +158,7 @@ export function Referentes({
   const [estadoPlantillaPorId, setEstadoPlantillaPorId] = useState<
     Record<number, EstadoPlantillaTarjeta>
   >({});
+  const [sembrandoBase, setSembrandoBase] = useState(false);
 
   function abrirModal() {
     setErrorRegistro(null);
@@ -298,6 +302,27 @@ export function Referentes({
     if (evento.key === "Enter" || evento.key === " ") {
       evento.preventDefault();
       abrirDetalle(id);
+    }
+  }
+
+  async function manejarSembrarBase() {
+    if (sembrandoBase) return;
+    setSembrandoBase(true);
+    setAvisoExtraccion(null);
+    try {
+      const res = await sembrarReferentesBase();
+      if (!res.ok) {
+        setAvisoExtraccion(res.error);
+        return;
+      }
+      await onRecargarReferentes?.(res.datos.referentes);
+      setAvisoExtraccion(
+        res.datos.insertados > 0
+          ? `Se cargaron ${res.datos.insertados} referentes base nuevos (${res.datos.total} en total).`
+          : `Los 6 referentes base ya estaban cargados (${res.datos.total} en total).`
+      );
+    } finally {
+      setSembrandoBase(false);
     }
   }
 
@@ -622,6 +647,19 @@ export function Referentes({
           )}
 
           {avisoExtraccion && <Aviso tipo="info">{avisoExtraccion}</Aviso>}
+
+          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+            <button
+              type="button"
+              className="boton-secundario"
+              style={{ padding: "5px 10px", fontSize: 12 }}
+              disabled={sembrandoBase || cargando}
+              onClick={() => void manejarSembrarBase()}
+            >
+              {sembrandoBase ? <Loader2 size={13} className="icono-girando" /> : <Sparkles size={13} />}
+              <span>{sembrandoBase ? "Cargando base…" : "Cargar referentes base (6)"}</span>
+            </button>
+          </div>
 
           {cargando ? (
             <Aviso tipo="info">Cargando tus enlaces… un momento.</Aviso>

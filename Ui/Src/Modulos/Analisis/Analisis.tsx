@@ -1,25 +1,35 @@
 import { useState, type FormEvent } from "react";
 import {
   Check,
+  Code2,
   Copy,
+  Database,
   FolderOpen,
+  Layout,
   Loader2,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import {
   elegirCarpetaSistema,
   obtenerPuntajeProyecto,
+  proponerFrontendsInteractivos,
 } from "../../Base/api";
 import { Aviso } from "../../Base/componentes";
 import type {
   ContextoAppDiseno,
   EjeAlcanceProyecto,
+  RespuestaProponerFrontends,
   RespuestaPuntajeProyecto,
 } from "../../Base/tipos";
 import { Auditoria } from "../Auditoria/Auditoria";
+import { Codigo } from "../Codigo/Codigo";
+import { EntornoBackend } from "../Codigo/EntornoBackend";
 
-type TabAnalisis = "scorecard" | "auditoria";
+type TabAnalisis = "scorecard" | "auditoria" | "proyectos" | "entorno";
+type FiltroEjePisa = "todos" | "seguridad" | "documentacion" | "front" | "back";
+type FiltroEstadoPisa = "todas" | "reprobadas" | "aprobadas";
 
 const PATRONES_OBJETIVO: Array<{ id: string; etiqueta: string }> = [
   { id: "monolito_modular", etiqueta: "Monolito Modular" },
@@ -62,6 +72,14 @@ export function Analisis() {
   const [error, setError] = useState<string | null>(null);
   const [resultado, setResultado] = useState<RespuestaPuntajeProyecto | null>(null);
   const [copiadoIa, setCopiadoIa] = useState(false);
+
+  const [filtroEjePisa, setFiltroEjePisa] = useState<FiltroEjePisa>("todos");
+  const [filtroEstadoPisa, setFiltroEstadoPisa] = useState<FiltroEstadoPisa>("todas");
+
+  const [proponiendoFrontends, setProponiendoFrontends] = useState(false);
+  const [errorFrontends, setErrorFrontends] = useState<string | null>(null);
+  const [propuestasFront, setPropuestasFront] = useState<RespuestaProponerFrontends | null>(null);
+  const [propuestaActivaId, setPropuestaActivaId] = useState<string | null>(null);
 
   function alternarEje(eje: EjeAlcanceProyecto) {
     setAlcance((prev) => {
@@ -123,12 +141,42 @@ export function Analisis() {
     }
   }
 
+  async function manejarProponerFrontends() {
+    setProponiendoFrontends(true);
+    setErrorFrontends(null);
+    try {
+      const res = await proponerFrontendsInteractivos({
+        ruta_app: rutaApp.trim() || undefined,
+        contexto_app: contextoApp,
+      });
+      if (!res.ok) {
+        setErrorFrontends(res.error);
+        return;
+      }
+      setPropuestasFront(res.datos);
+      setPropuestaActivaId(res.datos.propuestas[0]?.id ?? null);
+    } finally {
+      setProponiendoFrontends(false);
+    }
+  }
+
   const docRes = resultado?.desglose.documentacion_y_estructura;
   const frontRes = resultado?.desglose.front;
   const backRes = resultado?.desglose.back;
   const disenoRec = frontRes?.diseno_recomendado;
   const compRec = frontRes?.componentes_recomendados;
   const cartoRes = backRes?.cartografia_resumen;
+  const examenPisa = resultado?.examen_pisa;
+  const preguntasPisaFiltradas = (examenPisa?.preguntas ?? []).filter((q) => {
+    if (filtroEjePisa !== "todos" && q.eje !== filtroEjePisa) return false;
+    if (filtroEstadoPisa === "aprobadas" && !q.aprobado) return false;
+    if (filtroEstadoPisa === "reprobadas" && q.aprobado) return false;
+    return true;
+  });
+  const propuestaActiva =
+    propuestasFront?.propuestas.find((p) => p.id === propuestaActivaId) ??
+    propuestasFront?.propuestas[0] ??
+    null;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -153,11 +201,41 @@ export function Analisis() {
           <ShieldCheck size={13} />
           <span>Auditoría Técnica UI y Cohesión</span>
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tabAnalisis === "proyectos"}
+          className={`chip-formato ${tabAnalisis === "proyectos" ? "activo" : ""}`}
+          onClick={() => setTabAnalisis("proyectos")}
+        >
+          <Code2 size={13} />
+          <span>Explorador y Cartografía</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tabAnalisis === "entorno"}
+          className={`chip-formato ${tabAnalisis === "entorno" ? "activo" : ""}`}
+          onClick={() => setTabAnalisis("entorno")}
+        >
+          <Database size={13} />
+          <span>Entorno y BD</span>
+        </button>
       </div>
 
-      {tabAnalisis === "auditoria" ? (
+      <div hidden={tabAnalisis !== "auditoria"}>
         <Auditoria />
-      ) : (
+      </div>
+
+      <div hidden={tabAnalisis !== "proyectos"}>
+        <Codigo />
+      </div>
+
+      <div hidden={tabAnalisis !== "entorno"}>
+        <EntornoBackend />
+      </div>
+
+      <div hidden={tabAnalisis !== "scorecard"}>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <form
             className="panel-oscuro"
@@ -363,6 +441,18 @@ export function Analisis() {
                       <strong style={{ fontSize: 22 }}>{resultado.puntaje_back}/100</strong>
                     </div>
                   )}
+
+                  <div className="ref-tarjeta" style={{ padding: 12 }}>
+                    <span className="ayuda-campo" style={{ margin: 0 }}>
+                      Seguridad (OWASP)
+                    </span>
+                    <strong style={{ fontSize: 22 }}>{resultado.puntaje_seguridad}/100</strong>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 11, opacity: 0.85 }}>
+                      <span>Docs: {resultado.seguridad_por_pilar.documentacion}</span>
+                      <span>· Front: {resultado.seguridad_por_pilar.front}</span>
+                      <span>· Back: {resultado.seguridad_por_pilar.back}</span>
+                    </div>
+                  </div>
                 </div>
 
                 <div>
@@ -601,10 +691,251 @@ export function Analisis() {
                   </div>
                 </div>
               )}
+
+              {examenPisa && (
+                <div
+                  className="panel-oscuro"
+                  style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 10,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <ShieldAlert size={16} />
+                      <strong style={{ fontSize: 15 }}>
+                        Examen PISA ({examenPisa.aprobadas}/{examenPisa.total_preguntas} criterios aprobados ·{" "}
+                        {examenPisa.puntaje_pisa}/100)
+                      </strong>
+                    </div>
+                    <span className="etiqueta-item">
+                      Reprobadas: {examenPisa.reprobadas}
+                    </span>
+                  </div>
+
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                    <div className="grupo-chips" role="group" aria-label="Filtrar Examen PISA por eje">
+                      {(
+                        [
+                          ["todos", "Todos los ejes"],
+                          ["seguridad", "Seguridad"],
+                          ["documentacion", "Documentación"],
+                          ["front", "Front"],
+                          ["back", "Back"],
+                        ] as Array<[FiltroEjePisa, string]>
+                      ).map(([id, etiqueta]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          className={`chip-formato ${filtroEjePisa === id ? "activo" : ""}`}
+                          onClick={() => setFiltroEjePisa(id)}
+                        >
+                          {etiqueta}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grupo-chips" role="group" aria-label="Filtrar Examen PISA por estado">
+                      {(
+                        [
+                          ["todas", "Todas"],
+                          ["reprobadas", `Reprobadas (${examenPisa.reprobadas})`],
+                          ["aprobadas", `Aprobadas (${examenPisa.aprobadas})`],
+                        ] as Array<[FiltroEstadoPisa, string]>
+                      ).map(([id, etiqueta]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          className={`chip-formato ${filtroEstadoPisa === id ? "activo" : ""}`}
+                          onClick={() => setFiltroEstadoPisa(id)}
+                        >
+                          {etiqueta}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {preguntasPisaFiltradas.length === 0 ? (
+                    <Aviso tipo="info">No hay criterios que coincidan con los filtros seleccionados.</Aviso>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      {preguntasPisaFiltradas.map((q) => (
+                        <div
+                          key={q.id}
+                          className="ref-tarjeta"
+                          style={{
+                            padding: 12,
+                            gap: 6,
+                            borderColor: q.aprobado ? "rgba(16, 185, 129, 0.35)" : "rgba(244, 63, 94, 0.45)",
+                          }}
+                        >
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                              <span className="etiqueta-item">
+                                {q.aprobado ? "Aprobada" : "Reprobada"}
+                              </span>
+                              <span className="etiqueta-item">{q.eje}</span>
+                              {q.eje === "seguridad" && (
+                                <span className="etiqueta-item">pilar: {q.pilar_asociado}</span>
+                              )}
+                            </div>
+                            <span className="etiqueta-item">{q.peso} pts</span>
+                          </div>
+
+                          <strong style={{ fontSize: 14 }}>{q.pregunta}</strong>
+
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8, fontSize: 12 }}>
+                            <p className="ayuda-campo" style={{ margin: 0 }}>
+                              <strong>Esto SÍ:</strong> {q.que_si}
+                            </p>
+                            <p className="ayuda-campo" style={{ margin: 0 }}>
+                              <strong>Esto NO:</strong> {q.que_no}
+                            </p>
+                          </div>
+
+                          {q.evidencia.length > 0 && (
+                            <div className="etiqueta-lista" style={{ marginTop: 2 }}>
+                              {q.evidencia.map((ev, idx) => (
+                                <code key={`${q.id}-ev-${idx}`} className="etiqueta-item">
+                                  {ev}
+                                </code>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
+
+          <div
+            className="panel-oscuro"
+            style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Layout size={16} />
+                  <strong style={{ fontSize: 15 }}>Propuesta de Frontends Interactivos</strong>
+                </div>
+                <p className="ayuda-campo" style={{ margin: "2px 0 0" }}>
+                  Genera 3 propuestas visuales (Dark Pro, Editorial Claro y Bento Modular) basadas en tus referentes reales e inspecciónalas en vivo.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="boton-primario"
+                disabled={proponiendoFrontends}
+                onClick={() => void manejarProponerFrontends()}
+              >
+                {proponiendoFrontends ? (
+                  <Loader2 size={14} className="icono-girando" />
+                ) : (
+                  <Sparkles size={14} />
+                )}
+                <span>{proponiendoFrontends ? "Generando…" : "Proponer 3 frontends"}</span>
+              </button>
+            </div>
+
+            {errorFrontends && <Aviso tipo="alerta">{errorFrontends}</Aviso>}
+
+            {propuestasFront && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                <div className="grupo-chips" role="tablist" aria-label="Propuestas de Frontend">
+                  {propuestasFront.propuestas.map((prop) => (
+                    <button
+                      key={prop.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={propuestaActiva?.id === prop.id}
+                      className={`chip-formato ${propuestaActiva?.id === prop.id ? "activo" : ""}`}
+                      onClick={() => setPropuestaActivaId(prop.id)}
+                    >
+                      {prop.nombre}
+                    </button>
+                  ))}
+                </div>
+
+                {propuestaActiva && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                      <p className="ayuda-campo" style={{ margin: 0 }}>
+                        {propuestaActiva.descripcion}
+                      </p>
+                      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                        {Object.entries(propuestaActiva.paleta).map(([clave, hex]) => (
+                          <span
+                            key={clave}
+                            className="muestra-color"
+                            style={{
+                              backgroundColor: hex,
+                              width: 18,
+                              height: 18,
+                              borderRadius: 4,
+                              display: "inline-block",
+                              border: "1px solid rgba(255,255,255,0.2)",
+                            }}
+                            title={`${clave}: ${hex}`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="ref-grid">
+                      {propuestaActiva.pantallas.map((pant, idx) => (
+                        <div key={`${pant.nombre}-${idx}`} className="ref-tarjeta" style={{ padding: 12, gap: 6 }}>
+                          <strong style={{ fontSize: 13 }}>{pant.nombre}</strong>
+                          <div style={{ fontSize: 12 }}>
+                            <span className="ayuda-campo">Botones:</span>{" "}
+                            <span className="etiqueta-lista" style={{ display: "inline-flex", marginLeft: 4 }}>
+                              {pant.botones.map((b) => (
+                                <span key={b} className="etiqueta-item">
+                                  {b}
+                                </span>
+                              ))}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 12 }}>
+                            <span className="ayuda-campo">Componentes:</span>{" "}
+                            <span className="etiqueta-lista" style={{ display: "inline-flex", marginLeft: 4 }}>
+                              {pant.componentes.map((c) => (
+                                <span key={c} className="etiqueta-item">
+                                  {c}
+                                </span>
+                              ))}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <iframe
+                      srcDoc={propuestaActiva.html_preview}
+                      sandbox=""
+                      title={`Vista previa de ${propuestaActiva.nombre}`}
+                      style={{
+                        width: "100%",
+                        height: 420,
+                        border: "1px solid rgba(148, 163, 184, 0.25)",
+                        borderRadius: 10,
+                        backgroundColor: "#ffffff",
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
