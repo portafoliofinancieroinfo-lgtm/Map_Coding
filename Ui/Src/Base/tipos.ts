@@ -963,3 +963,39 @@ export interface RespuestaMapaProyecto {
   conexiones: ConexionMapaProyecto[];
   esquemas_sql: EsquemaSqlMapa[];
 }
+
+export interface MarcadorInspectorVivo {
+  numero?: number;
+  selector?: string;
+  texto_visible?: string;
+  texto_nuevo?: string;
+  estilos_antes?: Record<string, string>;
+  estilos_despues?: Record<string, string>;
+  origen?: string;
+  componente?: string;
+  nota?: string;
+}
+
+export interface RespuestaSesionInspectorVivo {
+  ok: boolean;
+  url_app: string;
+  puerto: number;
+  url_proxy: string;
+  url_proxy_target: string;
+}
+
+export interface RespuestaCambiosInspectorVivo {
+  ok: boolean;
+  cambios_mapa: string;
+  total: number;
+}
+
+export interface MensajeElementoInspectorVivo {
+  tipo: "mapstudio:elemento";
+  selector: string;
+  texto_visible?: string;
+  dimensiones?: { width: number; height: number };
+  estilos?: Record<string, string>;
+  origen?: string;
+  componente?: string;
+}

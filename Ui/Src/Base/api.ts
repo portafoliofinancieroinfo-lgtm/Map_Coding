@@ -16,6 +16,7 @@ import type {
   HerramientaMcp,
   MapaCanalesPublicacion,
   MarcaEstudio,
+  MarcadorInspectorVivo,
   ModeloOllamaInfo,
   MotorMcp,
   PiezaGuardada,
@@ -29,6 +30,7 @@ import type {
   RespuestaAuditoriaUi,
   RespuestaAutoAnalisis,
   RespuestaAutoIterarEstudio,
+  RespuestaCambiosInspectorVivo,
   RespuestaCompararArquitecturas,
   RespuestaConsultarCodigo,
   RespuestaEjecutarSwarm,
@@ -49,6 +51,7 @@ import type {
   RespuestaProveedoresCodigo,
   RespuestaRefinarPrompt,
   RespuestaRepurposing,
+  RespuestaSesionInspectorVivo,
   RespuestaTareas,
   RespuestaTendencias,
   RespuestaVerificarCruzada,
@@ -1294,4 +1297,22 @@ export function obtenerCatalogoChat(): Promise<ResultadoApi<CatalogoChatRespuest
 export async function obtenerArchivosDocumentacion(): Promise<ResultadoApi<ArchivoDocumentacion[]>> {
   const res = await llamarApi<{ archivos: ArchivoDocumentacion[] }>("/api/documentacion/archivos");
   return transformar(res, (crudo) => (Array.isArray(crudo.archivos) ? crudo.archivos : []));
+}
+
+export function iniciarSesionInspectorVivo(
+  url_app: string
+): Promise<ResultadoApi<RespuestaSesionInspectorVivo>> {
+  return enviarJson<RespuestaSesionInspectorVivo>("/api/inspector-vivo/sesion", {
+    url_app: url_app.trim(),
+  });
+}
+
+export function generarCambiosMapa(
+  url_app: string,
+  marcadores: MarcadorInspectorVivo[]
+): Promise<ResultadoApi<RespuestaCambiosInspectorVivo>> {
+  return enviarJson<RespuestaCambiosInspectorVivo>("/api/inspector-vivo/cambios", {
+    url_app: url_app.trim(),
+    marcadores,
+  });
 }

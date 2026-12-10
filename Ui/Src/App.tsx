@@ -597,7 +597,7 @@ export function App() {
               <TokensUi />
             </div>
             <div hidden={tabFront !== "componentes"}>
-              <ComponentesUi />
+              <ComponentesUi onEnviarAlChat={enviarAlChat} />
             </div>
             <div hidden={tabFront !== "landings"}>
               <LandingsUi />

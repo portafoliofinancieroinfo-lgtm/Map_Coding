@@ -6,12 +6,13 @@ import json
 from pathlib import Path
 import re
 from typing import Any, Literal
+from urllib.parse import quote, urlsplit
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
@@ -39,7 +40,7 @@ from Modulos.Mcp import servidor_mcp
 from Modulos.Multimedia import generador_visual, procesador
 from Modulos.Publicacion import canales
 from Modulos.Redaccion import cliente_ollama
-from Modulos.Referentes import exportador_frameworks, ingestor
+from Modulos.Referentes import exportador_frameworks, ingestor, proxy_vivo
 from Modulos.Render import exportador
 
 
@@ -1998,6 +1999,140 @@ def _registrar_herramientas_mcp_estudio() -> None:
 
 
 _registrar_herramientas_mcp_estudio()
+
+
+class InspectorVivoSesionEntrada(BaseModel):
+    url_app: str = Field(..., min_length=1)
+
+
+class InspectorVivoCambiosEntrada(BaseModel):
+    url_app: str = Field(..., min_length=1)
+    marcadores: list[dict[str, Any]] = Field(default_factory=list)
+
+
+@app.post("/api/inspector-vivo/sesion")
+def iniciar_sesion_inspector_vivo(datos: InspectorVivoSesionEntrada) -> dict[str, Any]:
+    """Valida una URL local e inicia una sesion de proxy mismo-origen para el inspector."""
+    url_limpia, puerto = proxy_vivo.registrar_sesion_puerto(datos.url_app)
+    return {
+        "ok": True,
+        "url_app": url_limpia,
+        "puerto": puerto,
+        "url_proxy": f"/api/inspector-vivo/proxy/{puerto}/",
+        "url_proxy_target": f"/api/inspector-vivo/proxy/?target={quote(url_limpia, safe='')}",
+    }
+
+
+def _extraer_target_desde_referer(request: Request) -> str | None:
+    """Intenta recuperar el target local desde el header Referer si falta ?target=."""
+    referer = request.headers.get("referer", "")
+    if not referer:
+        return None
+    partes_ref = urlsplit(referer)
+    match_puerto = re.search(r"/api/inspector-vivo/proxy/(\d+)(?:/|$)", partes_ref.path)
+    if match_puerto:
+        return proxy_vivo.resolver_url_por_puerto(int(match_puerto.group(1)))
+    for clave, valor in (
+        par.split("=", 1) for par in partes_ref.query.split("&") if "=" in par
+    ):
+        if clave == "target":
+            from urllib.parse import unquote
+
+            return unquote(valor)
+    return None
+
+
+async def _ejecutar_proxy_local(
+    request: Request,
+    url_base: str,
+    ruta: str,
+    prefijo_proxy: str,
+) -> Response:
+    """Reenvia la peticion al servidor local y devuelve la respuesta sin headers de bloqueo."""
+    cuerpo = await request.body() if request.method in {"POST", "PUT", "PATCH"} else None
+    pares_query = [
+        f"{k}={quote(v, safe='')}"
+        for k, v in request.query_params.multi_items()
+        if k != "target"
+    ]
+    ruta_con_query = f"/{ruta.lstrip('/')}" if ruta else "/"
+    if pares_query:
+        ruta_con_query = f"{ruta_con_query}?{'&'.join(pares_query)}"
+
+    estado, tipo_contenido, contenido = proxy_vivo.reenviar_peticion_local(
+        url_base=url_base,
+        ruta=ruta_con_query,
+        metodo=request.method,
+        cuerpo=cuerpo,
+        cabeceras=dict(request.headers),
+        prefijo_proxy=prefijo_proxy,
+    )
+    return Response(content=contenido, status_code=estado, media_type=tipo_contenido)
+
+
+@app.api_route(
+    "/api/inspector-vivo/proxy/{puerto:int}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+)
+@app.api_route(
+    "/api/inspector-vivo/proxy/{puerto:int}/{ruta:path}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+)
+async def proxy_inspector_vivo_puerto(
+    request: Request,
+    puerto: int,
+    ruta: str = "",
+) -> Response:
+    """Proxy mismo-origen por puerto para que assets relativos y root-relative carguen directo."""
+    target_param = request.query_params.get("target")
+    url_base = (
+        proxy_vivo.validar_url_local(target_param)
+        if target_param
+        else proxy_vivo.resolver_url_por_puerto(puerto)
+    )
+    return await _ejecutar_proxy_local(
+        request=request,
+        url_base=url_base,
+        ruta=ruta,
+        prefijo_proxy=f"/api/inspector-vivo/proxy/{puerto}/",
+    )
+
+
+@app.api_route(
+    "/api/inspector-vivo/proxy",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+)
+@app.api_route(
+    "/api/inspector-vivo/proxy/{ruta:path}",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+)
+async def proxy_inspector_vivo_target(
+    request: Request,
+    ruta: str = "",
+) -> Response:
+    """Proxy mismo-origen usando query param ?target=http://localhost:<puerto>."""
+    target = request.query_params.get("target") or _extraer_target_desde_referer(request)
+    if not target:
+        raise ValueError("Parametro 'target' requerido para el proxy del inspector vivo.")
+    url_limpia, puerto = proxy_vivo.registrar_sesion_puerto(target)
+    return await _ejecutar_proxy_local(
+        request=request,
+        url_base=url_limpia,
+        ruta=ruta,
+        prefijo_proxy=f"/api/inspector-vivo/proxy/{puerto}/",
+    )
+
+
+@app.post("/api/inspector-vivo/cambios")
+def generar_cambios_inspector_vivo(datos: InspectorVivoCambiosEntrada) -> dict[str, Any]:
+    """Genera el bloque estructurado CAMBIOS MAPA con los marcadores del inspector vivo."""
+    cambios_mapa = proxy_vivo.formatear_cambios_mapa(datos.url_app, datos.marcadores)
+    return {
+        "ok": True,
+        "cambios_mapa": cambios_mapa,
+        "total": len(datos.marcadores),
+    }
+
 
 _dir_ui_dist = rutas.RAIZ / "Ui" / "dist"
 if _dir_ui_dist.is_dir():
