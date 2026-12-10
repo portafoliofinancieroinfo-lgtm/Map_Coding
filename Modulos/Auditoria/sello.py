@@ -252,6 +252,7 @@ REGLAS_SELLO: tuple[dict[str, Any], ...] = (
 
 _REGLAS_POR_ID = {r["id"]: r for r in REGLAS_SELLO}
 _RE_COMENTARIO_CSS = re.compile(r"/\*[\s\S]*?\*/")
+_RE_BLOQUE_CODIGO = re.compile(r"<(code|pre|kbd|samp)\b[^>]*>.*?</\1>", re.IGNORECASE | re.DOTALL)
 _RE_COLOR_LITERAL = re.compile(
     r"(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b|\b(?:rgba?|hsla?)\s*\()",
     re.IGNORECASE,
@@ -351,6 +352,8 @@ def _detectar_p01(archivos_css: list[tuple[str, str]], archivos_jsx: list[tuple[
             if rel.lower().endswith((".html", ".htm"))
             else texto
         )
+        # un codigo de color escrito como documentacion (<code>#683A9D</code>) no es un color en uso
+        contenido_scan = _RE_BLOQUE_CODIGO.sub(lambda m: "\n" * m.group(0).count("\n"), contenido_scan)
         for idx, linea in enumerate(contenido_scan.splitlines(), start=1):
             if _RE_COLOR_LITERAL.search(linea):
                 evidencia.append(f"{rel}:{idx}")
