@@ -86,3 +86,11 @@ def test_diagnostico_integra_medicion_y_penaliza(tmp_path: Path) -> None:
     assert d["penalizacion_medicion"] >= 10
     assert any("documentacion duplicadas" in m for m in d["movimientos_sugeridos"])
     assert {"medicion", "carpetas_medidas", "raiz", "archivos_pesados"} <= set(d)
+
+
+def test_cartografia_detecta_rutas_del_enrutador_propio():
+    from Modulos.Codigo import cartografia
+
+    lineas = ['@enrutador.ruta("GET", "/api/x")', "def listar_x():", "    pass"]
+    eps = cartografia._analizar_python_back("Api/s.py", lineas)
+    assert [(e["metodo"], e["ruta"], e["funcion"]) for e in eps] == [("GET", "/api/x", "listar_x")]

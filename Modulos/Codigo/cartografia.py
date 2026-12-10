@@ -34,6 +34,10 @@ _RE_FASTAPI_RUTA = re.compile(
     r"""^\s*@\w+\.(get|post|put|patch|delete)\(\s*['"]([^'"]+)['"]""",
     re.IGNORECASE,
 )
+_RE_ENRUTADOR_RUTA = re.compile(
+    r"""^\s*@\w+\.ruta\(\s*['"](get|post|put|patch|delete)['"]\s*,\s*['"]([^'"]+)['"]""",
+    re.IGNORECASE,
+)
 _RE_FLASK_RUTA = re.compile(
     r"""^\s*@\w+\.route\(\s*['"]([^'"]+)['"](?:[^)]*methods\s*=\s*\[([^\]]+)\])?""",
     re.IGNORECASE,
@@ -122,10 +126,10 @@ def _buscar_funcion_python(lineas: list[str], indice_inicio: int) -> str:
 
 
 def _analizar_python_back(rel: str, lineas: list[str]) -> list[dict[str, Any]]:
-    """Detecta rutas FastAPI y Flask en un archivo Python."""
+    """Detecta rutas FastAPI, del enrutador propio (@x.ruta("GET", "/api/...")) y Flask en un archivo Python."""
     endpoints: list[dict[str, Any]] = []
     for idx, linea in enumerate(lineas):
-        m_fastapi = _RE_FASTAPI_RUTA.match(linea)
+        m_fastapi = _RE_FASTAPI_RUTA.match(linea) or _RE_ENRUTADOR_RUTA.match(linea)
         if m_fastapi:
             endpoints.append({
                 "archivo": rel,
