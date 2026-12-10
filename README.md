@@ -2,7 +2,7 @@
 
 Pilar de **Documentacion, Front y Back** de la familia Maps (evolucion especializada de `Map_Studio` / `Map_editor`).
 
-Stack: Python + FastAPI (`Api/servidor.py`), SQLite (`Datos/map_studio.db`, esquema en `Backend/esquema.sql`), servidor MCP (`Modulos/Mcp/servidor_mcp.py`) y React 19 / TypeScript / Vite (`Ui/`).
+Stack: Python (servidor HTTP de libreria estandar en `Api/servidor.py`), SQLite (`Datos/map_studio.db`, esquema en `Backend/esquema.sql`), servidor MCP (`Modulos/Mcp/servidor_mcp.py`) y React 19 / TypeScript / Vite (`Ui/`).
 
 ## Familia Maps
 
@@ -36,10 +36,10 @@ python -m venv .venv
 cd Ui && npm ci
 ```
 
-- **Desarrollo**: `Arrancar.bat` (levanta uvicorn con `--reload` en `8765` y Vite en `5173` con proxy `/api`).
+- **Desarrollo**: `Arrancar.bat` (levanta `python -m Api.servidor` en `8765` y Vite en `5173` con proxy `/api`).
 - **Manual**:
   ```
-  .venv\Scripts\python.exe -m uvicorn Api.servidor:app --host 127.0.0.1 --port 8765
+  .venv\Scripts\python.exe -m Api.servidor
   cd Ui && npm run dev
   ```
 - **MCP por stdio**: `.venv\Scripts\python.exe -m Api.mcp_stdio` (9 herramientas registradas para Antigravity, Claude o Gemini CLI).
@@ -56,7 +56,7 @@ cd Ui && npm run lint && npm run typecheck && npm run build
 ## Estructura
 
 ```
-Api/            FastAPI, rutas HTTP y MCP stdio
+Api/            Servidor HTTP (libreria estandar), rutas HTTP y MCP stdio
 Backend/        Nucleo: rutas, SQLite, configuracion
 Modulos/        Auditoria, Codigo, Mcp, Referentes
 Documentacion/  Documentacion del programa

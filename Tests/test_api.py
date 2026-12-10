@@ -1,16 +1,115 @@
-"""Pruebas de endpoints base de Api/servidor.py usando FastAPI TestClient."""
+"""Pruebas de endpoints base de Api/servidor.py usando ClienteEnProceso sobre Enrutador."""
 
 import json
 from pathlib import Path
+from typing import Any
 import urllib.error
 import urllib.parse
 import urllib.request
 
-from fastapi.testclient import TestClient
-
-from Api.servidor import app
+from Api.enrutador import Enrutador, Peticion
+from Api.servidor import enrutador
 from Backend import base_datos, rutas
 from Modulos.Mcp import servidor_mcp
+
+
+class _RespuestaEnProceso:
+    """Adaptador de Respuesta con interfaz compatible con TestClient."""
+
+    def __init__(self, status_code: int, cuerpo: Any, headers: dict[str, str]) -> None:
+        self.status_code = status_code
+        self._cuerpo = cuerpo
+        self.headers = headers
+        if isinstance(cuerpo, bytes):
+            self.content = cuerpo
+            self.text = cuerpo.decode("utf-8", errors="replace")
+        elif isinstance(cuerpo, str):
+            self.text = cuerpo
+            self.content = cuerpo.encode("utf-8")
+        elif cuerpo is None:
+            self.content = b""
+            self.text = ""
+        else:
+            self.text = json.dumps(cuerpo, ensure_ascii=False)
+            self.content = self.text.encode("utf-8")
+
+    def json(self) -> Any:
+        """Devuelve el cuerpo decodificado como JSON."""
+        if isinstance(self._cuerpo, (bytes, str)):
+            return json.loads(self.text)
+        return self._cuerpo
+
+
+class ClienteEnProceso:
+    """Cliente HTTP en memoria que despacha peticiones directamente al Enrutador."""
+
+    def __init__(self, router: Enrutador) -> None:
+        self._enrutador = router
+
+    def __enter__(self) -> "ClienteEnProceso":
+        base_datos.inicializar_bd()
+        return self
+
+    def __exit__(self, _exc_type, _exc, _tb) -> None:
+        return None
+
+    def request(
+        self,
+        metodo: str,
+        ruta: str,
+        *,
+        params: dict[str, Any] | None = None,
+        json: Any = None,
+        headers: dict[str, str] | None = None,
+    ) -> _RespuestaEnProceso:
+        """Construye una Peticion y la despacha en el enrutador."""
+        partes = urllib.parse.urlsplit(ruta)
+        query = urllib.parse.parse_qs(partes.query, keep_blank_values=True)
+        if params:
+            for clave, valor in params.items():
+                if isinstance(valor, (list, tuple)):
+                    query[str(clave)] = [str(item) for item in valor]
+                elif valor is not None:
+                    query[str(clave)] = [str(valor)]
+
+        cabeceras = dict(headers or {})
+        cuerpo_bytes = b""
+        if json is not None:
+            cuerpo_bytes = globals()["json"].dumps(json, ensure_ascii=False).encode("utf-8")
+            if not any(k.lower() == "content-type" for k in cabeceras):
+                cabeceras["Content-Type"] = "application/json"
+
+        peticion = Peticion(
+            metodo=metodo,
+            ruta=partes.path,
+            query=query,
+            cabeceras=cabeceras,
+            cuerpo_bytes=cuerpo_bytes,
+        )
+        respuesta = self._enrutador.despachar(peticion)
+        cabeceras_resp = {k.lower(): v for k, v in respuesta.cabeceras.items()}
+        cabeceras_resp.setdefault("content-type", respuesta.tipo_contenido)
+        return _RespuestaEnProceso(respuesta.estado, respuesta.cuerpo, cabeceras_resp)
+
+    def get(self, ruta: str, **kwargs: Any) -> _RespuestaEnProceso:
+        """Envia una peticion GET."""
+        return self.request("GET", ruta, **kwargs)
+
+    def post(self, ruta: str, **kwargs: Any) -> _RespuestaEnProceso:
+        """Envia una peticion POST."""
+        return self.request("POST", ruta, **kwargs)
+
+    def put(self, ruta: str, **kwargs: Any) -> _RespuestaEnProceso:
+        """Envia una peticion PUT."""
+        return self.request("PUT", ruta, **kwargs)
+
+    def patch(self, ruta: str, **kwargs: Any) -> _RespuestaEnProceso:
+        """Envia una peticion PATCH."""
+        return self.request("PATCH", ruta, **kwargs)
+
+    def delete(self, ruta: str, **kwargs: Any) -> _RespuestaEnProceso:
+        """Envia una peticion DELETE."""
+        return self.request("DELETE", ruta, **kwargs)
 
 def test_endpoints_base(tmp_path: Path, monkeypatch) -> None:
     """Valida /api/salud, /api/referentes, /api/documentacion/archivos y /api/codigo/*."""
@@ -18,7 +117,7 @@ def test_endpoints_base(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
     base_datos.inicializar_bd(db_temporal)
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         resp_salud = cliente.get("/api/salud")
         assert resp_salud.status_code == 200
         assert resp_salud.json()["estado"] == "ok"
@@ -159,7 +258,7 @@ def test_errores_globales_y_playwright_ausente(monkeypatch) -> None:
         raise RuntimeError("Playwright no esta instalado")
 
     monkeypatch.setattr(ingestor, "extraer_y_guardar_template", sin_playwright)
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         resp = cliente.post("/api/templates-extraidos/extraer", json={"origen": "https://example.com"})
         assert resp.status_code == 503
         assert "Playwright" in resp.json()["detail"]
@@ -226,7 +325,7 @@ def test_auditoria_ejecutar_y_mcp(monkeypatch) -> None:
         return True, "10 passed in 1s"
 
     monkeypatch.setattr(auditor, "_correr", _falso_correr)
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         datos = cliente.post(
             "/api/auditoria/ejecutar", json={"incluir_ui": True, "analizar_con_ia": False}
         ).json()
@@ -248,7 +347,7 @@ def test_frontend_tokens_wcag_y_exportacion(tmp_path: Path, monkeypatch) -> None
     """Valida GET/PUT /api/frontend/tokens, calculo WCAG y exportacion CSS/Tailwind."""
     monkeypatch.setattr(rutas, "DATOS", tmp_path)
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         res_get = cliente.get("/api/frontend/tokens")
         assert res_get.status_code == 200
         tokens_iniciales = res_get.json()["tokens"]
@@ -280,7 +379,7 @@ def test_backend_explorador_auditoria_externa_bd_y_entorno(tmp_path: Path, monke
     monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
     base_datos.inicializar_bd(db_temporal)
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         res_exp = cliente.post("/api/codigo/explorar", json={"ruta_app": str(tmp_path)})
         assert res_exp.status_code == 200
         assert any(e["ruta"] == "app.py" for e in res_exp.json()["entradas"])
@@ -329,7 +428,7 @@ def test_mcp_validacion_esquema_y_auditoria(tmp_path: Path, monkeypatch) -> None
     res_ok = servidor_mcp.ejecutar_herramienta_mcp("obtener_config_mcp_clientes", {})
     assert res_ok["ok"] is True
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         res_aud = cliente.get("/api/mcp/auditoria")
         assert res_aud.status_code == 200
         registros = res_aud.json()["auditoria"]
@@ -349,7 +448,7 @@ def test_validar_carpeta_y_motores_mcp(tmp_path: Path, monkeypatch) -> None:
     carpeta_ok.mkdir()
     carpeta_no = tmp_path / "NoExiste"
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         r_ok = cliente.post("/api/sistema/validar-carpeta", json={"ruta": str(carpeta_ok)})
         assert r_ok.status_code == 200
         assert r_ok.json()["valida"] is True
@@ -400,7 +499,7 @@ def test_referentes_tarjetas_y_templates_multi_framework(tmp_path: Path, monkeyp
     )
     (carpeta_tpl / "app.js").write_text("console.log('ok');", encoding="utf-8")
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         r_ref = cliente.post(
             "/api/referentes",
             json={
@@ -467,7 +566,7 @@ def test_referentes_arquitectura_y_comparador(tmp_path: Path, monkeypatch) -> No
     monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
     base_datos.inicializar_bd(db_temporal)
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         r_lista = cliente.get("/api/codigo/referentes-arquitectura")
         assert r_lista.status_code == 200
         refs = r_lista.json()["referentes"]
@@ -576,7 +675,7 @@ def test_codigo_mapa_proyecto(tmp_path: Path, monkeypatch) -> None:
         encoding="utf-8",
     )
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         # 1) Primera llamada: genera mapa sin cache
         resp = cliente.post("/api/codigo/mapa", json={"ruta_app": str(proyecto)})
         assert resp.status_code == 200
@@ -675,7 +774,7 @@ def test_auditoria_ui_externa_y_ejecutar_profunda(tmp_path: Path, monkeypatch) -
         encoding="utf-8",
     )
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         # 1) Endpoint dedicado /api/auditoria/ui
         resp_ui = cliente.post(
             "/api/auditoria/ui",
@@ -771,7 +870,7 @@ def test_inspector_vivo_sesion_proxy_y_cambios(tmp_path: Path, monkeypatch) -> N
 
     monkeypatch.setattr(urllib.request, "build_opener", lambda *_args: _OpenerFalso())
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         # 1) Rechazo de URLs no locales con HTTP 400
         for url_invalida in (
             "https://evil.com",
@@ -889,7 +988,7 @@ def test_catalogo_vivo_sincronizar_guardar_y_validar(tmp_path: Path, monkeypatch
     archivo_pantalla.write_text("export function Inicio() { return <main>Inicio</main>; }\n", encoding="utf-8")
     archivo_ignorado.write_text("export const Ignorado = () => null;\n", encoding="utf-8")
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         resp_sync = cliente.post(
             "/api/frontend/catalogo/sincronizar",
             json={"ruta_app": str(proyecto)},
@@ -973,7 +1072,7 @@ def test_estandares_diagnostico_y_puntaje_proyecto(tmp_path: Path, monkeypatch) 
     (proyecto / "AGENTS.md").write_text("# AGENTS\n", encoding="utf-8")
     (proyecto / "docs" / "adr").mkdir(parents=True)
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         r_refs = cliente.get("/api/codigo/referentes-arquitectura")
         assert r_refs.status_code == 200
         patrones = {r["patron"] for r in r_refs.json()["referentes"]}
@@ -1048,7 +1147,7 @@ def test_contexto_app_referentes_y_diseno_optimo(tmp_path: Path, monkeypatch) ->
         encoding="utf-8",
     )
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         r_bad = cliente.post(
             "/api/referentes",
             json={"nombre": "Mal", "origen": str(repo_ref), "tipo": "local", "contexto_app": "invalido"},
@@ -1112,7 +1211,7 @@ def test_referente_auto_extraer_local_y_resiliencia_error(tmp_path: Path, monkey
     )
     (carpeta / "app.js").write_text("console.log('auto');", encoding="utf-8")
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         r_ok = cliente.post(
             "/api/referentes",
             json={"nombre": "Ref Auto Local", "origen": str(carpeta), "tipo": "local", "auto_extraer": True},
@@ -1166,7 +1265,7 @@ def test_analizar_aplicacion_frontend_django_react(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         resp = cliente.post(
             "/api/frontend/analizar-aplicacion",
             json={"ruta_app": str(app_dir)},
@@ -1217,7 +1316,7 @@ def test_scorecard_interconexiones_y_puntaje_por_alcance(tmp_path: Path, monkeyp
         encoding="utf-8",
     )
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         r_ref_web = cliente.post(
             "/api/referentes",
             json={
@@ -1360,7 +1459,7 @@ def test_examen_pisa_seguridad_siembra_base_y_proponer_frontends(tmp_path: Path,
     assert por_id["seg_back_sql_parametrizado"]["aprobado"] is False
     assert any("servidor.py:2" in ev for ev in por_id["seg_back_sql_parametrizado"]["evidencia"])
 
-    with TestClient(app) as cliente:
+    with ClienteEnProceso(enrutador) as cliente:
         r_puntaje = cliente.post(
             "/api/codigo/puntaje-proyecto",
             json={"ruta_app": str(proyecto_riesgo), "alcance": ["documentacion", "front", "back"]},

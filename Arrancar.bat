@@ -16,8 +16,8 @@ if not exist ".venv\Scripts\python.exe" (
 set "PY_CMD=.venv\Scripts\python.exe"
 if not exist "%PY_CMD%" set "PY_CMD=python"
 
-echo Iniciando Backend FastAPI en http://localhost:8765 ...
-start "Map_Studio_Api" cmd /k ""%PY_CMD%" -m uvicorn Api.servidor:app --host 127.0.0.1 --port 8765 --reload"
+echo Iniciando Backend Map_Coding en http://127.0.0.1:8765 ...
+start "Map_Studio_Api" cmd /k ""%PY_CMD%" -m Api.servidor"
 
 if exist "Ui\package.json" (
     echo Iniciando Frontend Vite en Ui\ ...

@@ -1,19 +1,14 @@
-"""Servidor HTTP FastAPI de Map_Coding (Documentacion, Front y Back)."""
+"""Servidor HTTP puro de Map_Coding basado en libreria estandar (Documentacion, Front y Back)."""
 
-import asyncio
-from contextlib import asynccontextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
 from pathlib import Path
 import re
-from typing import Any, Literal
-from urllib.parse import quote, unquote, urlsplit
+from typing import Any
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
-from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, field_validator
-
+from Api import validacion
+from Api.enrutador import Enrutador, ErrorHttp, Peticion, Respuesta
 from Backend import base_datos, rutas
 from Modulos.Auditoria import auditor, auditor_ui_externa, examen_pisa
 from Modulos.Codigo import (
@@ -32,224 +27,11 @@ from Modulos.Referentes import (
     tokens,
 )
 
+enrutador = Enrutador()
+enrutador.incluir_estaticos(rutas.RAIZ / "Ui" / "dist")
 
-@asynccontextmanager
-async def ciclo_vida(_app: FastAPI):
-    """Inicializa directorios y base SQLite al arrancar el servidor."""
-    base_datos.inicializar_bd()
-    yield
 
-
-app = FastAPI(
-    title="Map_Coding API",
-    version="0.2.0",
-    lifespan=ciclo_vida,
-)
-
-# Defensa contra DNS rebinding: solo Host local ("testserver" es el del TestClient).
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-@app.exception_handler(ValueError)
-async def _valor_invalido(_peticion: Request, exc: ValueError) -> JSONResponse:
-    return JSONResponse(status_code=400, content={"detail": str(exc)})
-
-
-@app.exception_handler(LookupError)
-@app.exception_handler(FileNotFoundError)
-async def _no_encontrado(_peticion: Request, exc: Exception) -> JSONResponse:
-    return JSONResponse(status_code=404, content={"detail": str(exc)})
-
-
-@app.exception_handler(RuntimeError)
-async def _servicio_no_disponible(_peticion: Request, exc: RuntimeError) -> JSONResponse:
-    return JSONResponse(status_code=503, content={"detail": str(exc)})
-
-
-class ReferenteEntrada(BaseModel):
-    nombre: str = Field(..., min_length=1)
-    origen: str = Field(..., min_length=1)
-    tipo: str = Field(default="local")
-    etiquetas: list[str] = Field(default_factory=list)
-    contexto_app: str = Field(default="general")
-    auto_extraer: bool = Field(default=True)
-
-
-class ReferenteActualizarEntrada(BaseModel):
-    guardado: bool | None = Field(default=None)
-    etiquetas: list[str] | None = Field(default=None)
-    contexto_app: str | None = Field(default=None)
-
-
-class TemplateExtraidoEntrada(BaseModel):
-    nombre: str = Field(..., min_length=1)
-    fuente_url: str = Field(default="")
-    licencia: str = Field(default="Por verificar")
-    etiquetas: list[str] = Field(default_factory=list)
-    html: str = Field(default="")
-    css: str = Field(default="")
-    js: str = Field(default="")
-    assets: list[dict[str, str]] = Field(default_factory=list)
-    tokens: dict[str, Any] = Field(default_factory=dict)
-    componentes: list[dict[str, Any]] = Field(default_factory=list)
-
-
-class TemplateExtraerEntrada(BaseModel):
-    origen: str = Field(..., min_length=1)
-    nombre: str = Field(default="")
-    licencia: str = Field(default="Por verificar")
-    etiquetas: list[str] = Field(default_factory=list)
-
-
-class ExportarFrameworkEntrada(BaseModel):
-    framework: str = Field(..., min_length=1)
-
-
-class ContrasteWcagEntrada(BaseModel):
-    color_a: str = Field(..., min_length=3)
-    color_b: str = Field(..., min_length=3)
-
-
-class ExportarTokensEntrada(BaseModel):
-    formato: Literal["css", "tailwind"] = Field(default="css")
-    tokens: dict[str, Any] | None = Field(default=None)
-
-
-class AnalizarAplicacionFrontendEntrada(BaseModel):
-    ruta_app: str = Field(default="")
-    contexto_app: str = Field(default="")
-
-
-class CatalogoRutaEntrada(BaseModel):
-    ruta_app: str = Field(default="")
-    recalcular_hash: bool = Field(default=False)
-
-
-class CatalogoPiezaEntrada(BaseModel):
-    id: str | None = Field(default=None)
-    ruta_app: str = Field(default="")
-    tipo: Literal["objeto", "pantalla"] | None = Field(default=None)
-    nombre: str | None = Field(default=None)
-    grupo: str | None = Field(default=None)
-    archivo_origen: str | None = Field(default=None)
-    html_snapshot: str | None = Field(default=None)
-    variantes: list[Any] | None = Field(default=None)
-    dialogos: list[Any] | None = Field(default=None)
-
-
-class MotorMcpActualizarEntrada(BaseModel):
-    activo: bool
-
-
-class CarpetaEntrada(BaseModel):
-    ruta: str = Field(default="")
-
-
-class ReferenteArquitecturaEntrada(BaseModel):
-    nombre: str = Field(..., min_length=1)
-    tipo_proyecto: str = Field(..., min_length=1)
-    patron: str = Field(..., min_length=1)
-    estructura: list[str] = Field(default_factory=list)
-    capas: list[str] = Field(default_factory=list)
-    patrones: list[str] = Field(default_factory=list)
-    ventajas: list[str] = Field(default_factory=list)
-    desventajas: list[str] = Field(default_factory=list)
-    cuando_usar: str = Field(default="")
-    etiquetas: list[str] = Field(default_factory=list)
-
-
-class GenerarAppEntrada(BaseModel):
-    nombre: str = Field(..., min_length=1)
-    ruta_destino: str = Field(..., min_length=1)
-    arquetipo: str = Field(default="fullstack-modular")
-    descripcion: str = Field(default="")
-
-
-class AuditoriaEntrada(BaseModel):
-    incluir_ui: bool = Field(default=True)
-    ruta_app: str | None = Field(default=None)
-    incluir_ui_profunda: bool = Field(default=False)
-    url_app: str | None = Field(default=None)
-
-    @field_validator("url_app")
-    @classmethod
-    def _validar_url_app(cls, valor: str | None) -> str | None:
-        return auditor_ui_externa.validar_url_local(valor)
-
-
-class AuditoriaUiEntrada(BaseModel):
-    ruta_app: str | None = Field(default=None)
-    url_app: str | None = Field(default=None)
-    incluir_proporciones: bool = Field(default=False)
-
-    @field_validator("url_app")
-    @classmethod
-    def _validar_url_app(cls, valor: str | None) -> str | None:
-        return auditor_ui_externa.validar_url_local(valor)
-
-
-class ExplorarProyectoEntrada(BaseModel):
-    ruta_app: str | None = Field(default=None)
-    profundidad: int = Field(default=3, ge=1, le=5)
-
-
-class LeerArchivoEntrada(BaseModel):
-    ruta_app: str | None = Field(default=None)
-    ruta_relativa: str = Field(..., min_length=1)
-
-
-class AutoAnalizarEntrada(BaseModel):
-    ruta_app: str | None = Field(default=None)
-
-
-class MapaProyectoEntrada(BaseModel):
-    ruta_app: str = Field(default="")
-    filtro: str = Field(default="")
-    forzar: bool = Field(default=False)
-
-
-class DiagnosticarEstructuraEntrada(BaseModel):
-    ruta_app: str = Field(default="")
-    patron_objetivo: str = Field(default="monolito_modular")
-
-
-class PuntajeProyectoEntrada(BaseModel):
-    ruta_app: str = Field(default="")
-    patron_objetivo: str = Field(default="monolito_modular")
-    contexto_app: str = Field(default="herramienta_dev")
-    alcance: list[str] | None = Field(default=None)
-
-
-class DisenoOptimoEntrada(BaseModel):
-    contexto_app: str = Field(default="herramienta_dev")
-
-
-class ProponerFrontendsEntrada(BaseModel):
-    ruta_app: str = Field(default="")
-    contexto_app: str = Field(default="herramienta_dev")
-    nombre_app: str = Field(default="")
-
-
-class InspectorVivoSesionEntrada(BaseModel):
-    url_app: str = Field(..., min_length=1)
-
-
-class InspectorVivoCambiosEntrada(BaseModel):
-    url_app: str = Field(..., min_length=1)
-    marcadores: list[dict[str, Any]] = Field(default_factory=list)
-
-
-@app.get("/api/salud")
+@enrutador.ruta("GET", "/api/salud")
 def obtener_salud() -> dict[str, Any]:
     """Verifica el estado del servidor de Map_Coding."""
     return {
@@ -258,32 +40,33 @@ def obtener_salud() -> dict[str, Any]:
     }
 
 
-@app.post("/api/referentes/sembrar-base")
+@enrutador.ruta("POST", "/api/referentes/sembrar-base")
 def sembrar_referentes_base_endpoint() -> dict[str, Any]:
     """Siembra 6 referentes visuales de alta gama de forma idempotente."""
     return ingestor.sembrar_referentes_base()
 
 
-@app.get("/api/referentes")
+@enrutador.ruta("GET", "/api/referentes")
 def obtener_referentes() -> dict[str, Any]:
     """Lista los referentes web registrados."""
     return {"referentes": ingestor.listar_referentes()}
 
 
-@app.post("/api/referentes", status_code=201)
-def crear_referente(datos: ReferenteEntrada) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/referentes", estado_defecto=201)
+def crear_referente(datos: dict[str, Any]) -> dict[str, Any]:
     """Registra un nuevo referente web local o remoto y ejecuta analisis/extraccion automatica."""
+    entrada = validacion.validar_referente_entrada(datos)
     referente = ingestor.registrar_referente(
-        nombre=datos.nombre,
-        origen=datos.origen,
-        tipo=datos.tipo,
-        etiquetas=datos.etiquetas,
-        contexto_app=datos.contexto_app,
+        nombre=entrada["nombre"],
+        origen=entrada["origen"],
+        tipo=entrada["tipo"],
+        etiquetas=entrada["etiquetas"],
+        contexto_app=entrada["contexto_app"],
     )
     template_extraido: dict[str, Any] | None = None
     aviso_extraccion: str | None = None
 
-    if datos.auto_extraer:
+    if entrada["auto_extraer"]:
         avisos: list[str] = []
         try:
             res_analisis = ingestor.analizar_referente(referente["id"])
@@ -318,120 +101,131 @@ def crear_referente(datos: ReferenteEntrada) -> dict[str, Any]:
     }
 
 
-@app.patch("/api/referentes/{referente_id}")
-def actualizar_referente_endpoint(referente_id: int, datos: ReferenteActualizarEntrada) -> dict[str, Any]:
+@enrutador.ruta("PATCH", "/api/referentes/{referente_id:int}")
+def actualizar_referente_endpoint(referente_id: int, datos: dict[str, Any]) -> dict[str, Any]:
     """Actualiza estado guardado, etiquetas y contexto_app de un referente web."""
+    entrada = validacion.validar_referente_actualizar_entrada(datos)
     return {
         "referente": ingestor.actualizar_referente(
             referente_id=referente_id,
-            guardado=datos.guardado,
-            etiquetas=datos.etiquetas,
-            contexto_app=datos.contexto_app,
+            guardado=entrada["guardado"],
+            etiquetas=entrada["etiquetas"],
+            contexto_app=entrada["contexto_app"],
         )
     }
 
 
-@app.delete("/api/referentes/{referente_id}")
+@enrutador.ruta("DELETE", "/api/referentes/{referente_id:int}")
 def eliminar_referente_endpoint(referente_id: int) -> dict[str, Any]:
     """Elimina un referente web por id."""
     return ingestor.eliminar_referente(referente_id)
 
 
-@app.get("/api/referentes/capturas/{nombre_archivo}")
-def obtener_captura_referente(nombre_archivo: str) -> FileResponse:
+@enrutador.ruta("GET", "/api/referentes/capturas/{nombre_archivo}")
+def obtener_captura_referente(nombre_archivo: str) -> Respuesta:
     """Sirve la captura PNG de un referente o template validando que no escape de CAPTURAS_REFERENTES."""
     if not nombre_archivo or Path(nombre_archivo).name != nombre_archivo:
-        raise HTTPException(status_code=400, detail="Nombre de captura invalido")
+        raise ErrorHttp(400, "Nombre de captura invalido")
     carpeta_base = rutas.CAPTURAS_REFERENTES.resolve()
     ruta_objetivo = (carpeta_base / nombre_archivo).resolve()
     if ruta_objetivo.parent != carpeta_base:
-        raise HTTPException(status_code=400, detail="Ruta de captura no permitida")
+        raise ErrorHttp(400, "Ruta de captura no permitida")
     if not ruta_objetivo.is_file():
-        raise HTTPException(status_code=404, detail="Captura no encontrada")
-    return FileResponse(path=ruta_objetivo, media_type="image/png", filename=ruta_objetivo.name)
+        raise ErrorHttp(404, "Captura no encontrada")
+    return Respuesta(
+        estado=200,
+        cuerpo=ruta_objetivo.read_bytes(),
+        tipo_contenido="image/png",
+        cabeceras={"Content-Disposition": f'inline; filename="{ruta_objetivo.name}"'},
+    )
 
 
-@app.post("/api/referentes/{referente_id}/analizar")
+@enrutador.ruta("POST", "/api/referentes/{referente_id:int}/analizar")
 def ejecutar_analisis_referente(referente_id: int) -> dict[str, Any]:
     """Escanea un referente registrado y actualiza su resumen de tokens."""
     return ingestor.analizar_referente(referente_id)
 
 
-@app.get("/api/templates-extraidos")
+@enrutador.ruta("GET", "/api/templates-extraidos")
 def listar_templates_extraidos_endpoint() -> dict[str, Any]:
     """Lista los templates extraidos guardados."""
     return {"templates": ingestor.listar_templates_extraidos()}
 
 
-@app.post("/api/templates-extraidos", status_code=201)
-def crear_template_extraido_endpoint(datos: TemplateExtraidoEntrada) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/templates-extraidos", estado_defecto=201)
+def crear_template_extraido_endpoint(datos: dict[str, Any]) -> dict[str, Any]:
     """Guarda manualmente un template extraido completo."""
+    entrada = validacion.validar_template_extraido_entrada(datos)
     tpl = ingestor.crear_template_extraido(
-        nombre=datos.nombre,
-        fuente_url=datos.fuente_url,
-        licencia=datos.licencia,
-        etiquetas=datos.etiquetas,
-        html=datos.html,
-        css=datos.css,
-        js=datos.js,
-        assets=datos.assets,
-        tokens=datos.tokens,
-        componentes=datos.componentes,
+        nombre=entrada["nombre"],
+        fuente_url=entrada["fuente_url"],
+        licencia=entrada["licencia"],
+        etiquetas=entrada["etiquetas"],
+        html=entrada["html"],
+        css=entrada["css"],
+        js=entrada["js"],
+        assets=entrada["assets"],
+        tokens=entrada["tokens"],
+        componentes=entrada["componentes"],
     )
     return {"template": tpl}
 
 
-@app.post("/api/templates-extraidos/extraer", status_code=201)
-def extraer_template_endpoint(datos: TemplateExtraerEntrada) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/templates-extraidos/extraer", estado_defecto=201)
+def extraer_template_endpoint(datos: dict[str, Any]) -> dict[str, Any]:
     """Extrae HTML, CSS, JS, assets, tokens y componentes desde una URL o carpeta local."""
+    entrada = validacion.validar_template_extraer_entrada(datos)
     tpl = ingestor.extraer_y_guardar_template(
-        origen=datos.origen,
-        nombre=datos.nombre,
-        licencia=datos.licencia,
-        etiquetas=datos.etiquetas,
+        origen=entrada["origen"],
+        nombre=entrada["nombre"],
+        licencia=entrada["licencia"],
+        etiquetas=entrada["etiquetas"],
     )
     return {"template": tpl}
 
 
-@app.delete("/api/templates-extraidos/{template_id}")
+@enrutador.ruta("DELETE", "/api/templates-extraidos/{template_id:int}")
 def eliminar_template_extraido_endpoint(template_id: int) -> dict[str, Any]:
     """Elimina un template extraido."""
     return ingestor.eliminar_template_extraido(template_id)
 
 
-@app.post("/api/templates-extraidos/{template_id}/exportar")
-def exportar_template_framework_endpoint(template_id: int, datos: ExportarFrameworkEntrada) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/templates-extraidos/{template_id:int}/exportar")
+def exportar_template_framework_endpoint(template_id: int, datos: dict[str, Any]) -> dict[str, Any]:
     """Genera estructura de carpetas, archivos e instrucciones en HTML, React, Vue o Svelte."""
+    entrada = validacion.validar_exportar_framework_entrada(datos)
     tpl = ingestor.obtener_template_extraido(template_id)
-    return exportador_frameworks.exportar_template_framework(tpl, datos.framework)
+    return exportador_frameworks.exportar_template_framework(tpl, entrada["framework"])
 
 
-@app.get("/api/frontend/tokens")
+@enrutador.ruta("GET", "/api/frontend/tokens")
 def obtener_tokens_frontend() -> dict[str, Any]:
     """Devuelve los design tokens activos del estudio."""
     return {"tokens": tokens.cargar_tokens_personalizados()}
 
 
-@app.put("/api/frontend/tokens")
+@enrutador.ruta("PUT", "/api/frontend/tokens")
 def guardar_tokens_frontend(datos: dict[str, Any]) -> dict[str, Any]:
     """Guarda design tokens personalizados."""
     payload = datos.get("tokens", datos) if isinstance(datos, dict) else {}
     return {"tokens": tokens.guardar_tokens_personalizados(payload)}
 
 
-@app.post("/api/frontend/tokens/contraste")
-def verificar_contraste_frontend(datos: ContrasteWcagEntrada) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/frontend/tokens/contraste")
+def verificar_contraste_frontend(datos: dict[str, Any]) -> dict[str, Any]:
     """Calcula ratio y cumplimiento WCAG AA/AAA entre dos colores hex."""
-    return tokens.calcular_contraste_wcag(datos.color_a, datos.color_b)
+    entrada = validacion.validar_contraste_wcag_entrada(datos)
+    return tokens.calcular_contraste_wcag(entrada["color_a"], entrada["color_b"])
 
 
-@app.post("/api/frontend/tokens/exportar")
-def exportar_tokens_frontend(datos: ExportarTokensEntrada) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/frontend/tokens/exportar")
+def exportar_tokens_frontend(datos: dict[str, Any]) -> dict[str, Any]:
     """Exporta tokens en CSS Variables o configuracion Tailwind."""
-    return tokens.exportar_tokens_codigo(datos.tokens, datos.formato)
+    entrada = validacion.validar_exportar_tokens_entrada(datos)
+    return tokens.exportar_tokens_codigo(entrada["tokens"], entrada["formato"])
 
 
-@app.post("/api/frontend/exportar-kit")
+@enrutador.ruta("POST", "/api/frontend/exportar-kit")
 def exportar_kit_web_frontend(datos: dict[str, Any]) -> dict[str, Any]:
     """Exporta tokens.css y tailwind.tokens.json en la carpeta destino indicada."""
     ruta_raw = str((datos or {}).get("ruta_destino") or "").strip()
@@ -454,28 +248,28 @@ def exportar_kit_web_frontend(datos: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "carpeta_salida": str(destino), "archivos": archivos}
 
 
-@app.post("/api/frontend/diseno-optimo")
-def calcular_diseno_optimo_frontend(datos: DisenoOptimoEntrada | None = None) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/frontend/diseno-optimo")
+def calcular_diseno_optimo_frontend(datos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Interpola paleta WCAG, tipografia y layout optimos a partir de referentes del contexto."""
-    datos = datos or DisenoOptimoEntrada()
+    entrada = validacion.validar_diseno_optimo_entrada(datos)
     referentes = ingestor.listar_referentes()
     tokens_actuales = tokens.cargar_tokens_personalizados()
     return tokens.interpolar_diseno_optimo(
-        contexto_app=datos.contexto_app,
+        contexto_app=entrada["contexto_app"],
         referentes=referentes,
         tokens_actuales=tokens_actuales,
     )
 
 
-@app.post("/api/frontend/proponer-frontends")
-def proponer_frontends_endpoint(datos: ProponerFrontendsEntrada | None = None) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/frontend/proponer-frontends")
+def proponer_frontends_endpoint(datos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Genera 3 propuestas de frontend interactivas basadas en referentes reales."""
-    datos = datos or ProponerFrontendsEntrada()
-    ruta_limpia = (datos.ruta_app or "").strip()
-    nombre = (datos.nombre_app or "").strip() or (Path(ruta_limpia).name if ruta_limpia else "MiApp")
+    entrada = validacion.validar_proponer_frontends_entrada(datos)
+    ruta_limpia = (entrada["ruta_app"] or "").strip()
+    nombre = (entrada["nombre_app"] or "").strip() or (Path(ruta_limpia).name if ruta_limpia else "MiApp")
     referentes = ingestor.listar_referentes()
     return tokens.proponer_frontends_interactivos(
-        contexto_app=datos.contexto_app,
+        contexto_app=entrada["contexto_app"],
         referentes=referentes,
         nombre_app=nombre,
     )
@@ -641,12 +435,12 @@ def _construir_diagnostico_frontend(
     }
 
 
-@app.post("/api/frontend/analizar-aplicacion")
-def analizar_aplicacion_frontend(datos: AnalizarAplicacionFrontendEntrada | None = None) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/frontend/analizar-aplicacion")
+def analizar_aplicacion_frontend(datos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Analiza una aplicacion local y devuelve acciones, componentes y diseno recomendado."""
-    datos = datos or AnalizarAplicacionFrontendEntrada()
-    analisis = inspector_app.analizar_app_automatico(datos.ruta_app)
-    ui = auditor_ui_externa.ejecutar_auditoria_ui(datos.ruta_app or None, incluir_proporciones=False)
+    entrada = validacion.validar_analizar_aplicacion_frontend_entrada(datos)
+    analisis = inspector_app.analizar_app_automatico(entrada["ruta_app"])
+    ui = auditor_ui_externa.ejecutar_auditoria_ui(entrada["ruta_app"] or None, incluir_proporciones=False)
     referentes = ingestor.listar_referentes()
 
     stack = [str(s) for s in (analisis.get("stack") or [])]
@@ -658,8 +452,8 @@ def analizar_aplicacion_frontend(datos: AnalizarAplicacionFrontendEntrada | None
         "automatizacion_cli": "herramienta_dev",
     }
     contexto_efectivo = (
-        ingestor.normalizar_contexto_app(datos.contexto_app)
-        if datos.contexto_app.strip()
+        ingestor.normalizar_contexto_app(entrada["contexto_app"])
+        if entrada["contexto_app"].strip()
         else mapa_contexto.get(tipo_proyecto, "general")
     )
     diseno = tokens.interpolar_diseno_optimo(
@@ -676,37 +470,37 @@ def analizar_aplicacion_frontend(datos: AnalizarAplicacionFrontendEntrada | None
     )
 
 
-@app.get("/api/frontend/catalogo")
+@enrutador.ruta("GET", "/api/frontend/catalogo")
 def obtener_catalogo_frontend(ruta_app: str = "") -> dict[str, Any]:
     """Lista las piezas del catalogo vivo guardadas para el proyecto indicado."""
     return catalogo_vivo.listar_catalogo_proyecto(ruta_app)
 
 
-@app.post("/api/frontend/catalogo/sincronizar")
-def sincronizar_catalogo_frontend(datos: CatalogoRutaEntrada | None = None) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/frontend/catalogo/sincronizar")
+def sincronizar_catalogo_frontend(datos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Escanea componentes UI del proyecto y sincroniza el catalogo vivo."""
-    ruta_app = datos.ruta_app if datos is not None else ""
-    recalcular_hash = datos.recalcular_hash if datos is not None else False
+    entrada = validacion.validar_catalogo_ruta_entrada(datos)
     return catalogo_vivo.sincronizar_catalogo_proyecto(
-        ruta_app=ruta_app,
-        recalcular_hash=recalcular_hash,
+        ruta_app=entrada["ruta_app"],
+        recalcular_hash=entrada["recalcular_hash"],
     )
 
 
-@app.post("/api/frontend/catalogo/validar")
-def validar_catalogo_frontend(datos: CatalogoRutaEntrada | None = None) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/frontend/catalogo/validar")
+def validar_catalogo_frontend(datos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Valida el catalogo vivo contra los archivos origen en disco."""
-    ruta_app = datos.ruta_app if datos is not None else ""
-    return catalogo_vivo.validar_catalogo_proyecto(ruta_app=ruta_app)
+    entrada = validacion.validar_catalogo_ruta_entrada(datos)
+    return catalogo_vivo.validar_catalogo_proyecto(ruta_app=entrada["ruta_app"])
 
 
-@app.post("/api/frontend/catalogo/pieza")
-def guardar_pieza_catalogo_frontend(datos: CatalogoPiezaEntrada) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/frontend/catalogo/pieza")
+def guardar_pieza_catalogo_frontend(datos: dict[str, Any]) -> dict[str, Any]:
     """Guarda o actualiza HTML snapshot, variantes y dialogos de una pieza."""
-    return catalogo_vivo.guardar_pieza_catalogo(datos.model_dump(exclude_none=True))
+    entrada = validacion.validar_catalogo_pieza_entrada(datos)
+    return catalogo_vivo.guardar_pieza_catalogo(entrada)
 
 
-@app.get("/api/documentacion/archivos")
+@enrutador.ruta("GET", "/api/documentacion/archivos")
 def listar_archivos_documentacion() -> dict[str, Any]:
     """Lista los archivos markdown en Documentacion/ para el modulo de Documentacion."""
     carpeta_doc = rutas.RAIZ / "Documentacion"
@@ -721,7 +515,7 @@ def listar_archivos_documentacion() -> dict[str, Any]:
     return {"archivos": archivos}
 
 
-@app.get("/api/codigo/referentes-arquitectura")
+@enrutador.ruta("GET", "/api/codigo/referentes-arquitectura")
 def listar_referentes_arquitectura_endpoint(tipo_proyecto: str | None = None) -> dict[str, Any]:
     """Lista referentes de arquitectura de codigo (sin codigo fuente completo)."""
     return {
@@ -731,19 +525,19 @@ def listar_referentes_arquitectura_endpoint(tipo_proyecto: str | None = None) ->
     }
 
 
-@app.get("/api/codigo/estandares-documentacion")
+@enrutador.ruta("GET", "/api/codigo/estandares-documentacion")
 def listar_estandares_documentacion_endpoint() -> dict[str, Any]:
     """Lista los estandares de documentacion tecnica soportados."""
     return {"estandares": referentes_arquitectura.listar_estandares_documentacion()}
 
 
-@app.post("/api/codigo/diagnosticar-estructura")
-def diagnosticar_estructura_endpoint(datos: DiagnosticarEstructuraEntrada | None = None) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/codigo/diagnosticar-estructura")
+def diagnosticar_estructura_endpoint(datos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Diagnostica carpetas y documentacion del proyecto frente a un patron objetivo."""
-    datos = datos or DiagnosticarEstructuraEntrada()
+    entrada = validacion.validar_diagnosticar_estructura_entrada(datos)
     return referentes_arquitectura.diagnosticar_estructura_proyecto(
-        ruta_app=datos.ruta_app or None,
-        patron_objetivo=datos.patron_objetivo,
+        ruta_app=entrada["ruta_app"] or None,
+        patron_objetivo=entrada["patron_objetivo"],
     )
 
 
@@ -759,9 +553,9 @@ def _normalizar_alcance_puntaje(alcance: list[str] | None) -> list[str]:
         if not eje:
             continue
         if eje not in {"documentacion", "front", "back"}:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Eje de alcance no valido: '{item}'. Usa: documentacion, front, back.",
+            raise ErrorHttp(
+                400,
+                f"Eje de alcance no valido: '{item}'. Usa: documentacion, front, back.",
             )
         if eje not in vistos:
             vistos.add(eje)
@@ -769,12 +563,12 @@ def _normalizar_alcance_puntaje(alcance: list[str] | None) -> list[str]:
     return normalizados or ejes_default
 
 
-@app.post("/api/codigo/puntaje-proyecto")
-def puntaje_proyecto_endpoint(datos: PuntajeProyectoEntrada | None = None) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/codigo/puntaje-proyecto")
+def puntaje_proyecto_endpoint(datos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Calcula el scorecard unificado por alcance (documentacion, front, back) y mejoras priorizadas."""
-    datos = datos or PuntajeProyectoEntrada()
-    alcance = _normalizar_alcance_puntaje(datos.alcance)
-    ruta_limpia = (datos.ruta_app or "").strip()
+    entrada = validacion.validar_puntaje_proyecto_entrada(datos)
+    alcance = _normalizar_alcance_puntaje(entrada["alcance"])
+    ruta_limpia = (entrada["ruta_app"] or "").strip()
     ruta_objetivo = ruta_limpia or None
     ruta_resuelta = (
         str(Path(ruta_limpia).expanduser().resolve())
@@ -791,7 +585,7 @@ def puntaje_proyecto_endpoint(datos: PuntajeProyectoEntrada | None = None) -> di
         "# Scorecard de Proyecto",
         f"- Ruta: {ruta_resuelta}",
         f"- Alcance: {', '.join(alcance)}",
-        f"- Contexto visual: {datos.contexto_app}",
+        f"- Contexto visual: {entrada['contexto_app']}",
     ]
 
     if "back" in alcance:
@@ -863,8 +657,8 @@ def puntaje_proyecto_endpoint(datos: PuntajeProyectoEntrada | None = None) -> di
         stack_app = [str(s) for s in (analisis_app.get("stack") or [])]
         tipo_proyecto_app = inspector_app.clasificar_tipo_proyecto(stack_app)
         contexto_efectivo = (
-            ingestor.normalizar_contexto_app(datos.contexto_app)
-            if datos.contexto_app.strip()
+            ingestor.normalizar_contexto_app(entrada["contexto_app"])
+            if entrada["contexto_app"].strip()
             else "herramienta_dev"
         )
         diseno_recomendado = tokens.interpolar_diseno_optimo(
@@ -907,7 +701,7 @@ def puntaje_proyecto_endpoint(datos: PuntajeProyectoEntrada | None = None) -> di
     if "documentacion" in alcance:
         diag = referentes_arquitectura.diagnosticar_estructura_proyecto(
             ruta_app=ruta_objetivo,
-            patron_objetivo=datos.patron_objetivo,
+            patron_objetivo=entrada["patron_objetivo"],
         )
         ruta_resuelta = diag["ruta_app"]
         puntaje_doc_est = int(diag["puntaje_documentacion_y_estructura"])
@@ -1006,7 +800,7 @@ def puntaje_proyecto_endpoint(datos: PuntajeProyectoEntrada | None = None) -> di
 
     return {
         "ruta_app": ruta_resuelta,
-        "contexto_app": datos.contexto_app,
+        "contexto_app": entrada["contexto_app"],
         "alcance": alcance,
         "puntaje_global": puntaje_global,
         "puntaje_back": puntaje_back,
@@ -1021,7 +815,7 @@ def puntaje_proyecto_endpoint(datos: PuntajeProyectoEntrada | None = None) -> di
     }
 
 
-@app.get("/api/codigo/referentes-arquitectura/comparar")
+@enrutador.ruta("GET", "/api/codigo/referentes-arquitectura/comparar")
 def comparar_referentes_arquitectura_endpoint(
     tipo_proyecto: str = "api_backend",
     escenario: str = "equilibrado",
@@ -1030,150 +824,156 @@ def comparar_referentes_arquitectura_endpoint(
     return referentes_arquitectura.comparar_arquitecturas(tipo_proyecto, escenario)
 
 
-@app.post("/api/codigo/referentes-arquitectura", status_code=201)
-def crear_referente_arquitectura_endpoint(datos: ReferenteArquitecturaEntrada) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/codigo/referentes-arquitectura", estado_defecto=201)
+def crear_referente_arquitectura_endpoint(datos: dict[str, Any]) -> dict[str, Any]:
     """Registra un nuevo referente de arquitectura (solo estructura y criterios)."""
+    entrada = validacion.validar_referente_arquitectura_entrada(datos)
     return {
         "referente": referentes_arquitectura.crear_referencia_arquitectura(
-            nombre=datos.nombre,
-            tipo_proyecto=datos.tipo_proyecto,
-            patron=datos.patron,
-            estructura=datos.estructura,
-            capas=datos.capas,
-            patrones=datos.patrones,
-            ventajas=datos.ventajas,
-            desventajas=datos.desventajas,
-            cuando_usar=datos.cuando_usar,
-            etiquetas=datos.etiquetas,
+            nombre=entrada["nombre"],
+            tipo_proyecto=entrada["tipo_proyecto"],
+            patron=entrada["patron"],
+            estructura=entrada["estructura"],
+            capas=entrada["capas"],
+            patrones=entrada["patrones"],
+            ventajas=entrada["ventajas"],
+            desventajas=entrada["desventajas"],
+            cuando_usar=entrada["cuando_usar"],
+            etiquetas=entrada["etiquetas"],
         )
     }
 
 
-@app.delete("/api/codigo/referentes-arquitectura/{ref_id}")
+@enrutador.ruta("DELETE", "/api/codigo/referentes-arquitectura/{ref_id:int}")
 def eliminar_referente_arquitectura_endpoint(ref_id: int) -> dict[str, Any]:
     """Elimina un referente de arquitectura."""
     return referentes_arquitectura.eliminar_referencia_arquitectura(ref_id)
 
 
-@app.get("/api/codigo/arquetipos")
+@enrutador.ruta("GET", "/api/codigo/arquetipos")
 def obtener_arquetipos_codigo() -> dict[str, Any]:
     """Lista los arquetipos de app generables."""
     return {"arquetipos": generador.listar_arquetipos_app()}
 
 
-@app.post("/api/codigo/generar")
-def generar_app_codigo(datos: GenerarAppEntrada) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/codigo/generar")
+def generar_app_codigo(datos: dict[str, Any]) -> dict[str, Any]:
     """Genera una app estructurada con plantilla determinista."""
+    entrada = validacion.validar_generar_app_entrada(datos)
     return generador.generar_estructura_app(
-        nombre=datos.nombre,
-        ruta_destino=datos.ruta_destino,
-        arquetipo=datos.arquetipo,
-        descripcion=datos.descripcion,
+        nombre=entrada["nombre"],
+        ruta_destino=entrada["ruta_destino"],
+        arquetipo=entrada["arquetipo"],
+        descripcion=entrada["descripcion"],
     )
 
 
-@app.post("/api/codigo/auto-analizar")
-def auto_analizar_codigo(datos: AutoAnalizarEntrada | None = None) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/codigo/auto-analizar")
+def auto_analizar_codigo(datos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Modo Automatico: analiza una app y propone faltantes, mejoras y alcance."""
-    datos = datos or AutoAnalizarEntrada()
-    return inspector_app.analizar_app_automatico(datos.ruta_app)
+    entrada = validacion.validar_auto_analizar_entrada(datos)
+    return inspector_app.analizar_app_automatico(entrada["ruta_app"])
 
 
-@app.post("/api/codigo/mapa")
-def generar_mapa_codigo(datos: MapaProyectoEntrada | None = None) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/codigo/mapa")
+def generar_mapa_codigo(datos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Genera o recupera de cache la cartografia Front <-> API <-> Back <-> SQL de un proyecto."""
-    datos = datos or MapaProyectoEntrada()
+    entrada = validacion.validar_mapa_proyecto_entrada(datos)
     return cartografia.generar_mapa_proyecto(
-        ruta_app=datos.ruta_app or None,
-        filtro=datos.filtro,
-        forzar=datos.forzar,
+        ruta_app=entrada["ruta_app"] or None,
+        filtro=entrada["filtro"],
+        forzar=entrada["forzar"],
     )
 
 
-@app.post("/api/codigo/explorar")
-def explorar_proyecto_codigo(datos: ExplorarProyectoEntrada | None = None) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/codigo/explorar")
+def explorar_proyecto_codigo(datos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Lista carpetas y archivos de un proyecto para inspeccion en solo lectura."""
-    datos = datos or ExplorarProyectoEntrada()
-    return explorador.listar_arbol_proyecto(datos.ruta_app, datos.profundidad)
+    entrada = validacion.validar_explorar_proyecto_entrada(datos)
+    return explorador.listar_arbol_proyecto(entrada["ruta_app"], entrada["profundidad"])
 
 
-@app.post("/api/codigo/leer-archivo")
-def leer_archivo_codigo(datos: LeerArchivoEntrada) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/codigo/leer-archivo")
+def leer_archivo_codigo(datos: dict[str, Any]) -> dict[str, Any]:
     """Lee un archivo del proyecto bloqueando rutas sensibles y path traversal."""
-    return explorador.leer_archivo_proyecto(datos.ruta_app, datos.ruta_relativa)
+    entrada = validacion.validar_leer_archivo_entrada(datos)
+    return explorador.leer_archivo_proyecto(entrada["ruta_app"], entrada["ruta_relativa"])
 
 
-@app.post("/api/sistema/elegir-carpeta")
-async def elegir_carpeta_sistema(datos: CarpetaEntrada | None = None) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/sistema/elegir-carpeta")
+def elegir_carpeta_sistema(datos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Abre el selector nativo de carpetas del sistema operativo."""
-    ruta_inicial = datos.ruta if datos else None
-    return await asyncio.to_thread(explorador.elegir_carpeta_nativa, ruta_inicial)
+    entrada = validacion.validar_carpeta_entrada(datos) if datos is not None else {}
+    ruta_inicial = entrada.get("ruta") if entrada else None
+    return explorador.elegir_carpeta_nativa(ruta_inicial)
 
 
-@app.post("/api/sistema/validar-carpeta")
-def validar_carpeta_sistema(datos: CarpetaEntrada) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/sistema/validar-carpeta")
+def validar_carpeta_sistema(datos: dict[str, Any]) -> dict[str, Any]:
     """Valida si una ruta de carpeta existe en el sistema."""
-    return explorador.validar_carpeta_proyecto(datos.ruta)
+    entrada = validacion.validar_carpeta_entrada(datos)
+    return explorador.validar_carpeta_proyecto(entrada["ruta"])
 
 
-@app.get("/api/backend/bd")
+@enrutador.ruta("GET", "/api/backend/bd")
 def inspeccionar_bd_backend() -> dict[str, Any]:
     """Devuelve tablas, columnas y conteo de filas de SQLite."""
     return explorador.inspeccionar_bd_estudio()
 
 
-@app.get("/api/backend/entorno")
+@enrutador.ruta("GET", "/api/backend/entorno")
 def estado_entorno_backend() -> dict[str, Any]:
     """Devuelve diagnostico tecnico del entorno local sin exponer secretos."""
     return explorador.estado_entorno_tecnico()
 
 
-@app.post("/api/auditoria/ejecutar")
-def ejecutar_auditoria(datos: AuditoriaEntrada | None = None) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/auditoria/ejecutar")
+def ejecutar_auditoria(datos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Ejecuta la auto-auditoria del estudio o de un proyecto externo."""
-    datos = datos or AuditoriaEntrada()
+    entrada = validacion.validar_auditoria_entrada(datos)
     return auditor.ejecutar_auto_auditoria(
-        incluir_ui=datos.incluir_ui,
+        incluir_ui=entrada["incluir_ui"],
         analizar_con_ia=False,
-        ruta_app=datos.ruta_app,
-        incluir_ui_profunda=datos.incluir_ui_profunda,
-        url_app=datos.url_app,
+        ruta_app=entrada["ruta_app"],
+        incluir_ui_profunda=entrada["incluir_ui_profunda"],
+        url_app=entrada["url_app"],
     )
 
 
-@app.post("/api/auditoria/ui")
-def ejecutar_auditoria_ui(datos: AuditoriaUiEntrada | None = None) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/auditoria/ui")
+def ejecutar_auditoria_ui(datos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Ejecuta la auditoria tecnica de UI (CSS muerto, duplicados JSX, paridad, usos y proporciones)."""
-    datos = datos or AuditoriaUiEntrada()
+    entrada = validacion.validar_auditoria_ui_entrada(datos)
     return auditor_ui_externa.ejecutar_auditoria_ui(
-        ruta_app=datos.ruta_app,
-        url_app=datos.url_app,
-        incluir_proporciones=datos.incluir_proporciones,
+        ruta_app=entrada["ruta_app"],
+        url_app=entrada["url_app"],
+        incluir_proporciones=entrada["incluir_proporciones"],
     )
 
 
-@app.get("/api/mcp/herramientas")
+@enrutador.ruta("GET", "/api/mcp/herramientas")
 def obtener_herramientas_mcp() -> dict[str, Any]:
     """Lista las herramientas MCP expuestas por Map_Coding."""
     return {"herramientas": servidor_mcp.listar_herramientas_mcp()}
 
 
-@app.get("/api/mcp/auditoria")
+@enrutador.ruta("GET", "/api/mcp/auditoria")
 def obtener_auditoria_mcp(limite: int = 50) -> dict[str, Any]:
     """Lista el registro de auditoria de herramientas MCP ejecutadas."""
     return {"auditoria": servidor_mcp.listar_auditoria_herramientas(limite=limite)}
 
 
-@app.get("/api/mcp/motores")
+@enrutador.ruta("GET", "/api/mcp/motores")
 def listar_motores_mcp_endpoint() -> dict[str, Any]:
     """Lista los motores MCP con su estado activo/desactivado y herramientas."""
     return {"motores": servidor_mcp.listar_motores_mcp()}
 
 
-@app.patch("/api/mcp/motores/{motor_id}")
-def actualizar_motor_mcp_endpoint(motor_id: str, datos: MotorMcpActualizarEntrada) -> dict[str, Any]:
+@enrutador.ruta("PATCH", "/api/mcp/motores/{motor_id}")
+def actualizar_motor_mcp_endpoint(motor_id: str, datos: dict[str, Any]) -> dict[str, Any]:
     """Activa o desactiva un motor MCP."""
-    return {"motor": servidor_mcp.actualizar_motor_mcp(motor_id, datos.activo)}
+    entrada = validacion.validar_motor_mcp_actualizar_entrada(datos)
+    return {"motor": servidor_mcp.actualizar_motor_mcp(motor_id, entrada["activo"])}
 
 
 def _registrar_herramientas_mcp_estudio() -> None:
@@ -1184,16 +984,16 @@ def _registrar_herramientas_mcp_estudio() -> None:
                 int(args["referente_id"])
             ),
             "generar_app_estructurada": lambda args: generar_app_codigo(
-                GenerarAppEntrada(**args)
+                validacion.validar_generar_app_entrada(args)
             ),
             "analizar_app_automatico": lambda args: auto_analizar_codigo(
-                AutoAnalizarEntrada(**args)
+                validacion.validar_auto_analizar_entrada(args)
             ),
             "generar_mapa_proyecto": lambda args: generar_mapa_codigo(
-                MapaProyectoEntrada(**args)
+                validacion.validar_mapa_proyecto_entrada(args)
             ),
             "auditar_estudio": lambda args: ejecutar_auditoria(
-                AuditoriaEntrada(**args)
+                validacion.validar_auditoria_entrada(args)
             ),
             "obtener_config_mcp_clientes": lambda _args: {
                 "ok": True,
@@ -1227,10 +1027,11 @@ def _registrar_herramientas_mcp_estudio() -> None:
 _registrar_herramientas_mcp_estudio()
 
 
-@app.post("/api/inspector-vivo/sesion")
-def iniciar_sesion_inspector_vivo(datos: InspectorVivoSesionEntrada) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/inspector-vivo/sesion")
+def iniciar_sesion_inspector_vivo(datos: dict[str, Any]) -> dict[str, Any]:
     """Valida una URL local e inicia una sesion de proxy mismo-origen para el inspector."""
-    url_limpia, puerto = proxy_vivo.registrar_sesion_puerto(datos.url_app)
+    entrada = validacion.validar_inspector_vivo_sesion_entrada(datos)
+    url_limpia, puerto = proxy_vivo.registrar_sesion_puerto(entrada["url_app"])
     return {
         "ok": True,
         "url_app": url_limpia,
@@ -1240,9 +1041,9 @@ def iniciar_sesion_inspector_vivo(datos: InspectorVivoSesionEntrada) -> dict[str
     }
 
 
-def _extraer_target_desde_referer(request: Request) -> str | None:
+def _extraer_target_desde_referer(peticion: Peticion) -> str | None:
     """Intenta recuperar el target local desde el header Referer si falta ?target=."""
-    referer = request.headers.get("referer", "")
+    referer = peticion.cabecera("referer")
     if not referer:
         return None
     partes_ref = urlsplit(referer)
@@ -1257,17 +1058,18 @@ def _extraer_target_desde_referer(request: Request) -> str | None:
     return None
 
 
-async def _ejecutar_proxy_local(
-    request: Request,
+def _ejecutar_proxy_local(
+    peticion: Peticion,
     url_base: str,
     ruta: str,
     prefijo_proxy: str,
-) -> Response:
+) -> Respuesta:
     """Reenvia la peticion al servidor local y devuelve la respuesta sin headers de bloqueo."""
-    cuerpo = await request.body() if request.method in {"POST", "PUT", "PATCH"} else None
+    cuerpo = peticion.cuerpo_bytes if peticion.metodo in {"POST", "PUT", "PATCH"} else None
     pares_query = [
         f"{k}={quote(v, safe='')}"
-        for k, v in request.query_params.multi_items()
+        for k, valores in peticion.query.items()
+        for v in valores
         if k != "target"
     ]
     ruta_con_query = f"/{ruta.lstrip('/')}" if ruta else "/"
@@ -1277,78 +1079,156 @@ async def _ejecutar_proxy_local(
     estado, tipo_contenido, contenido = proxy_vivo.reenviar_peticion_local(
         url_base=url_base,
         ruta=ruta_con_query,
-        metodo=request.method,
+        metodo=peticion.metodo,
         cuerpo=cuerpo,
-        cabeceras=dict(request.headers),
+        cabeceras=dict(peticion.cabeceras),
         prefijo_proxy=prefijo_proxy,
     )
-    return Response(content=contenido, status_code=estado, media_type=tipo_contenido)
+    return Respuesta(estado=estado, cuerpo=contenido, tipo_contenido=tipo_contenido)
 
 
-@app.api_route(
-    "/api/inspector-vivo/proxy/{puerto:int}",
-    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
-)
-@app.api_route(
-    "/api/inspector-vivo/proxy/{puerto:int}/{ruta:path}",
-    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
-)
-async def proxy_inspector_vivo_puerto(
-    request: Request,
+_METODOS_PROXY = ("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD")
+
+
+@enrutador.ruta(_METODOS_PROXY, "/api/inspector-vivo/proxy/{puerto:int}")
+@enrutador.ruta(_METODOS_PROXY, "/api/inspector-vivo/proxy/{puerto:int}/")
+@enrutador.ruta(_METODOS_PROXY, "/api/inspector-vivo/proxy/{puerto:int}/{ruta:path}")
+def proxy_inspector_vivo_puerto(
+    peticion: Peticion,
     puerto: int,
     ruta: str = "",
-) -> Response:
+) -> Respuesta:
     """Proxy mismo-origen por puerto para que assets relativos y root-relative carguen directo."""
-    target_param = request.query_params.get("target")
+    target_param = peticion.parametro_query("target")
     url_base = (
         proxy_vivo.validar_url_local(target_param)
         if target_param
         else proxy_vivo.resolver_url_por_puerto(puerto)
     )
-    return await _ejecutar_proxy_local(
-        request=request,
+    return _ejecutar_proxy_local(
+        peticion=peticion,
         url_base=url_base,
         ruta=ruta,
         prefijo_proxy=f"/api/inspector-vivo/proxy/{puerto}/",
     )
 
 
-@app.api_route(
-    "/api/inspector-vivo/proxy",
-    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
-)
-@app.api_route(
-    "/api/inspector-vivo/proxy/{ruta:path}",
-    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
-)
-async def proxy_inspector_vivo_target(
-    request: Request,
+@enrutador.ruta(_METODOS_PROXY, "/api/inspector-vivo/proxy")
+@enrutador.ruta(_METODOS_PROXY, "/api/inspector-vivo/proxy/")
+@enrutador.ruta(_METODOS_PROXY, "/api/inspector-vivo/proxy/{ruta:path}")
+def proxy_inspector_vivo_target(
+    peticion: Peticion,
     ruta: str = "",
-) -> Response:
+) -> Respuesta:
     """Proxy mismo-origen usando query param ?target=http://localhost:<puerto>."""
-    target = request.query_params.get("target") or _extraer_target_desde_referer(request)
+    target = peticion.parametro_query("target") or _extraer_target_desde_referer(peticion)
     if not target:
         raise ValueError("Parametro 'target' requerido para el proxy del inspector vivo.")
     url_limpia, puerto = proxy_vivo.registrar_sesion_puerto(target)
-    return await _ejecutar_proxy_local(
-        request=request,
+    return _ejecutar_proxy_local(
+        peticion=peticion,
         url_base=url_limpia,
         ruta=ruta,
         prefijo_proxy=f"/api/inspector-vivo/proxy/{puerto}/",
     )
 
 
-@app.post("/api/inspector-vivo/cambios")
-def generar_cambios_inspector_vivo(datos: InspectorVivoCambiosEntrada) -> dict[str, Any]:
+@enrutador.ruta("POST", "/api/inspector-vivo/cambios")
+def generar_cambios_inspector_vivo(datos: dict[str, Any]) -> dict[str, Any]:
     """Genera el bloque estructurado CAMBIOS MAPA con los marcadores del inspector vivo."""
-    cambios_mapa = proxy_vivo.formatear_cambios_mapa(datos.url_app, datos.marcadores)
+    entrada = validacion.validar_inspector_vivo_cambios_entrada(datos)
+    cambios_mapa = proxy_vivo.formatear_cambios_mapa(entrada["url_app"], entrada["marcadores"])
     return {
         "ok": True,
         "cambios_mapa": cambios_mapa,
-        "total": len(datos.marcadores),
+        "total": len(entrada["marcadores"]),
     }
 
 
-_dir_ui_dist = rutas.RAIZ / "Ui" / "dist"
-if _dir_ui_dist.is_dir():
-    app.mount("/", StaticFiles(directory=str(_dir_ui_dist), html=True), name="ui_estatica")
+class ManejadorHttp(BaseHTTPRequestHandler):
+    """Adaptador HTTP de libreria estandar sobre Enrutador."""
+
+    def _atender_peticion(self) -> None:
+        partes = urlsplit(self.path)
+        query = parse_qs(partes.query, keep_blank_values=True)
+
+        longitud_raw = self.headers.get("Content-Length")
+        cuerpo_bytes = b""
+        if longitud_raw:
+            try:
+                longitud = int(longitud_raw)
+            except ValueError:
+                longitud = 0
+            if longitud > 0:
+                cuerpo_bytes = self.rfile.read(min(longitud, enrutador.tamano_maximo_cuerpo + 1))
+
+        peticion = Peticion(
+            metodo=self.command,
+            ruta=partes.path,
+            query=query,
+            cabeceras=dict(self.headers.items()),
+            cuerpo_bytes=cuerpo_bytes,
+        )
+        respuesta = enrutador.despachar(peticion)
+
+        if isinstance(respuesta.cuerpo, bytes):
+            payload = respuesta.cuerpo
+        elif isinstance(respuesta.cuerpo, str):
+            payload = respuesta.cuerpo.encode("utf-8")
+        elif respuesta.cuerpo is None:
+            payload = b""
+        else:
+            payload = json.dumps(respuesta.cuerpo, ensure_ascii=False).encode("utf-8")
+
+        self.send_response(respuesta.estado)
+        self.send_header("Content-Type", respuesta.tipo_contenido)
+        self.send_header("Content-Length", str(len(payload)))
+        for clave, valor in respuesta.cabeceras.items():
+            if clave.lower() not in {"content-type", "content-length"}:
+                self.send_header(clave, valor)
+        self.end_headers()
+
+        if self.command != "HEAD" and payload:
+            self.wfile.write(payload)
+
+    def do_GET(self) -> None:
+        """Atiende peticiones GET."""
+        self._atender_peticion()
+
+    def do_POST(self) -> None:
+        """Atiende peticiones POST."""
+        self._atender_peticion()
+
+    def do_PUT(self) -> None:
+        """Atiende peticiones PUT."""
+        self._atender_peticion()
+
+    def do_PATCH(self) -> None:
+        """Atiende peticiones PATCH."""
+        self._atender_peticion()
+
+    def do_DELETE(self) -> None:
+        """Atiende peticiones DELETE."""
+        self._atender_peticion()
+
+    def do_OPTIONS(self) -> None:
+        """Atiende peticiones OPTIONS."""
+        self._atender_peticion()
+
+    def do_HEAD(self) -> None:
+        """Atiende peticiones HEAD."""
+        self._atender_peticion()
+
+
+def iniciar_servidor(host: str = "127.0.0.1", puerto: int = 8765) -> None:
+    """Inicializa la base de datos y arranca el servidor HTTP multi-hilo."""
+    base_datos.inicializar_bd()
+    servidor = ThreadingHTTPServer((host, puerto), ManejadorHttp)
+    try:
+        servidor.serve_forever()
+    finally:
+        servidor.server_close()
+
+
+if __name__ == "__main__":
+    iniciar_servidor()

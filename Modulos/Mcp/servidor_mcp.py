@@ -6,6 +6,7 @@ import time
 from typing import Any, Callable
 
 from Backend import base_datos, rutas
+from Backend.validacion import validar_argumentos_esquema
 
 EjecutorMcp = Callable[[dict[str, Any]], dict[str, Any]]
 _EJECUTORES_REGISTRADOS: dict[str, EjecutorMcp] = {}
@@ -274,42 +275,6 @@ def es_herramienta_escritura(nombre: str) -> bool:
     """Indica si una herramienta modifica estado y requiere confirmacion."""
     item = _catalogo_por_nombre(nombre)
     return bool(item.get("escritura", False)) if item else False
-
-
-def validar_argumentos_esquema(esquema: dict[str, Any], argumentos: Any) -> str | None:
-    """Valida argumentos contra un JSON Schema ligero sin dependencias externas."""
-    if not isinstance(argumentos, dict):
-        return "Los argumentos deben ser un objeto JSON."
-    props = esquema.get("properties") or {}
-    requeridos = esquema.get("required") or []
-    for req in requeridos:
-        if req not in argumentos or argumentos[req] is None:
-            return f"Falta el parametro obligatorio '{req}'."
-    if esquema.get("additionalProperties") is False:
-        extras = [k for k in argumentos if k not in props]
-        if extras:
-            return f"Parametros no permitidos: {', '.join(extras)}."
-
-    tipos_py = {
-        "string": str,
-        "boolean": bool,
-        "array": list,
-        "object": dict,
-    }
-    for clave, valor in argumentos.items():
-        if clave not in props or valor is None:
-            continue
-        regla = props[clave]
-        tipo_esperado = regla.get("type")
-        if tipo_esperado == "integer":
-            if isinstance(valor, bool) or not isinstance(valor, int):
-                return f"El parametro '{clave}' debe ser un entero."
-        elif tipo_esperado in tipos_py:
-            if not isinstance(valor, tipos_py[tipo_esperado]):
-                return f"El parametro '{clave}' debe ser de tipo {tipo_esperado}."
-        if "enum" in regla and valor not in regla["enum"]:
-            return f"El parametro '{clave}' debe ser uno de: {', '.join(map(str, regla['enum']))}."
-    return None
 
 
 def registrar_auditoria_herramienta(
