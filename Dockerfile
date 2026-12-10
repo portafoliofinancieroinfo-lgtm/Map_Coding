@@ -33,7 +33,6 @@ RUN if [ "$INSTALL_PLAYWRIGHT" = "1" ]; then \
 COPY Api/ ./Api/
 COPY Backend/ ./Backend/
 COPY Modulos/ ./Modulos/
-COPY Plantillas/ ./Plantillas/
 COPY Documentacion/ ./Documentacion/
 COPY .env.example README.md ./
 COPY --from=ui-builder /ui/dist ./Ui/dist

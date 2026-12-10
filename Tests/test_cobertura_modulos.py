@@ -204,8 +204,6 @@ def test_auditor_ramas_y_errores(monkeypatch, tmp_path: Path) -> None:
 
     # _check_datos con faltantes y fallo SQLite
     monkeypatch.setattr(rutas, "ESQUEMA_PATH", tmp_path / "falta_esquema.sql")
-    monkeypatch.setattr(rutas, "PLANTILLAS", tmp_path / "plantillas_vacias")
-    (tmp_path / "plantillas_vacias").mkdir()
     monkeypatch.setattr(base_datos, "inicializar_bd", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("bd rota")))
     ok_datos, msg_datos = auditor._check_datos()
     assert ok_datos is False and "SQLite: bd rota" in msg_datos and "Falta Backend/esquema.sql" in msg_datos
@@ -256,11 +254,6 @@ def test_servidor_mcp_despacho_y_stdio(monkeypatch, tmp_path: Path) -> None:
     db_tmp = tmp_path / "mcp.db"
     base_datos.inicializar_bd(db_tmp)
     monkeypatch.setattr(rutas, "DB_PATH", db_tmp)
-    plantillas_dir = tmp_path / "Plantillas"
-    plantillas_dir.mkdir()
-    (plantillas_dir / "valida.json").write_text('{"nombre": "P1"}', encoding="utf-8")
-    (plantillas_dir / "rota.json").write_text("{bad", encoding="utf-8")
-    monkeypatch.setattr(rutas, "PLANTILLAS", plantillas_dir)
 
     res_p = servidor_mcp._ejecutor_base_local("obtener_config_mcp_clientes", {})
     assert res_p is not None and res_p["ok"] is True

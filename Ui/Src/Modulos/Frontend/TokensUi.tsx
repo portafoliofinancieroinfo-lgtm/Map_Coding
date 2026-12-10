@@ -324,7 +324,7 @@ export function TokensUi() {
 
         <form onSubmit={(e) => void manejarExportarWeb(e)} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <strong style={{ fontSize: 13 }}>Exportar kit para proyecto web en disco</strong>
-          <Ayuda>Copia tokens_m13.css y tokens_estudio.json a la carpeta destino.</Ayuda>
+          <Ayuda>Exporta tokens.css y tailwind.tokens.json a la carpeta destino.</Ayuda>
           <div className="campo-grupo">
             <label className="campo-etiqueta" htmlFor="tokens-ruta-web">Carpeta de destino</label>
             <input

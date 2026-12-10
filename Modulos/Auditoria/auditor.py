@@ -101,11 +101,7 @@ def _check_datos() -> tuple[bool, str]:
         problemas.append(f"SQLite: {exc}")
     if not rutas.ESQUEMA_PATH.exists():
         problemas.append("Falta Backend/esquema.sql")
-    if not list(rutas.PLANTILLAS.glob("*.json")):
-        problemas.append("No hay plantillas JSON en Plantillas/")
-    if not (rutas.PLANTILLAS / "tokens_m13.css").exists():
-        problemas.append("Falta Plantillas/tokens_m13.css")
-    return (not problemas), ("Datos y plantillas OK." if not problemas else "; ".join(problemas))
+    return (not problemas), ("Datos OK." if not problemas else "; ".join(problemas))
 
 
 def _check_ui() -> tuple[bool, str]:

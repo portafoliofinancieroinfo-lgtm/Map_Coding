@@ -127,9 +127,14 @@ def test_endpoints_base(tmp_path: Path, monkeypatch) -> None:
         assert resp_doc.status_code == 200
         assert any(a["nombre"] == "1_PROGRAMA.md" for a in resp_doc.json()["archivos"])
 
+        carpeta_tokens = tmp_path / "referente_tokens"
+        carpeta_tokens.mkdir()
+        (carpeta_tokens / "tokens.css").write_text(
+            ":root { --fondo: #0D043A; --acento: #206FE3; }", encoding="utf-8"
+        )
         resp_ref_post = cliente.post(
             "/api/referentes",
-            json={"nombre": "Tokens M13", "origen": str(rutas.PLANTILLAS), "tipo": "local"},
+            json={"nombre": "Tokens M13", "origen": str(carpeta_tokens), "tipo": "local"},
         )
         assert resp_ref_post.status_code == 201
         ref_id = resp_ref_post.json()["referente"]["id"]
