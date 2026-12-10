@@ -562,7 +562,7 @@ def diagnosticar_estructura_endpoint(datos: dict[str, Any] | None = None) -> dic
 
 
 def _obtener_exoneraciones_sello(proyecto_ruta: str) -> dict[str, str]:
-    """Extrae exoneraciones de reglas R\\d+ desde las decisiones del proyecto."""
+    """Extrae exoneraciones de reglas P/R/A + numero desde las decisiones del proyecto (el piso exige motivo)."""
     exoneradas: dict[str, str] = {}
     try:
         items = decisiones.listar_decisiones(proyecto_ruta, limite=200)
@@ -571,7 +571,7 @@ def _obtener_exoneraciones_sello(proyecto_ruta: str) -> dict[str, str]:
     for item in items:
         titulo = str(item.get("titulo") or "")
         motivo = str(item.get("decision") or titulo).strip()
-        for regla_id in re.findall(r"\bR\d+\b", titulo.upper()):
+        for regla_id in re.findall(r"\b[PRA]\d+\b", titulo.upper()):
             exoneradas.setdefault(regla_id, motivo)
     return exoneradas
 

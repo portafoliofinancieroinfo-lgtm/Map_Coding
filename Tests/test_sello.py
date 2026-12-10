@@ -347,3 +347,24 @@ def test_mcp_sello_evaluar_y_comparar_referentes(tmp_path: Path, monkeypatch) ->
     assert res_comp["ok"] is True
     assert res_comp["informativo"] is True
     assert len(res_comp["comparaciones"]) == 1
+
+
+def test_exoneracion_de_piso_exige_motivo_explicito(tmp_path: Path) -> None:
+    _crear_proyecto(
+        tmp_path,
+        css=".box { color: #ff0000; } .c { padding: 5px; }",
+        tsx='export function X() { return <div className="box">Hola</div>; }',
+    )
+    base = evaluar_sello(tmp_path)
+    assert "P01" in _ids_hallazgos(base) and "A04" in _ids_hallazgos(base)
+    assert base["ok"] is False
+
+    corto = evaluar_sello(tmp_path, exoneradas={"P01": "porque si"})
+    assert "P01" in _ids_hallazgos(corto)
+
+    motivo = "Colores de marca de un tercero que no podemos cambiar"
+    largo = evaluar_sello(tmp_path, exoneradas={"P01": motivo, "A04": "x"})
+    assert "P01" not in _ids_hallazgos(largo)
+    assert "A04" not in _ids_hallazgos(largo)
+    assert {e["id"]: e["motivo_exoneracion"] for e in largo["exonerados"]}["P01"] == motivo
+    assert largo["puntaje"] > base["puntaje"]

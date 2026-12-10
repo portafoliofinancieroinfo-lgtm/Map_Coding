@@ -641,13 +641,26 @@ def _detectar_a04(archivos_css: list[tuple[str, str]]) -> list[str]:
     return evidencia
 
 
+MOTIVO_MIN_PISO = 20  # caracteres: una regla de piso solo se exonera con una razon real, no con "ok"
+
+
+def _exonera(h: dict[str, Any], ex_map: dict[str, str]) -> bool:
+    """Reflejo y acabado se exoneran con cualquier motivo; el piso exige un motivo explicito."""
+    motivo = (ex_map.get(h["id"]) or "").strip()
+    if h["id"] not in ex_map:
+        return False
+    if h["nivel"] == "piso":
+        return len(motivo) >= MOTIVO_MIN_PISO
+    return True
+
+
 def _calcular_puntaje(hallazgos: list[dict[str, Any]], exoneradas: dict[str, str] | None) -> tuple[int, list[dict[str, Any]], list[dict[str, Any]]]:
     ex_map = exoneradas or {}
     activos: list[dict[str, Any]] = []
     exonerados_lista: list[dict[str, Any]] = []
     penalizacion_total = 0
     for h in hallazgos:
-        if h["nivel"] == "reflejo" and h["id"] in ex_map:
+        if _exonera(h, ex_map):
             exonerados_lista.append({**h, "motivo_exoneracion": ex_map[h["id"]]})
         else:
             activos.append(h)

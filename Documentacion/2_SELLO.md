@@ -15,19 +15,19 @@ Dentro de `Map_Coding`, actua como el **cuarto eje del Scorecard de proyecto** (
 ### Niveles de severidad
 | Nivel | Reglas | Peso | Politica |
 | :--- | :--- | :---: | :--- |
-| `piso` | `P01`–`P09` | **8** | **No negociable.** Si se ejecuta en CI con el flag `--estricto`, cualquier hallazgo de nivel `piso` bloquea la validacion aunque el puntaje total sea alto. |
+| `piso` | `P01`–`P09` | **8** | **Casi no negociable.** Si se ejecuta en CI con el flag `--estricto`, cualquier hallazgo de nivel `piso` bloquea la validacion aunque el puntaje total sea alto. Solo se exonera con un motivo explicito de al menos 20 caracteres en `mundo_decisiones` (por ejemplo, colores de marca de un tercero que no se pueden cambiar). |
 | `reflejo` | `R01`–`R11` | **4** | **Exonerable.** Detecta vicios visuales y lugares comunes de plantillas genericas. Puede exonerarse si el equipo registra una justificacion tecnica o de producto en `mundo_decisiones` (visible en **Mundo -> Decisiones**). |
-| `acabado` | `A01`–`A04` | **1** | **Detalle de oficio.** Senala refinamientos opticos y de microinteraccion que elevan la calidad percibida sin bloquear entregas. |
+| `acabado` | `A01`–`A04` | **1** | **Detalle de oficio.** Senala refinamientos opticos y de microinteraccion que elevan la calidad percibida sin bloquear entregas. Tambien es exonerable. |
 
 ### Exoneracion en `mundo_decisiones`
-Cuando una regla de nivel `reflejo` responde a una decision deliberada del proyecto (por ejemplo, usar tarjetas uniformes en un catalogo visual por exigencia del dominio), se registra una entrada en la tabla SQLite `mundo_decisiones` indicando el codigo de la regla (`R01`–`R11`), el contexto y el motivo. Las reglas exoneradas con decision vigente en estado `aceptada` quedan documentadas y dejan de restar puntos en el calculo. Las reglas `piso` nunca son exonerables.
+Cuando una regla de nivel `reflejo` responde a una decision deliberada del proyecto (por ejemplo, usar tarjetas uniformes en un catalogo visual por exigencia del dominio), se registra una entrada en la tabla SQLite `mundo_decisiones` indicando el codigo de la regla (`R01`–`R11`), el contexto y el motivo. Las reglas exoneradas con decision vigente en estado `aceptada` quedan documentadas y dejan de restar puntos en el calculo. Una regla `piso` (`P01`–`P09`) solo se exonera si el campo `decision` (o el titulo) trae un motivo de al menos 20 caracteres; con uno mas corto el hallazgo sigue activo y bloquea. Las reglas `acabado` (`A01`–`A04`) se exoneran igual que las `reflejo`.
 
 ### Formula de puntaje
 ```text
 puntaje = max(0, 100 - sum(min(ocurrencias, 3) * peso))
 ```
 
-- Cada regla contabiliza sus hallazgos activos (descontando los `reflejo` exonerados en `mundo_decisiones`).
+- Cada regla contabiliza sus hallazgos activos (descontando los exonerados en `mundo_decisiones`: `reflejo` y `acabado` con cualquier motivo, `piso` solo con motivo de 20 caracteres o mas).
 - Se aplica un **tope de 3 ocurrencias por regla** (`min(ocurrencias, 3)`) para impedir que un mismo patron repetido en varios archivos sature la nota a `0` y oculte otros problemas.
 - Cada regla multiplica sus ocurrencias acotadas por el peso de su nivel (`8`, `4` o `1`), se suman todas las penalizaciones y el total se resta de `100`, con piso en `0`.
 - **Ejemplo:** 1 regla `piso` con 2 ocurrencias (`2 * 8 = 16`), 1 regla `reflejo` con 4 ocurrencias (`min(4, 3) * 4 = 12`) y 2 reglas `acabado` con 1 ocurrencia cada una (`2 * 1 = 2`) suman `30` puntos penalizados, dando un puntaje final de **70 / 100** (y bloqueo en `--estricto` por la regla `piso` activa).
