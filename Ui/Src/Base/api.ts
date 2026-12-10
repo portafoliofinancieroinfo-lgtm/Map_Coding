@@ -461,10 +461,20 @@ export function ejecutarAuditoriaUi(
   });
 }
 
-export function evaluarSello(rutaApp: string): Promise<ResultadoApi<ResultadoSello>> {
-  return enviarJson<ResultadoSello>("/api/auditoria/sello", {
-    ruta_app: rutaApp,
-  });
+export async function evaluarSello(rutaApp: string): Promise<ResultadoApi<ResultadoSello>> {
+  // La API devuelve `resumen_niveles` y no trae `total_hallazgos`: se adaptan al tipo que usa la UI.
+  const res = await enviarJson<ResultadoSello & { resumen_niveles?: ResultadoSello["desglose"] }>(
+    "/api/auditoria/sello",
+    { ruta_app: rutaApp },
+  );
+  if (!res.ok) {
+    return res;
+  }
+  const d = res.datos;
+  return {
+    ...res,
+    datos: { ...d, desglose: d.desglose ?? d.resumen_niveles ?? {}, total_hallazgos: d.total_hallazgos ?? d.hallazgos.length },
+  };
 }
 
 export function explorarProyectoCodigo(
