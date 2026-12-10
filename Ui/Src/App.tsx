@@ -31,10 +31,6 @@ import { Codigo } from "./Modulos/Codigo/Codigo";
 import { EntornoBackend } from "./Modulos/Codigo/EntornoBackend";
 import { ReferentesArquitectura } from "./Modulos/Codigo/ReferentesArquitectura";
 import { Documentacion } from "./Modulos/Documentacion/Documentacion";
-import { ComponentesUi } from "./Modulos/Frontend/ComponentesUi";
-import { LandingsUi } from "./Modulos/Frontend/LandingsUi";
-import { TemplatesExtraidas } from "./Modulos/Frontend/TemplatesExtraidas";
-import { TokensUi } from "./Modulos/Frontend/TokensUi";
 import { Referentes } from "./Modulos/Referentes/Referentes";
 
 const ELEMENTOS_NAV: Array<{
@@ -63,7 +59,6 @@ const ELEMENTOS_NAV: Array<{
   },
 ];
 
-type TabFront = "referentes" | "templates" | "tokens" | "componentes" | "landings";
 type TabBack = "proyectos" | "arquitecturas" | "entorno";
 
 const TEMAS_ESTUDIO: Array<{
@@ -79,7 +74,6 @@ const TEMAS_ESTUDIO: Array<{
 
 export function App() {
   const [vista, setVista] = useState<VistaEstudio>("documentacion");
-  const [tabFront, setTabFront] = useState<TabFront>("referentes");
   const [tabBack, setTabBack] = useState<TabBack>("proyectos");
 
   const [salud, setSalud] = useState<SaludServidor>({
@@ -320,49 +314,15 @@ export function App() {
           </div>
 
           <div hidden={vista !== "front"}>
-            <div className="grupo-chips" style={{ marginBottom: 14 }}>
-              {(
-                [
-                  ["referentes", "Referencias externas · Web"],
-                  ["templates", "Templates extraídas"],
-                  ["tokens", "Design Tokens y WCAG"],
-                  ["componentes", "Componentes UI"],
-                  ["landings", "Landings"],
-                ] as Array<[TabFront, string]>
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`chip-formato ${tabFront === id ? "activo" : ""}`}
-                  onClick={() => setTabFront(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div hidden={tabFront !== "referentes"}>
-              <Referentes
-                referentes={referentes}
-                cargando={cargandoInicial}
-                error={errorReferentes}
-                onAgregarReferente={manejarAgregarReferente}
-                onAnalizarReferente={manejarAnalizarReferente}
-                onActualizarReferente={manejarActualizarReferente}
-                onEliminarReferente={manejarEliminarReferente}
-              />
-            </div>
-            <div hidden={tabFront !== "templates"}>
-              <TemplatesExtraidas />
-            </div>
-            <div hidden={tabFront !== "tokens"}>
-              <TokensUi />
-            </div>
-            <div hidden={tabFront !== "componentes"}>
-              <ComponentesUi />
-            </div>
-            <div hidden={tabFront !== "landings"}>
-              <LandingsUi />
-            </div>
+            <Referentes
+              referentes={referentes}
+              cargando={cargandoInicial}
+              error={errorReferentes}
+              onAgregarReferente={manejarAgregarReferente}
+              onAnalizarReferente={manejarAnalizarReferente}
+              onActualizarReferente={manejarActualizarReferente}
+              onEliminarReferente={manejarEliminarReferente}
+            />
           </div>
 
           <div hidden={vista !== "back"}>

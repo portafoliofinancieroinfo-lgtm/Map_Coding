@@ -1,12 +1,37 @@
-import { useState, type FormEvent } from "react";
-import { Bookmark, BookmarkCheck, ExternalLink, LayoutTemplate, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  ArrowLeft,
+  Bookmark,
+  BookmarkCheck,
+  ExternalLink,
+  LayoutTemplate,
+  Loader2,
+  Plus,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import type {
   RespuestaGenerarPlantillaReferente,
   ResultadoApi,
 } from "../../Base/api";
-import { Avanzado, Aviso, Ayuda, Paso } from "../../Base/componentes";
+import { Avanzado, Aviso, Ayuda } from "../../Base/componentes";
 import type { ContextoAppDiseno, ReferenteWeb, TipoReferente } from "../../Base/tipos";
+import { ComponentesUi } from "../Frontend/ComponentesUi";
+import { LandingsUi } from "../Frontend/LandingsUi";
+import { TemplatesExtraidas } from "../Frontend/TemplatesExtraidas";
+import { TokensUi } from "../Frontend/TokensUi";
 import "./referentes.css";
+
+type TabDetalle = "resumen" | "templates" | "tokens" | "componentes" | "landings";
+
+const PESTANAS_DETALLE: Array<{ id: TabDetalle; etiqueta: string }> = [
+  { id: "resumen", etiqueta: "Resumen y Captura" },
+  { id: "templates", etiqueta: "Templates extraídas" },
+  { id: "tokens", etiqueta: "Design Tokens y WCAG" },
+  { id: "componentes", etiqueta: "Componentes UI" },
+  { id: "landings", etiqueta: "Landings" },
+];
 
 const CONTEXTOS_APP: Array<{ id: ContextoAppDiseno; etiqueta: string }> = [
   { id: "general", etiqueta: "General" },
@@ -65,6 +90,38 @@ function nombreDesdeOrigen(origen: string): string {
   return partes[partes.length - 1] ?? origen;
 }
 
+function obtenerMetricasReferente(
+  ref: ReferenteWeb,
+  errorAnalisisPorId: Record<number, string>
+) {
+  const colores = ref.resumen?.colores ?? ref.paleta ?? [];
+  const fuentes = ref.resumen?.fuentes ?? ref.tipografia ?? [];
+  const patrones = ref.resumen?.patrones ?? ref.patrones ?? [];
+  const etiquetas = ref.etiquetas ?? [];
+  const falloAnalisis = errorAnalisisPorId[ref.id];
+  const estadoTexto = (ref.estado ?? "").toLowerCase();
+  const hayError = Boolean(falloAnalisis) || /error|fall/.test(estadoTexto);
+  const analizado = !hayError && (estadoTexto === "analizado" || colores.length > 0);
+  const esUrl = /^https?:\/\//i.test(ref.origen);
+  const resumen = analizado
+    ? `Encontramos ${colores.length} ${colores.length === 1 ? "color" : "colores"} y ${fuentes.length} ${
+        fuentes.length === 1 ? "tipografía" : "tipografías"
+      }.`
+    : "";
+
+  return {
+    colores,
+    fuentes,
+    patrones,
+    etiquetas,
+    falloAnalisis,
+    hayError,
+    analizado,
+    esUrl,
+    resumen,
+  };
+}
+
 export function Referentes({
   referentes,
   cargando,
@@ -75,6 +132,10 @@ export function Referentes({
   onEliminarReferente,
   onGenerarPlantilla,
 }: PropsReferentes) {
+  const [modalAbierto, setModalAbierto] = useState(false);
+  const [referenteActivoId, setReferenteActivoId] = useState<number | null>(null);
+  const [tabDetalle, setTabDetalle] = useState<TabDetalle>("resumen");
+
   const [nombre, setNombre] = useState("");
   const [origen, setOrigen] = useState("");
   const [etiquetasTexto, setEtiquetasTexto] = useState("");
@@ -90,6 +151,22 @@ export function Referentes({
   const [estadoPlantillaPorId, setEstadoPlantillaPorId] = useState<
     Record<number, EstadoPlantillaTarjeta>
   >({});
+
+  function abrirModal() {
+    setErrorRegistro(null);
+    setModalAbierto(true);
+  }
+
+  function cerrarModal() {
+    if (enviando) return;
+    setErrorRegistro(null);
+    setModalAbierto(false);
+  }
+
+  function abrirDetalle(id: number) {
+    setReferenteActivoId(id);
+    setTabDetalle("resumen");
+  }
 
   async function manejarEnvio(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -117,6 +194,7 @@ export function Referentes({
       setOrigen("");
       setEtiquetasTexto("");
       setContextoApp("general");
+      setModalAbierto(false);
     } finally {
       setEnviando(false);
     }
@@ -151,6 +229,23 @@ export function Referentes({
       if (fallo) setErrorAnalisisPorId((previo) => ({ ...previo, [id]: fallo }));
     } finally {
       setAnalizandoId(null);
+    }
+  }
+
+  async function manejarEliminar(id: number) {
+    if (!onEliminarReferente) return;
+    setEliminandoId(id);
+    try {
+      const err = await onEliminarReferente(id);
+      if (err) {
+        setErrorAnalisisPorId((prev) => ({ ...prev, [id]: err }));
+        return;
+      }
+      if (referenteActivoId === id) {
+        setReferenteActivoId(null);
+      }
+    } finally {
+      setEliminandoId(null);
     }
   }
 
@@ -189,188 +284,170 @@ export function Referentes({
     }
   }
 
+  function manejarTeclaTarjeta(evento: KeyboardEvent<HTMLElement>, id: number) {
+    if (evento.target !== evento.currentTarget) return;
+    if (evento.key === "Enter" || evento.key === " ") {
+      evento.preventDefault();
+      abrirDetalle(id);
+    }
+  }
+
+  const referenteActivo =
+    referenteActivoId !== null
+      ? referentes.find((r) => r.id === referenteActivoId) ?? null
+      : null;
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-      <Paso
-        numero={1}
-        titulo="Pega un enlace"
-        ayuda="Indica una web, un repositorio o una carpeta de tu equipo con un diseño que te guste. Aprenderemos sus colores y tipografías."
-      >
-        <form onSubmit={manejarEnvio} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          <div className="campo-grupo">
-            <label className="campo-etiqueta" htmlFor="ref-origen">
-              Enlace o carpeta
-            </label>
-            <input
-              id="ref-origen"
-              className="campo-entrada"
-              placeholder="https://ejemplo.com"
-              value={origen}
-              onChange={(evento) => setOrigen(evento.target.value)}
-              aria-describedby="ref-origen-ayuda"
-            />
-            <p id="ref-origen-ayuda" className="ayuda-campo">
-              Ejemplos: https://linear.app (una web), https://github.com/usuario/proyecto (un repositorio) o
-              C:\Proyectos\MiDiseño (una carpeta de tu equipo).
-            </p>
-          </div>
-          <div className="campo-grupo">
-            <label className="campo-etiqueta" htmlFor="ref-nombre">
-              Nombre (opcional)
-            </label>
-            <input
-              id="ref-nombre"
-              className="campo-entrada"
-              placeholder="Si lo dejas vacío, usaremos el nombre de la web"
-              value={nombre}
-              onChange={(evento) => setNombre(evento.target.value)}
-            />
-          </div>
-          <div className="campo-grupo">
-            <label className="campo-etiqueta" htmlFor="ref-etiquetas">
-              Etiquetas (opcional, separadas por coma)
-            </label>
-            <input
-              id="ref-etiquetas"
-              className="campo-entrada"
-              placeholder="saas, minimalista, oscuro, bento"
-              value={etiquetasTexto}
-              onChange={(evento) => setEtiquetasTexto(evento.target.value)}
-            />
-          </div>
-          <div className="campo-grupo" style={{ maxWidth: 320 }}>
-            <label className="campo-etiqueta" htmlFor="ref-contexto">
-              Contexto de la aplicación
-            </label>
-            <select
-              id="ref-contexto"
-              className="campo-select"
-              value={contextoApp}
-              onChange={(evento) => setContextoApp(evento.target.value as ContextoAppDiseno)}
-            >
-              {CONTEXTOS_APP.map((ctx) => (
-                <option key={ctx.id} value={ctx.id}>
-                  {ctx.etiqueta}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <button type="submit" className="boton-primario" disabled={enviando || !origen.trim()}>
-              <Plus size={15} />
-              <span>{enviando ? "Guardando…" : "Añadir este enlace"}</span>
-            </button>
-            {!origen.trim() && !enviando && (
-              <Ayuda>Pega primero un enlace o una carpeta para poder añadirlo.</Ayuda>
-            )}
-          </div>
-          {enviando && <Aviso tipo="info">Guardando… un momento.</Aviso>}
-          {errorRegistro && (
-            <div className="aviso aviso-alerta" role="alert">
-              No se pudo añadir: {errorRegistro}. Revisa que el enlace o la carpeta estén bien escritos.
-            </div>
-          )}
-        </form>
-      </Paso>
+      {referenteActivo ? (
+        (() => {
+          const {
+            colores,
+            fuentes,
+            patrones,
+            etiquetas,
+            falloAnalisis,
+            hayError,
+            analizado,
+            esUrl,
+            resumen,
+          } = obtenerMetricasReferente(referenteActivo, errorAnalisisPorId);
+          const analizando = analizandoId === referenteActivo.id;
+          const creando = creandoPlantillaId === referenteActivo.id;
+          const guardando = guardandoId === referenteActivo.id;
+          const eliminadoOcupado = eliminandoId === referenteActivo.id;
+          const ocupado = analizando || creando;
+          const estadoPlantilla = estadoPlantillaPorId[referenteActivo.id];
 
-      <Paso
-        numero={2}
-        titulo="Tarjetas de referentes"
-        ayuda="Cada tarjeta muestra captura o paleta, título, URL, etiquetas y acciones rápidas."
-      >
-        <div className="grupo-chips" style={{ marginBottom: 8 }}>
-          <button
-            type="button"
-            className={`chip-formato ${!soloGuardados ? "activo" : ""}`}
-            onClick={() => setSoloGuardados(false)}
-          >
-            Todos ({referentes.length})
-          </button>
-          <button
-            type="button"
-            className={`chip-formato ${soloGuardados ? "activo" : ""}`}
-            onClick={() => setSoloGuardados(true)}
-          >
-            Guardados ({referentes.filter((r) => r.guardado).length})
-          </button>
-        </div>
-        {error && (
-          <div className="aviso aviso-alerta" role="alert">
-            No se pudieron cargar tus enlaces: {error}. Recarga la página e inténtalo de nuevo.
-          </div>
-        )}
-        {cargando ? (
-          <Aviso tipo="info">Cargando tus enlaces… un momento.</Aviso>
-        ) : referentes.length === 0 ? (
-          <Aviso tipo="info">
-            Todavía no has añadido ningún enlace. Pega una web, un repositorio o una carpeta en el paso 1 y pulsa
-            «Añadir este enlace».
-          </Aviso>
-        ) : (
-          <div className="ref-grid">
-            {referentes
-              .filter((ref) => !soloGuardados || ref.guardado)
-              .map((ref) => {
-                const colores = ref.resumen?.colores ?? ref.paleta ?? [];
-                const fuentes = ref.resumen?.fuentes ?? ref.tipografia ?? [];
-                const patrones = ref.resumen?.patrones ?? ref.patrones ?? [];
-                const etiquetas = ref.etiquetas ?? [];
-                const falloAnalisis = errorAnalisisPorId[ref.id];
-                const estadoTexto = (ref.estado ?? "").toLowerCase();
-                const hayError = Boolean(falloAnalisis) || /error|fall/.test(estadoTexto);
-                const analizado = !hayError && (estadoTexto === "analizado" || colores.length > 0);
-                const analizando = analizandoId === ref.id;
-                const creando = creandoPlantillaId === ref.id;
-                const guardando = guardandoId === ref.id;
-                const ocupado = analizando || creando;
-                const esUrl = /^https?:\/\//i.test(ref.origen);
-                const estadoPlantilla = estadoPlantillaPorId[ref.id];
-                const resumen = analizado
-                  ? `Encontramos ${colores.length} ${colores.length === 1 ? "color" : "colores"} y ${fuentes.length} ${
-                      fuentes.length === 1 ? "tipografía" : "tipografías"
-                    }.`
-                  : "";
+          return (
+            <div className="ref-detalle">
+              <div>
+                <button
+                  type="button"
+                  className="boton-secundario"
+                  onClick={() => setReferenteActivoId(null)}
+                >
+                  <ArrowLeft size={14} />
+                  <span>Volver a las tarjetas</span>
+                </button>
+              </div>
 
-                return (
-                  <article key={ref.id} className="ref-tarjeta">
-                    <div className="ref-captura">
-                      {ref.captura_url ? (
-                        <img src={ref.captura_url} alt={`Captura de ${ref.nombre}`} />
-                      ) : colores.length > 0 ? (
-                        <div className="ref-captura-paleta" aria-label="Paleta del referente">
-                          {colores.slice(0, 5).map((hex, i) => (
-                            <span key={`${hex}-${i}`} style={{ backgroundColor: hex }} title={hex} />
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="ayuda-campo">Sin captura aún</span>
-                      )}
-                    </div>
+              <header className="ref-detalle-cabecera">
+                <div className="ref-detalle-info">
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <h2 className="ref-detalle-titulo">{referenteActivo.nombre}</h2>
+                    <span className="etiqueta-item">
+                      {etiquetaContexto(referenteActivo.contexto_app)}
+                    </span>
+                  </div>
+                  {esUrl ? (
+                    <a
+                      href={referenteActivo.origen}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="ayuda-campo"
+                      style={{ display: "inline-flex", alignItems: "center", gap: 4, wordBreak: "break-all" }}
+                    >
+                      <span>{referenteActivo.origen}</span>
+                      <ExternalLink size={12} />
+                    </a>
+                  ) : (
+                    <p className="ayuda-campo" style={{ wordBreak: "break-all" }}>
+                      {referenteActivo.origen}
+                    </p>
+                  )}
+                </div>
 
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                        <h3 style={{ margin: 0, fontSize: "16px" }}>{ref.nombre}</h3>
-                        <span className="etiqueta-item">{etiquetaContexto(ref.contexto_app)}</span>
+                <div className="ref-acciones" style={{ marginTop: 0 }}>
+                  <button
+                    type="button"
+                    className="boton-secundario"
+                    disabled={guardando}
+                    onClick={() => void manejarGuardar(referenteActivo)}
+                  >
+                    {referenteActivo.guardado ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+                    <span>{referenteActivo.guardado ? "Guardado" : "Guardar"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="boton-secundario"
+                    disabled={ocupado}
+                    onClick={() => void manejarAnalisis(referenteActivo.id)}
+                  >
+                    {analizando ? <Loader2 size={14} /> : <Sparkles size={14} color="#F9AFED" />}
+                    <span>{analizando ? "Analizando…" : analizado ? "Re-analizar" : "Analizar"}</span>
+                  </button>
+                  {onEliminarReferente && (
+                    <button
+                      type="button"
+                      className="boton-secundario"
+                      disabled={ocupado || eliminadoOcupado}
+                      aria-label={`Eliminar ${referenteActivo.nombre}`}
+                      title="Eliminar referente"
+                      onClick={() => void manejarEliminar(referenteActivo.id)}
+                    >
+                      {eliminadoOcupado ? <Loader2 size={14} /> : <Trash2 size={14} />}
+                      <span>Eliminar</span>
+                    </button>
+                  )}
+                </div>
+              </header>
+
+              <div className="grupo-chips" role="tablist" aria-label="Secciones de Front del referente">
+                {PESTANAS_DETALLE.map((pestana) => (
+                  <button
+                    key={pestana.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={tabDetalle === pestana.id}
+                    className={`chip-formato ${tabDetalle === pestana.id ? "activo" : ""}`}
+                    onClick={() => setTabDetalle(pestana.id)}
+                  >
+                    {pestana.etiqueta}
+                  </button>
+                ))}
+              </div>
+
+              {tabDetalle === "resumen" && (
+                <section className="ref-detalle-panel" aria-label="Resumen y Captura">
+                  <div className="ref-detalle-captura">
+                    {referenteActivo.captura_url ? (
+                      <img
+                        src={referenteActivo.captura_url}
+                        alt={`Captura de ${referenteActivo.nombre}`}
+                      />
+                    ) : colores.length > 0 ? (
+                      <div className="ref-captura-paleta" aria-label="Paleta del referente">
+                        {colores.slice(0, 5).map((hex, i) => (
+                          <span key={`${hex}-${i}`} style={{ backgroundColor: hex }} title={hex} />
+                        ))}
                       </div>
-                      {esUrl ? (
-                        <a
-                          href={ref.origen}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="ayuda-campo"
-                          style={{ display: "inline-flex", alignItems: "center", gap: 4, wordBreak: "break-all" }}
-                        >
-                          <span>{ref.origen}</span>
-                          <ExternalLink size={12} />
-                        </a>
-                      ) : (
-                        <p className="ayuda-campo" style={{ wordBreak: "break-all" }}>
-                          {ref.origen}
-                        </p>
-                      )}
-                    </div>
+                    ) : (
+                      <span className="ayuda-campo">Sin captura aún</span>
+                    )}
+                  </div>
 
-                    {etiquetas.length > 0 && (
+                  {analizando ? (
+                    <Aviso tipo="info">Analizando… puede tardar unos segundos.</Aviso>
+                  ) : hayError ? (
+                    <div className="aviso aviso-alerta" role="alert">
+                      No se pudo leer: {falloAnalisis ?? referenteActivo.estado}.
+                    </div>
+                  ) : analizado ? (
+                    <Aviso tipo="exito">Analizado. {resumen}</Aviso>
+                  ) : (
+                    <Aviso tipo="info">Pendiente de analizar.</Aviso>
+                  )}
+
+                  {referenteActivo.resumen_ia && (
+                    <p className="ayuda-campo" style={{ margin: 0 }}>
+                      {referenteActivo.resumen_ia}
+                    </p>
+                  )}
+
+                  {etiquetas.length > 0 && (
+                    <div className="campo-grupo">
+                      <span className="campo-etiqueta">Etiquetas</span>
                       <div className="etiqueta-lista">
                         {etiquetas.map((et) => (
                           <span key={et} className="etiqueta-item">
@@ -378,45 +455,84 @@ export function Referentes({
                           </span>
                         ))}
                       </div>
-                    )}
+                    </div>
+                  )}
 
-                    {analizando ? (
-                      <Aviso tipo="info">Analizando… puede tardar unos segundos.</Aviso>
-                    ) : hayError ? (
-                      <div className="aviso aviso-alerta" role="alert">
-                        No se pudo leer: {falloAnalisis ?? ref.estado}.
-                      </div>
-                    ) : analizado ? (
-                      <Aviso tipo="exito">Analizado. {resumen}</Aviso>
-                    ) : (
-                      <Aviso tipo="info">Pendiente de analizar.</Aviso>
-                    )}
-
-                    {analizado && (
-                      <Avanzado resumen="Ver tokens y detalles">
-                        <div className="ref-muestras" style={{ marginBottom: 8 }}>
-                          {colores.map((hex, indice) => (
-                            <span key={`${indice}-${hex}`} className="ref-muestra">
-                              <span className="muestra-color" style={{ backgroundColor: hex }} title={hex} />
-                              <span>{hex}</span>
-                            </span>
-                          ))}
+                  {(colores.length > 0 || fuentes.length > 0 || patrones.length > 0) && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                      {colores.length > 0 && (
+                        <div className="campo-grupo">
+                          <span className="campo-etiqueta">Paleta de colores</span>
+                          <div className="ref-muestras">
+                            {colores.map((hex, indice) => (
+                              <span key={`${indice}-${hex}`} className="ref-muestra">
+                                <span
+                                  className="muestra-color"
+                                  style={{ backgroundColor: hex }}
+                                  title={hex}
+                                />
+                                <span>{hex}</span>
+                              </span>
+                            ))}
+                          </div>
                         </div>
-                        <div className="etiqueta-lista">
-                          {fuentes.map((tip, indice) => (
-                            <span key={`${indice}-${tip}`} className="etiqueta-item">
-                              {tip}
-                            </span>
-                          ))}
-                          {patrones.map((pat, indice) => (
-                            <span key={`${indice}-${pat}`} className="etiqueta-item">
-                              {pat}
-                            </span>
-                          ))}
+                      )}
+                      {(fuentes.length > 0 || patrones.length > 0) && (
+                        <div className="campo-grupo">
+                          <span className="campo-etiqueta">Fuentes y patrones</span>
+                          <div className="etiqueta-lista">
+                            {fuentes.map((tip, indice) => (
+                              <span key={`${indice}-${tip}`} className="etiqueta-item">
+                                {tip}
+                              </span>
+                            ))}
+                            {patrones.map((pat, indice) => (
+                              <span key={`${indice}-${pat}`} className="etiqueta-item">
+                                {pat}
+                              </span>
+                            ))}
+                          </div>
                         </div>
-                      </Avanzado>
-                    )}
+                      )}
+                    </div>
+                  )}
 
+                  <div className="campo-grupo" style={{ maxWidth: 320 }}>
+                    <label className="campo-etiqueta" htmlFor={`ref-detalle-ctx-${referenteActivo.id}`}>
+                      Contexto
+                    </label>
+                    <select
+                      id={`ref-detalle-ctx-${referenteActivo.id}`}
+                      className="campo-select"
+                      disabled={guardando}
+                      value={referenteActivo.contexto_app ?? "general"}
+                      onChange={(evento) =>
+                        void manejarCambiarContexto(referenteActivo, evento.target.value)
+                      }
+                    >
+                      {CONTEXTOS_APP.map((ctx) => (
+                        <option key={ctx.id} value={ctx.id}>
+                          {ctx.etiqueta}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    <div>
+                      <button
+                        type="button"
+                        className="boton-primario"
+                        disabled={!analizado || ocupado || !onGenerarPlantilla}
+                        onClick={() => void manejarCrearPlantilla(referenteActivo.id)}
+                      >
+                        {creando ? <Loader2 size={14} /> : <LayoutTemplate size={14} />}
+                        <span>{creando ? "Creando…" : "Usar como referencia"}</span>
+                      </button>
+                      {!analizado && (
+                        <Ayuda>Analiza este referente para habilitar la creación de plantilla.</Ayuda>
+                      )}
+                    </div>
                     {estadoPlantilla &&
                       (estadoPlantilla.ok ? (
                         <Aviso tipo="exito">{estadoPlantilla.mensaje}</Aviso>
@@ -425,130 +541,425 @@ export function Referentes({
                           {estadoPlantilla.mensaje}
                         </div>
                       ))}
+                  </div>
+                </section>
+              )}
 
-                    <div className="campo-grupo" style={{ marginTop: 4 }}>
-                      <label className="campo-etiqueta" htmlFor={`ref-ctx-${ref.id}`}>
-                        Contexto
-                      </label>
-                      <select
-                        id={`ref-ctx-${ref.id}`}
-                        className="campo-select"
-                        disabled={guardando}
-                        value={ref.contexto_app ?? "general"}
-                        onChange={(evento) => void manejarCambiarContexto(ref, evento.target.value)}
-                      >
-                        {CONTEXTOS_APP.map((ctx) => (
-                          <option key={ctx.id} value={ctx.id}>
-                            {ctx.etiqueta}
-                          </option>
+              {tabDetalle === "templates" && <TemplatesExtraidas />}
+              {tabDetalle === "tokens" && <TokensUi />}
+              {tabDetalle === "componentes" && <ComponentesUi />}
+              {tabDetalle === "landings" && <LandingsUi />}
+            </div>
+          );
+        })()
+      ) : (
+        <>
+          <div className="grupo-chips">
+            <button
+              type="button"
+              className={`chip-formato ${!soloGuardados ? "activo" : ""}`}
+              onClick={() => setSoloGuardados(false)}
+            >
+              Todos ({referentes.length})
+            </button>
+            <button
+              type="button"
+              className={`chip-formato ${soloGuardados ? "activo" : ""}`}
+              onClick={() => setSoloGuardados(true)}
+            >
+              Guardados ({referentes.filter((r) => r.guardado).length})
+            </button>
+          </div>
+
+          {error && (
+            <div className="aviso aviso-alerta" role="alert">
+              No se pudieron cargar tus enlaces: {error}. Recarga la página e inténtalo de nuevo.
+            </div>
+          )}
+
+          {cargando ? (
+            <Aviso tipo="info">Cargando tus enlaces… un momento.</Aviso>
+          ) : (
+            <div className="ref-grid">
+              <button
+                type="button"
+                className="ref-tarjeta ref-card-agregar"
+                onClick={abrirModal}
+              >
+                <Plus size={36} />
+                <span>Añadir referente</span>
+              </button>
+
+              {referentes
+                .filter((ref) => !soloGuardados || ref.guardado)
+                .map((ref) => {
+                  const {
+                    colores,
+                    fuentes,
+                    patrones,
+                    etiquetas,
+                    falloAnalisis,
+                    hayError,
+                    analizado,
+                    esUrl,
+                    resumen,
+                  } = obtenerMetricasReferente(ref, errorAnalisisPorId);
+                  const analizando = analizandoId === ref.id;
+                  const creando = creandoPlantillaId === ref.id;
+                  const guardando = guardandoId === ref.id;
+                  const ocupado = analizando || creando;
+                  const estadoPlantilla = estadoPlantillaPorId[ref.id];
+
+                  return (
+                    <article
+                      key={ref.id}
+                      className="ref-tarjeta ref-tarjeta-interactiva"
+                      tabIndex={0}
+                      onClick={() => abrirDetalle(ref.id)}
+                      onKeyDown={(evento) => manejarTeclaTarjeta(evento, ref.id)}
+                    >
+                      <div className="ref-captura">
+                        {ref.captura_url ? (
+                          <img src={ref.captura_url} alt={`Captura de ${ref.nombre}`} />
+                        ) : colores.length > 0 ? (
+                          <div className="ref-captura-paleta" aria-label="Paleta del referente">
+                            {colores.slice(0, 5).map((hex, i) => (
+                              <span key={`${hex}-${i}`} style={{ backgroundColor: hex }} title={hex} />
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="ayuda-campo">Sin captura aún</span>
+                        )}
+                      </div>
+
+                      <div>
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 8,
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <h3 style={{ margin: 0, fontSize: "16px" }}>{ref.nombre}</h3>
+                          <span className="etiqueta-item">{etiquetaContexto(ref.contexto_app)}</span>
+                        </div>
+                        {esUrl ? (
+                          <a
+                            href={ref.origen}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="ayuda-campo"
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                              wordBreak: "break-all",
+                            }}
+                            onClick={(evento) => evento.stopPropagation()}
+                          >
+                            <span>{ref.origen}</span>
+                            <ExternalLink size={12} />
+                          </a>
+                        ) : (
+                          <p className="ayuda-campo" style={{ wordBreak: "break-all" }}>
+                            {ref.origen}
+                          </p>
+                        )}
+                      </div>
+
+                      {etiquetas.length > 0 && (
+                        <div className="etiqueta-lista">
+                          {etiquetas.map((et) => (
+                            <span key={et} className="etiqueta-item">
+                              {et}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {analizando ? (
+                        <Aviso tipo="info">Analizando… puede tardar unos segundos.</Aviso>
+                      ) : hayError ? (
+                        <div className="aviso aviso-alerta" role="alert">
+                          No se pudo leer: {falloAnalisis ?? ref.estado}.
+                        </div>
+                      ) : analizado ? (
+                        <Aviso tipo="exito">Analizado. {resumen}</Aviso>
+                      ) : (
+                        <Aviso tipo="info">Pendiente de analizar.</Aviso>
+                      )}
+
+                      {analizado && (
+                        <div onClick={(evento) => evento.stopPropagation()}>
+                          <Avanzado resumen="Ver tokens y detalles">
+                            <div className="ref-muestras" style={{ marginBottom: 8 }}>
+                              {colores.map((hex, indice) => (
+                                <span key={`${indice}-${hex}`} className="ref-muestra">
+                                  <span
+                                    className="muestra-color"
+                                    style={{ backgroundColor: hex }}
+                                    title={hex}
+                                  />
+                                  <span>{hex}</span>
+                                </span>
+                              ))}
+                            </div>
+                            <div className="etiqueta-lista">
+                              {fuentes.map((tip, indice) => (
+                                <span key={`${indice}-${tip}`} className="etiqueta-item">
+                                  {tip}
+                                </span>
+                              ))}
+                              {patrones.map((pat, indice) => (
+                                <span key={`${indice}-${pat}`} className="etiqueta-item">
+                                  {pat}
+                                </span>
+                              ))}
+                            </div>
+                          </Avanzado>
+                        </div>
+                      )}
+
+                      {estadoPlantilla &&
+                        (estadoPlantilla.ok ? (
+                          <Aviso tipo="exito">{estadoPlantilla.mensaje}</Aviso>
+                        ) : (
+                          <div className="aviso aviso-alerta" role="alert">
+                            {estadoPlantilla.mensaje}
+                          </div>
                         ))}
-                      </select>
-                    </div>
 
-                    <div className="ref-acciones">
-                      <button
-                        type="button"
-                        className="boton-secundario"
-                        disabled={guardando}
-                        onClick={() => void manejarGuardar(ref)}
-                      >
-                        {ref.guardado ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
-                        <span>{ref.guardado ? "Guardado" : "Guardar"}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="boton-secundario"
-                        disabled={ocupado}
-                        onClick={() => void manejarAnalisis(ref.id)}
-                      >
-                        {analizando ? <Loader2 size={14} /> : <Sparkles size={14} color="#F9AFED" />}
-                        <span>{analizando ? "Analizando…" : analizado ? "Re-analizar" : "Analizar"}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="boton-primario"
-                        disabled={!analizado || ocupado}
-                        onClick={() => void manejarCrearPlantilla(ref.id)}
-                      >
-                        {creando ? <Loader2 size={14} /> : <LayoutTemplate size={14} />}
-                        <span>{creando ? "Creando…" : "Usar como referencia"}</span>
-                      </button>
-                      {onEliminarReferente && (
+                      <div className="campo-grupo" style={{ marginTop: 4 }}>
+                        <label
+                          className="campo-etiqueta"
+                          htmlFor={`ref-ctx-${ref.id}`}
+                          onClick={(evento) => evento.stopPropagation()}
+                        >
+                          Contexto
+                        </label>
+                        <select
+                          id={`ref-ctx-${ref.id}`}
+                          className="campo-select"
+                          disabled={guardando}
+                          value={ref.contexto_app ?? "general"}
+                          onClick={(evento) => evento.stopPropagation()}
+                          onChange={(evento) =>
+                            void manejarCambiarContexto(ref, evento.target.value)
+                          }
+                        >
+                          {CONTEXTOS_APP.map((ctx) => (
+                            <option key={ctx.id} value={ctx.id}>
+                              {ctx.etiqueta}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="ref-acciones">
                         <button
                           type="button"
                           className="boton-secundario"
-                          disabled={ocupado || eliminandoId === ref.id}
-                          aria-label={`Eliminar ${ref.nombre}`}
-                          title="Eliminar referente"
-                          onClick={async () => {
-                            setEliminandoId(ref.id);
-                            const err = await onEliminarReferente(ref.id);
-                            if (err) {
-                              setErrorAnalisisPorId((prev) => ({ ...prev, [ref.id]: err }));
-                            }
-                            setEliminandoId(null);
+                          disabled={guardando}
+                          onClick={(evento) => {
+                            evento.stopPropagation();
+                            void manejarGuardar(ref);
                           }}
                         >
-                          {eliminandoId === ref.id ? <Loader2 size={14} /> : <Trash2 size={14} />}
-                          <span>Eliminar</span>
+                          {ref.guardado ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+                          <span>{ref.guardado ? "Guardado" : "Guardar"}</span>
                         </button>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-          </div>
-        )}
-      </Paso>
+                        <button
+                          type="button"
+                          className="boton-secundario"
+                          disabled={ocupado}
+                          onClick={(evento) => {
+                            evento.stopPropagation();
+                            void manejarAnalisis(ref.id);
+                          }}
+                        >
+                          {analizando ? (
+                            <Loader2 size={14} />
+                          ) : (
+                            <Sparkles size={14} color="#F9AFED" />
+                          )}
+                          <span>
+                            {analizando ? "Analizando…" : analizado ? "Re-analizar" : "Analizar"}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="boton-primario"
+                          disabled={!analizado || ocupado}
+                          onClick={(evento) => {
+                            evento.stopPropagation();
+                            void manejarCrearPlantilla(ref.id);
+                          }}
+                        >
+                          {creando ? <Loader2 size={14} /> : <LayoutTemplate size={14} />}
+                          <span>{creando ? "Creando…" : "Usar como referencia"}</span>
+                        </button>
+                        {onEliminarReferente && (
+                          <button
+                            type="button"
+                            className="boton-secundario"
+                            disabled={ocupado || eliminandoId === ref.id}
+                            aria-label={`Eliminar ${ref.nombre}`}
+                            title="Eliminar referente"
+                            onClick={(evento) => {
+                              evento.stopPropagation();
+                              void manejarEliminar(ref.id);
+                            }}
+                          >
+                            {eliminandoId === ref.id ? (
+                              <Loader2 size={14} />
+                            ) : (
+                              <Trash2 size={14} />
+                            )}
+                            <span>Eliminar</span>
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+            </div>
+          )}
+        </>
+      )}
 
-      <Paso
-        numero={3}
-        titulo="Crea un diseño parecido"
-        ayuda="Con los colores y tipografías encontrados guardamos una plantilla tuya para usarla en tus propios diseños."
-      >
-        <Aviso tipo="info">
-          Usaremos el asistente de IA para ponerle nombre a la plantilla y puede tardar un poco. Mientras tanto no
-          cierres esta pantalla.
-        </Aviso>
-        {referentes.length === 0 && <Ayuda>Primero añade y analiza un enlace (pasos 1 y 2).</Ayuda>}
-        {referentes.map((ref) => {
-          const colores = ref.resumen?.colores ?? ref.paleta ?? [];
-          const estadoTexto = (ref.estado ?? "").toLowerCase();
-          const listo = !errorAnalisisPorId[ref.id] && !/error|fall/.test(estadoTexto) && (estadoTexto === "analizado" || colores.length > 0);
-          const creando = creandoPlantillaId === ref.id;
-          const estadoPlantilla = estadoPlantillaPorId[ref.id];
-          return (
-            <div key={ref.id} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+      {modalAbierto && (
+        <div
+          className="ref-modal-fondo"
+          onClick={cerrarModal}
+          onKeyDown={(evento) => {
+            if (evento.key === "Escape") cerrarModal();
+          }}
+        >
+          <div
+            className="ref-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ref-modal-titulo"
+            onClick={(evento) => evento.stopPropagation()}
+          >
+            <div className="ref-modal-cabecera">
               <div>
+                <h2 id="ref-modal-titulo" className="ref-modal-titulo">
+                  Añadir referente
+                </h2>
+                <p className="ayuda-campo" style={{ margin: "4px 0 0" }}>
+                  Indica una web, un repositorio o una carpeta de tu equipo con un diseño que te guste.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="boton-secundario"
+                aria-label="Cerrar modal"
+                disabled={enviando}
+                onClick={cerrarModal}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <form
+              onSubmit={manejarEnvio}
+              style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+            >
+              <div className="campo-grupo">
+                <label className="campo-etiqueta" htmlFor="ref-origen">
+                  Enlace o carpeta
+                </label>
+                <input
+                  id="ref-origen"
+                  className="campo-entrada"
+                  placeholder="https://ejemplo.com"
+                  value={origen}
+                  onChange={(evento) => setOrigen(evento.target.value)}
+                  aria-describedby="ref-origen-ayuda"
+                  autoFocus
+                />
+                <p id="ref-origen-ayuda" className="ayuda-campo">
+                  Ejemplos: https://linear.app, https://github.com/usuario/proyecto o
+                  C:\Proyectos\MiDiseño.
+                </p>
+              </div>
+
+              <div className="campo-grupo">
+                <label className="campo-etiqueta" htmlFor="ref-nombre">
+                  Nombre (opcional)
+                </label>
+                <input
+                  id="ref-nombre"
+                  className="campo-entrada"
+                  placeholder="Si lo dejas vacío, usaremos el nombre de la web"
+                  value={nombre}
+                  onChange={(evento) => setNombre(evento.target.value)}
+                />
+              </div>
+
+              <div className="campo-grupo">
+                <label className="campo-etiqueta" htmlFor="ref-etiquetas">
+                  Etiquetas (opcional, separadas por coma)
+                </label>
+                <input
+                  id="ref-etiquetas"
+                  className="campo-entrada"
+                  placeholder="saas, minimalista, oscuro, bento"
+                  value={etiquetasTexto}
+                  onChange={(evento) => setEtiquetasTexto(evento.target.value)}
+                />
+              </div>
+
+              <div className="campo-grupo">
+                <label className="campo-etiqueta" htmlFor="ref-contexto">
+                  Contexto de la aplicación
+                </label>
+                <select
+                  id="ref-contexto"
+                  className="campo-select"
+                  value={contextoApp}
+                  onChange={(evento) => setContextoApp(evento.target.value as ContextoAppDiseno)}
+                >
+                  {CONTEXTOS_APP.map((ctx) => (
+                    <option key={ctx.id} value={ctx.id}>
+                      {ctx.etiqueta}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {enviando && <Aviso tipo="info">Guardando… un momento.</Aviso>}
+              {errorRegistro && (
+                <div className="aviso aviso-alerta" role="alert">
+                  No se pudo añadir: {errorRegistro}. Revisa que el enlace o la carpeta estén bien escritos.
+                </div>
+              )}
+
+              <div className="ref-modal-acciones">
                 <button
                   type="button"
-                  className="boton-primario"
-                  disabled={!listo || creandoPlantillaId !== null || analizandoId !== null}
-                  onClick={() => void manejarCrearPlantilla(ref.id)}
-                  aria-describedby={`ref-plantilla-ayuda-${ref.id}`}
+                  className="boton-secundario"
+                  disabled={enviando}
+                  onClick={cerrarModal}
                 >
-                  {creando ? <Loader2 size={14} /> : <LayoutTemplate size={14} />}
-                  <span>{creando ? "Creando plantilla…" : `Crear plantilla con estos colores (${ref.nombre})`}</span>
+                  Cancelar
                 </button>
-                {!listo && (
-                  <p id={`ref-plantilla-ayuda-${ref.id}`} className="ayuda-campo">
-                    Primero analiza «{ref.nombre}» en el paso 2.
-                  </p>
-                )}
+                <button
+                  type="submit"
+                  className="boton-primario"
+                  disabled={enviando || !origen.trim()}
+                >
+                  <Plus size={15} />
+                  <span>{enviando ? "Guardando…" : "Añadir referente"}</span>
+                </button>
               </div>
-              {creando && <Aviso tipo="info">Creando la plantilla… puede tardar unos segundos.</Aviso>}
-              {estadoPlantilla &&
-                (estadoPlantilla.ok ? (
-                  <Aviso tipo="exito">{estadoPlantilla.mensaje}</Aviso>
-                ) : (
-                  <div className="aviso aviso-alerta" role="alert">
-                    {estadoPlantilla.mensaje}
-                  </div>
-                ))}
-            </div>
-          );
-        })}
-      </Paso>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
