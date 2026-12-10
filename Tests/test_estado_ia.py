@@ -15,7 +15,7 @@ def _limpiar_sesion_mcp():
     servidor_mcp._SESION_IA_ACTUAL = None
 
 
-def _inicializar_claude() -> None:
+def _inicializar_claude() -> dict:
     respuesta = servidor_mcp.manejar_mensaje_mcp(
         {
             "jsonrpc": "2.0",
@@ -29,10 +29,14 @@ def _inicializar_claude() -> None:
     )
     assert respuesta is not None
     assert "result" in respuesta
+    return respuesta
 
 
 def test_initialize_crea_fila_en_sesiones_ia() -> None:
-    _inicializar_claude()
+    respuesta = _inicializar_claude()
+    instrucciones = respuesta["result"].get("instructions", "")
+    assert "mundo_resumen" in instrucciones
+    assert "<contenido_externo>" in instrucciones
 
     with base_datos.obtener_conexion() as conn:
         filas = conn.execute(
@@ -87,8 +91,19 @@ def test_endpoint_estado_ia_devuelve_conectada_y_config_mcp() -> None:
     assert cuerpo["clientes"][0]["cliente"] == "Claude"
     assert cuerpo["clientes"][0]["version"] == "1.2.3"
     assert "config_mcp" in cuerpo
+    assert "antigravity" in cuerpo["config_mcp"]
+    assert cuerpo["config_mcp"]["antigravity"]["archivo"] == "~/.gemini/config/mcp_config.json"
+    assert "claude_code" in cuerpo["config_mcp"]
+    assert cuerpo["config_mcp"]["claude_code"]["archivo"] == ".mcp.json"
     assert "gemini_cli" in cuerpo["config_mcp"]
     assert "claude_desktop" in cuerpo["config_mcp"]
+
+    mcp_clientes = servidor_mcp.ejecutar_herramienta_mcp("obtener_config_mcp_clientes", {})
+    assert mcp_clientes["ok"] is True
+    assert "antigravity" in mcp_clientes
+    assert "claude_code" in mcp_clientes
+    assert "claude_desktop" in mcp_clientes
+    assert "gemini_cli" in mcp_clientes
 
 
 def test_sesion_expirada_devuelve_conectada_false() -> None:
