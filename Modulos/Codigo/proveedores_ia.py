@@ -371,17 +371,19 @@ def _post_json(url: str, cuerpo: dict[str, Any], cabeceras: dict[str, str]) -> d
 
 
 def _ejecutar_cli(comando: list[str]) -> str:
+    ejecutable = shutil.which(comando[0]) or comando[0]
+    usar_shell = os.name == "nt" and ejecutable.lower().endswith((".cmd", ".bat"))
     try:
         with _obtener_lock_cli(comando[0]):
             proc = subprocess.run(
-                comando,
+                [ejecutable, *comando[1:]],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
                 timeout=TIMEOUT_CLI,
-                shell=os.name == "nt",
+                shell=usar_shell,
             )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError(f"Fallo el CLI {comando[0]}: {exc}") from exc
@@ -419,7 +421,20 @@ def _consultar_gemini(prompt: str, modelo: str, sistema: str | None) -> str:
             if modelo and (modelo.startswith("gemini-4-") or modelo.startswith("claude-"))
             else MODELO_GEMINI_CLI_DEFECTO
         )
-        return _ejecutar_cli([ruta_agy, "-p", texto, "--model", modelo_cli, "--output-format", "text"])
+        return _ejecutar_cli(
+            [
+                ruta_agy,
+                "-p",
+                texto,
+                "--model",
+                modelo_cli,
+                "--disable-slash-commands",
+                "--output-format",
+                "text",
+                "--print-timeout",
+                f"{max(30, TIMEOUT_CLI - 10)}s",
+            ]
+        )
     if shutil.which("gemini"):
         texto = f"{sistema}\n\n{prompt}" if sistema else prompt
         return _ejecutar_cli(["gemini", "-p", json.dumps(texto, ensure_ascii=False)])
