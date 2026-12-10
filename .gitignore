@@ -10,3 +10,8 @@ dist/
 .env
 .pytest_cache/
 *.tsbuildinfo
+
+.coverage
+coverage.xml
+htmlcov/
+.ruff_cache/

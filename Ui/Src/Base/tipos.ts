@@ -1,10 +1,9 @@
 export type VistaEstudio =
   | "inicio"
-  | "asistente"
-  | "referentes_ui"
-  | "estudio_creativo"
-  | "marketing"
-  | "codigo_arq";
+  | "documentacion"
+  | "front"
+  | "back"
+  | "marketing";
 
 export type SuiteEstudio =
   | "chats"
@@ -613,6 +612,10 @@ export interface SolicitudChatStream {
   modulo?: string;
   sistema_prompt?: string;
   auto_aprobar?: boolean;
+  solo_local?: boolean;
+  usar_local_complemento?: boolean;
+  skills_activas?: string[];
+  modulo_destino?: string;
 }
 
 export type EventoChatStream =
@@ -623,6 +626,16 @@ export type EventoChatStream =
       motivo_modelo?: string;
       automatico?: boolean;
       tarea?: string;
+      modulo_conectado?: string;
+      skills_aplicadas?: string[];
+    }
+  | {
+      tipo: "estado";
+      fase: string;
+      detalle: string;
+      paso?: number;
+      total_pasos?: number;
+      herramienta?: string;
     }
   | { tipo: "texto"; dato: string }
   | { tipo: "herramienta"; nombre: string; argumentos: Record<string, unknown>; resultado: Record<string, unknown> }
@@ -649,6 +662,10 @@ export interface SolicitudAsistente {
   sistema_prompt?: string;
   adjunto_nombre?: string;
   adjunto_contenido?: string;
+  solo_local?: boolean;
+  usar_local_complemento?: boolean;
+  skills_activas?: string[];
+  modulo_destino?: string;
 }
 
 export interface RespuestaAsistente {
@@ -660,6 +677,35 @@ export interface RespuestaAsistente {
   conversacion_id?: number;
   modelo_elegido?: string;
   motivo_modelo?: string;
+  modulo_conectado?: string;
+  skills_aplicadas?: string[];
+}
+
+export interface FuncionChatCatalogo {
+  id: string;
+  modulo: string;
+  nombre: string;
+  comando: string;
+  descripcion: string;
+}
+
+export interface SkillDisponible {
+  id: string;
+  nombre: string;
+  descripcion: string;
+  ruta: string;
+}
+
+export interface CatalogoChatRespuesta {
+  funciones: FuncionChatCatalogo[];
+  skills: SkillDisponible[];
+  herramientas_mcp: Array<{ nombre: string; descripcion: string; escritura: boolean; modulo: string }>;
+}
+
+export interface ArchivoDocumentacion {
+  nombre: string;
+  ruta: string;
+  contenido: string;
 }
 
 export interface ModeloOllamaInfo {

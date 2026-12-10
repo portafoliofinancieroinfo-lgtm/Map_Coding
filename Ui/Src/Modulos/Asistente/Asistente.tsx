@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import {
   AlertTriangle,
+  Blocks,
   Bot,
   CheckCircle2,
   ClipboardList,
@@ -10,6 +11,7 @@ import {
   FilePenLine,
   FolderGit2,
   FolderOpen,
+  HardDrive,
   History,
   Loader2,
   MessageSquarePlus,
@@ -24,6 +26,7 @@ import {
   Trash2,
   User,
   Wand2,
+  Wrench,
   X,
   XCircle,
   Zap,
@@ -36,6 +39,7 @@ import {
   eliminarTodasConversacionesChat,
   listarConversacionesChat,
   listarModelosOllama,
+  obtenerCatalogoChat,
   obtenerConversacionChat,
   refinarPromptChat,
   responderConfirmacionChat,
@@ -44,21 +48,26 @@ import {
 } from "../../Base/api";
 import {
   guardarModeloOllama,
+  guardarModoRed,
   guardarProveedorIA,
   guardarRutaProyecto,
   leerModeloOllama,
+  leerModoRed,
   leerProveedorIA,
   leerRutaProyecto,
   suscribirProveedorIA,
+  type ModoRedIA,
 } from "../../Base/preferencias";
 import type {
   BorradorChat,
   ConversacionChat,
+  FuncionChatCatalogo,
   ModeloOllamaInfo,
   ModoAsistente,
   ProveedorCodigo,
   RespuestaRefinarPrompt,
   RespuestaVerificarCruzada,
+  SkillDisponible,
 } from "../../Base/tipos";
 import { MarkdownChat } from "./-markdown";
 import { MotoresMcp } from "./MotoresMcp";
@@ -69,6 +78,22 @@ interface ConfirmacionPendienteUI {
   argumentos: Record<string, unknown>;
   diff?: string;
   ruta?: string;
+}
+
+interface ActividadIA {
+  fase: string;
+  detalle: string;
+  modelo?: string;
+  paso?: number;
+  totalPasos?: number;
+  pasosLog: string[];
+  inicioMs: number;
+}
+
+function formatearCronometro(segundos: number): string {
+  const mins = Math.floor(segundos / 60);
+  const segs = segundos % 60;
+  return `${String(mins).padStart(2, "0")}:${String(segs).padStart(2, "0")}`;
 }
 
 interface MensajeChat {
@@ -85,38 +110,11 @@ interface MensajeChat {
   verificacion?: RespuestaVerificarCruzada | null;
 }
 
-const ACCIONES_RAPIDAS: Array<{
-  etiqueta: string;
-  comando: string;
-  icono: typeof ScanSearch;
-  destacada?: boolean;
-}> = [
-  {
-    etiqueta: "Auto_Mejora (App o sí misma)",
-    comando: "/auto_mejora",
-    icono: Wand2,
-    destacada: true,
-  },
-  {
-    etiqueta: "Analizar app automáticamente",
-    comando: "/auto",
-    icono: ScanSearch,
-  },
-  {
-    etiqueta: "Ejecutar Auto-Auditoría",
-    comando: "/auditar",
-    icono: ShieldCheck,
-  },
-  {
-    etiqueta: "Lanzar Modo /swarm (/agent-model)",
-    comando: "/swarm",
-    icono: Network,
-  },
-  {
-    etiqueta: "Estado de Ollama, Gemini, Claude y MCP",
-    comando: "/proveedores",
-    icono: Cpu,
-  },
+const MODULOS_CONECTADOS: Array<{ id: string; etiqueta: string }> = [
+  { id: "documentacion", etiqueta: "Documentación" },
+  { id: "front", etiqueta: "Front" },
+  { id: "back", etiqueta: "Back" },
+  { id: "marketing", etiqueta: "Marketing" },
 ];
 
 const ETIQUETA_ACCION: Record<string, string> = {
@@ -203,6 +201,7 @@ function BloqueDatosAsistente({
     const esPropia = Boolean(datos.es_propia);
     const analisis = esObjeto(datos.analisis) ? datos.analisis : null;
     const auditoria = esObjeto(datos.auditoria) ? datos.auditoria : null;
+    const tresPartes = esObjeto(datos.tres_partes) ? datos.tres_partes : null;
     const swarmObj = esObjeto(datos.swarm) ? datos.swarm : null;
 
     const nombreApp =
@@ -339,6 +338,102 @@ function BloqueDatosAsistente({
           </div>
         )}
 
+        {tresPartes && (
+          <div className="chat-subseccion">
+            <div className="chat-datos-cabecera">
+              <p className="campo-etiqueta">
+                Auto_Mejora en 3 partes (cruzada con tus referentes)
+              </p>
+              <span className="etiqueta-item celda-mono">
+                {textoDe(tresPartes.tipo_proyecto) || "proyecto"} ·{" "}
+                {numeroDe(tresPartes.total_referentes_cruzados) ?? 0} referentes
+              </span>
+            </div>
+            <div className="chat-grid-compacto">
+              {(
+                [
+                  ["documentacion", "1. Documentación"],
+                  ["backend", "2. Backend"],
+                  ["frontend", "3. Frontend"],
+                ] as const
+              ).map(([clave, tituloPilar]) => {
+                const bloque = esObjeto(tresPartes[clave])
+                  ? (tresPartes[clave] as Record<string, unknown>)
+                  : null;
+                if (!bloque) return null;
+                const estadoPilar = textoDe(bloque.estado) || "ok";
+                const resumenPilar = textoDe(bloque.resumen);
+                const mejorasPilar = listaTextos(bloque.mejoras);
+                const arqRec = esObjeto(bloque.arquitectura_recomendada)
+                  ? (bloque.arquitectura_recomendada as Record<string, unknown>)
+                  : null;
+                const refsPilar = Array.isArray(bloque.referentes_sugeridos)
+                  ? bloque.referentes_sugeridos.filter(esObjeto)
+                  : [];
+                return (
+                  <div key={clave} className="tarjeta-mejora">
+                    <div className="tarjeta-mejora-cabecera">
+                      <strong>{tituloPilar}</strong>
+                      <span
+                        className={`pildora-estado ${
+                          estadoPilar === "ok" ? "disponible" : "offline"
+                        }`}
+                      >
+                        {estadoPilar}
+                      </span>
+                    </div>
+                    {resumenPilar && (
+                      <p className="tarjeta-kanban-desc">{resumenPilar}</p>
+                    )}
+                    {arqRec && textoDe(arqRec.nombre) && (
+                      <div className="chat-plan-motivo" style={{ marginTop: 4 }}>
+                        <strong>Arquitectura:</strong> {textoDe(arqRec.nombre)}
+                        {textoDe(arqRec.motivo) ? ` — ${textoDe(arqRec.motivo)}` : ""}
+                      </div>
+                    )}
+                    {mejorasPilar.length > 0 && (
+                      <ul style={{ margin: "6px 0 0 16px", padding: 0, fontSize: 12 }}>
+                        {mejorasPilar.slice(0, 3).map((m, i) => (
+                          <li key={i}>{m}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {refsPilar.length > 0 && (
+                      <div className="etiqueta-lista" style={{ marginTop: 6 }}>
+                        {refsPilar.map((ref, i) => {
+                          const nomRef = textoDe(ref.nombre) || `Ref ${i + 1}`;
+                          const urlRef = textoDe(ref.url);
+                          const motRef = textoDe(ref.motivo);
+                          return urlRef ? (
+                            <a
+                              key={`${nomRef}-${i}`}
+                              href={urlRef}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="etiqueta-item"
+                              title={motRef}
+                            >
+                              {nomRef}
+                            </a>
+                          ) : (
+                            <span
+                              key={`${nomRef}-${i}`}
+                              className="etiqueta-item"
+                              title={motRef}
+                            >
+                              {nomRef}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {(resultados.length > 0 || tareasPlan.length > 0) && (
           <div className="chat-subseccion">
             <div className="chat-datos-cabecera">
@@ -375,6 +470,8 @@ function BloqueDatosAsistente({
                       const modelo =
                         textoDe(worker.modelo) || textoDe(worker.modelo_sugerido);
                       const estado = textoDe(worker.estado) || "ok";
+                      const errorWorker = textoDe(worker.error);
+                      const avisoFallback = textoDe(worker.aviso_fallback);
                       const duracion = numeroDe(worker.duracion_ms);
                       const esOk =
                         estado.toLowerCase().includes("complet") ||
@@ -386,6 +483,16 @@ function BloqueDatosAsistente({
                           <td>
                             <strong>{titulo}</strong>
                             <div className="celda-mono">{id}</div>
+                            {errorWorker && (
+                              <div style={{ color: "#f87171", fontSize: 11, marginTop: 3 }}>
+                                {errorWorker}
+                              </div>
+                            )}
+                            {avisoFallback && (
+                              <div className="chat-plan-motivo" style={{ color: "#fbbf24", marginTop: 3 }}>
+                                {avisoFallback}
+                              </div>
+                            )}
                           </td>
                           <td>{rol}</td>
                           <td className="celda-mono">
@@ -786,6 +893,8 @@ function BloqueDatosAsistente({
                   const modelo =
                     textoDe(worker.modelo) || textoDe(worker.modelo_sugerido);
                   const estado = textoDe(worker.estado) || "ok";
+                  const errorWorker = textoDe(worker.error);
+                  const avisoFallback = textoDe(worker.aviso_fallback);
                   const duracion = numeroDe(worker.duracion_ms);
                   const esOk =
                     estado.toLowerCase().includes("complet") ||
@@ -797,6 +906,16 @@ function BloqueDatosAsistente({
                       <td>
                         <strong>{titulo}</strong>
                         <div className="celda-mono">{id}</div>
+                        {errorWorker && (
+                          <div style={{ color: "#f87171", fontSize: 11, marginTop: 3 }}>
+                            {errorWorker}
+                          </div>
+                        )}
+                        {avisoFallback && (
+                          <div className="chat-plan-motivo" style={{ color: "#fbbf24", marginTop: 3 }}>
+                            {avisoFallback}
+                          </div>
+                        )}
                       </td>
                       <td>{rol}</td>
                       <td className="celda-mono">
@@ -966,7 +1085,11 @@ interface PropsAsistente {
 }
 
 export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsistente) {
-  const [proveedor, setProveedor] = useState<ProveedorCodigo>(() => leerProveedorIA());
+  const [proveedor, setProveedor] = useState<ProveedorCodigo>(() =>
+    leerModoRed() === "local" ? "ollama" : leerProveedorIA()
+  );
+  const [modoRed, setModoRed] = useState<ModoRedIA>(() => leerModoRed());
+  const [usarAutoNube, setUsarAutoNube] = useState<boolean>(() => leerModoRed() === "online");
   const [modeloOllama, setModeloOllama] = useState<string>(() => leerModeloOllama());
   const [modelosOllama, setModelosOllama] = useState<ModeloOllamaInfo[]>([]);
   const [motivoModelo, setMotivoModelo] = useState<string>("");
@@ -993,10 +1116,61 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
   const [planRefinado, setPlanRefinado] = useState<RespuestaRefinarPrompt | null>(null);
   const [promptEditado, setPromptEditado] = useState("");
   const [verificandoId, setVerificandoId] = useState<string | null>(null);
+  const [actividadIA, setActividadIA] = useState<ActividadIA | null>(null);
+  const [segundosTranscurridos, setSegundosTranscurridos] = useState(0);
+  const [funcionesCatalogo, setFuncionesCatalogo] = useState<FuncionChatCatalogo[]>([]);
+  const [skillsDisponibles, setSkillsDisponibles] = useState<SkillDisponible[]>([]);
+  const [skillsActivas, setSkillsActivas] = useState<string[]>([]);
+  const [mostrarFunciones, setMostrarFunciones] = useState(false);
+  const [mostrarSkills, setMostrarSkills] = useState(false);
+  const [moduloForzado, setModuloForzado] = useState<string | null>(null);
+  const [moduloConectado, setModuloConectado] = useState<string>("general");
 
   const finHiloRef = useRef<HTMLDivElement | null>(null);
   const inputArchivoRef = useRef<HTMLInputElement | null>(null);
   const tieneRutaObjetivo = rutaApp.trim().length > 0;
+
+  useEffect(() => {
+    if (!actividadIA) {
+      setSegundosTranscurridos(0);
+      return;
+    }
+    setSegundosTranscurridos(Math.max(0, Math.floor((Date.now() - actividadIA.inicioMs) / 1000)));
+    const idTimer = window.setInterval(() => {
+      setSegundosTranscurridos(Math.max(0, Math.floor((Date.now() - actividadIA.inicioMs) / 1000)));
+    }, 1000);
+    return () => window.clearInterval(idTimer);
+  }, [actividadIA]);
+
+  function iniciarActividad(fase: string, detalle: string, modelo?: string) {
+    setActividadIA({
+      fase,
+      detalle,
+      modelo,
+      pasosLog: [detalle],
+      inicioMs: Date.now(),
+    });
+  }
+
+  function actualizarActividad(parcial: Partial<ActividadIA>, agregarLog?: string) {
+    setActividadIA((prev) => {
+      const base: ActividadIA = prev ?? {
+        fase: parcial.fase ?? "trabajando",
+        detalle: parcial.detalle ?? "Procesando...",
+        pasosLog: [],
+        inicioMs: Date.now(),
+      };
+      const logActual = [...base.pasosLog];
+      if (agregarLog && logActual[logActual.length - 1] !== agregarLog) {
+        logActual.push(agregarLog);
+      }
+      return {
+        ...base,
+        ...parcial,
+        pasosLog: logActual.slice(-5),
+      };
+    });
+  }
 
   async function refrescarConversaciones() {
     const res = await listarConversacionesChat();
@@ -1012,9 +1186,18 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
     }
   }
 
+  async function refrescarCatalogoChat() {
+    const res = await obtenerCatalogoChat();
+    if (res.ok) {
+      setFuncionesCatalogo(res.datos.funciones);
+      setSkillsDisponibles(res.datos.skills);
+    }
+  }
+
   useEffect(() => {
     void refrescarConversaciones();
     void refrescarModelosOllama();
+    void refrescarCatalogoChat();
   }, []);
 
   async function manejarElegirCarpeta() {
@@ -1045,6 +1228,20 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
     guardarRutaProyecto("");
   }
 
+  function cambiarModoRed(nuevo: ModoRedIA) {
+    setModoRed(nuevo);
+    guardarModoRed(nuevo);
+    if (nuevo === "local") {
+      setMotivoModelo(
+        "IA Local activada como complemento: combina Gemini/Claude con Ollama local."
+      );
+    } else {
+      setMotivoModelo(
+        "IA Local en standby: prioriza Gemini/Claude y decide automáticamente si conviene usar apoyo local."
+      );
+    }
+  }
+
   function cambiarModeloOllama(nuevo: string) {
     setModeloOllama(nuevo);
     guardarModeloOllama(nuevo);
@@ -1055,25 +1252,34 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
     }
   }
 
-  const valorSelectorModelo =
-    proveedor === "ollama"
+  const valorSelectorModelo = usarAutoNube
+    ? "auto"
+    : proveedor === "ollama"
       ? modeloOllama === "auto"
-        ? "auto"
+        ? "ollama:auto"
         : `ollama:${modeloOllama}`
-      : proveedor;
+      : proveedor === "gemini" || proveedor === "claude"
+        ? proveedor
+        : "auto";
 
   function manejarSelectorModeloUnificado(valor: string) {
     if (valor === "auto") {
-      cambiarProveedor("ollama");
-      cambiarModeloOllama("auto");
+      setUsarAutoNube(true);
+      setMotivoModelo(
+        modoRed === "local"
+          ? "Automático: combina Gemini/Claude con Ollama local como complemento."
+          : "Automático: Gemini (orquestador/UI) o Claude (código/backend), con apoyo local si conviene."
+      );
       return;
     }
     if (valor.startsWith("ollama:")) {
+      setUsarAutoNube(false);
       cambiarProveedor("ollama");
       cambiarModeloOllama(valor.slice(7));
       return;
     }
     if (valor === "gemini" || valor === "claude") {
+      setUsarAutoNube(false);
       cambiarProveedor(valor);
       setMotivoModelo(`Proveedor seleccionado: ${valor === "gemini" ? "Gemini (Nube)" : "Claude (Nube)"}.`);
     }
@@ -1233,9 +1439,10 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
     const esComandoSlash = /^\/(auto|auto_mejora|automejora|auditar|plan|swarm|agent-model|mcp|proveedores)\b/i.test(
       mensajeLimpio
     );
+    const proveedorEnvio = usarAutoNube ? "auto" : proveedor;
     const usarStreamAgente =
       !esComandoSlash &&
-      (modoEfectivo === "agente" || (modoEfectivo === "auto" && proveedor === "ollama" && usarHerramientas));
+      (modoEfectivo === "agente" || (modoEfectivo === "auto" && proveedorEnvio === "ollama" && usarHerramientas));
 
     const mensajeUsuario: MensajeChat = {
       id: crearIdMensaje(),
@@ -1252,6 +1459,13 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
 
     try {
       if (usarStreamAgente) {
+        const modeloInicial =
+          proveedorEnvio === "ollama"
+            ? modeloOllama
+            : proveedorEnvio === "auto"
+              ? "Auto (Gemini / Claude)"
+              : proveedorEnvio;
+        iniciarActividad("conectando", "Conectando con el motor de IA...", modeloInicial);
         const idAsistente = crearIdMensaje();
         setMensajes((previos) => [
           ...previos,
@@ -1272,10 +1486,14 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
               ? `${mensajeLimpio}\n\n[Archivo adjunto ${adjunto.nombre}]:\n${adjunto.contenido}`
               : mensajeLimpio,
             ...(conversacionId !== null ? { conversacion_id: conversacionId } : {}),
-            proveedor,
-            ...(proveedor === "ollama" ? { modelo: modeloOllama } : {}),
+            proveedor: proveedorEnvio,
+            ...(proveedorEnvio === "ollama" ? { modelo: modeloOllama } : {}),
             ...(rutaLimpia ? { ruta_app: rutaLimpia } : {}),
             ...(sistemaPrompt.trim() ? { sistema_prompt: sistemaPrompt.trim() } : {}),
+            solo_local: false,
+            usar_local_complemento: modoRed === "local",
+            ...(skillsActivas.length > 0 ? { skills_activas: skillsActivas } : {}),
+            ...(moduloForzado ? { modulo_destino: moduloForzado } : {}),
           },
           (ev) => {
             if (ev.tipo === "inicio") {
@@ -1283,11 +1501,30 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
               if (ev.motivo_modelo) {
                 setMotivoModelo(ev.motivo_modelo);
               }
+              if (ev.modulo_conectado) {
+                setModuloConectado(ev.modulo_conectado);
+              }
+              const modeloActivo = ev.modelo_elegido || modeloInicial;
+              actualizarActividad(
+                { modelo: modeloActivo },
+                `Modelo activo: ${modeloActivo}`
+              );
+            } else if (ev.tipo === "estado") {
+              actualizarActividad(
+                {
+                  fase: ev.fase,
+                  detalle: ev.detalle,
+                  ...(ev.paso !== undefined ? { paso: ev.paso } : {}),
+                  ...(ev.total_pasos !== undefined ? { totalPasos: ev.total_pasos } : {}),
+                },
+                ev.detalle
+              );
             } else if (ev.tipo === "texto") {
               setMensajes((prev) =>
                 prev.map((m) => (m.id === idAsistente ? { ...m, texto: m.texto + ev.dato } : m))
               );
             } else if (ev.tipo === "herramienta") {
+              actualizarActividad({}, `Herramienta completada: ${ev.nombre}`);
               setMensajes((prev) =>
                 prev.map((m) =>
                   m.id === idAsistente
@@ -1302,6 +1539,13 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
                 )
               );
             } else if (ev.tipo === "pedir_confirmacion") {
+              actualizarActividad(
+                {
+                  fase: "esperando_confirmacion",
+                  detalle: "Esperando tu confirmación para aplicar cambio...",
+                },
+                `Esperando confirmación (${ev.nombre})`
+              );
               setConfirmacionPendiente({
                 id: ev.id,
                 nombre: ev.nombre,
@@ -1338,17 +1582,38 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       const modoAsistente =
         modoEfectivo === "agente" ? (planificarPrimero ? "plan" : "auto") : modoEfectivo;
 
+      const detalleComando = /^\/auto_mejora|^\/automejora/i.test(mensajeLimpio)
+        ? "Ejecutando Auto_Mejora (análisis, auditoría y plan)..."
+        : /^\/auditar/i.test(mensajeLimpio)
+          ? "Ejecutando Auto-Auditoría técnica..."
+          : /^\/auto\b/i.test(mensajeLimpio)
+            ? "Analizando estructura del proyecto..."
+            : /^\/swarm|^\/agent-model/i.test(mensajeLimpio)
+              ? "Orquestando workers en Modo /swarm..."
+              : /^\/proveedores|^\/mcp/i.test(mensajeLimpio)
+                ? "Consultando estado de Ollama, nube y MCP..."
+                : `Consultando a ${proveedorEnvio === "auto" ? "Gemini / Claude (auto)" : proveedorEnvio}...`;
+      iniciarActividad(
+        modoAsistente,
+        detalleComando,
+        proveedorEnvio === "ollama" ? modeloOllama : proveedorEnvio
+      );
+
       const resultado = await consultarAsistenteEstudio({
         mensaje: mensajeLimpio,
         ...(rutaLimpia ? { ruta_app: rutaLimpia } : {}),
-        proveedor,
-        ...(proveedor === "ollama" ? { modelo: modeloOllama } : {}),
+        proveedor: proveedorEnvio,
+        ...(proveedorEnvio === "ollama" ? { modelo: modeloOllama } : {}),
         modo: modoAsistente,
         ejecutar_swarm_ia: ejecutarSwarmIaEfectivo,
         ...(aplicarArchivosEfectivo ? { aplicar_archivos: true } : {}),
         ...(conversacionId !== null ? { conversacion_id: conversacionId } : {}),
         ...(sistemaPrompt.trim() ? { sistema_prompt: sistemaPrompt.trim() } : {}),
         ...(adjunto ? { adjunto_nombre: adjunto.nombre, adjunto_contenido: adjunto.contenido } : {}),
+        solo_local: false,
+        usar_local_complemento: modoRed === "local",
+        ...(skillsActivas.length > 0 ? { skills_activas: skillsActivas } : {}),
+        ...(moduloForzado ? { modulo_destino: moduloForzado } : {}),
       });
       if (adjunto) setAdjunto(null);
 
@@ -1374,6 +1639,9 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       if (resp.motivo_modelo) {
         setMotivoModelo(resp.motivo_modelo);
       }
+      if (resp.modulo_conectado) {
+        setModuloConectado(resp.modulo_conectado);
+      }
       if (resp.conversacion_id !== undefined) {
         setConversacionId(resp.conversacion_id);
         void refrescarConversaciones();
@@ -1398,6 +1666,7 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       ]);
     } finally {
       setEnviando(false);
+      setActividadIA(null);
     }
   }
 
@@ -1432,6 +1701,7 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
     if (!limpio || enviando || refinando) return;
     setRefinando(true);
     setErrorRuta(null);
+    iniciarActividad("refinando", "Refinando prompt y armando plan a secas...");
     try {
       const res = await refinarPromptChat({
         prompt: limpio,
@@ -1445,6 +1715,7 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       setPromptEditado(res.datos.prompt_refinado);
     } finally {
       setRefinando(false);
+      setActividadIA(null);
     }
   }
 
@@ -1459,6 +1730,7 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       }
     }
     setVerificandoId(msgId);
+    iniciarActividad("verificando", "Verificando respuesta con IA en la nube...");
     try {
       const res = await verificarRespuestaChat({
         prompt: promptPrevio,
@@ -1473,6 +1745,7 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       );
     } finally {
       setVerificandoId(null);
+      setActividadIA(null);
     }
   }
 
@@ -1488,14 +1761,19 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
               disabled={enviando}
               onChange={(e) => manejarSelectorModeloUnificado(e.target.value)}
             >
-              <option value="auto">Automático (según tarea)</option>
+              <option value="auto">
+                {modoRed === "local"
+                  ? "Automático (Gemini / Claude + IA Local)"
+                  : "Automático (Gemini / Claude)"}
+              </option>
+              <option value="gemini">Gemini (Nube)</option>
+              <option value="claude">Claude (Nube)</option>
+              <option value="ollama:auto">Ollama · Automático local</option>
               {modelosOllama.map((m) => (
                 <option key={m.nombre} value={`ollama:${m.nombre}`}>
                   Ollama · {m.nombre}
                 </option>
               ))}
-              <option value="gemini">Gemini (Nube)</option>
-              <option value="claude">Claude (Nube)</option>
             </select>
           </label>
 
@@ -1570,6 +1848,17 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
                 >
                   <Network size={13} />
                   <span>Multi-agente /swarm</span>
+                </button>
+                <button
+                  type="button"
+                  className={`chat-modo-pill ${modoRed === "local" ? "activo" : ""}`}
+                  aria-pressed={modoRed === "local"}
+                  title="Complementa Gemini/Claude con Ollama local en tareas ligeras (no desactiva la nube)"
+                  disabled={enviando}
+                  onClick={() => cambiarModoRed(modoRed === "local" ? "online" : "local")}
+                >
+                  <HardDrive size={13} />
+                  <span>IA Local</span>
                 </button>
               </div>
 
@@ -1804,6 +2093,7 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
                         className="boton-secundario"
                         style={{ padding: "4px 8px", fontSize: 12 }}
                         disabled={verificandoId !== null}
+                        title="Verificar respuesta con otro motor en la nube"
                         onClick={() => void manejarVerificarMensaje(msg.id, msg.texto)}
                       >
                         <ShieldCheck size={12} />
@@ -1903,20 +2193,62 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
           </div>
         )}
 
-        {enviando && (
-          <div className="chat-mensaje es-asistente">
+        {actividadIA && (
+          <div className="chat-mensaje es-asistente" role="status" aria-live="polite">
             <div className="chat-avatar" aria-hidden="true">
               <Bot size={15} />
             </div>
-            <div className="chat-burbuja burbuja-asistente chat-burbuja-cargando">
-              <Loader2 size={15} className="icono-girando" />
-              <span>
-                {planificarPrimero
-                  ? "Refinando / planeando..."
-                  : usarSwarm
-                    ? "Ejecutando Modo /swarm en paralelo..."
-                    : `Ejecutando solicitud con ${proveedor}...`}
-              </span>
+            <div className="chat-burbuja burbuja-asistente chat-indicador-progreso">
+              <div className="chat-progreso-cabecera">
+                <span className="chat-progreso-estado">
+                  <Loader2 size={15} className="icono-girando" />
+                  <strong>{actividadIA.detalle}</strong>
+                </span>
+                <span className="chat-meta-derecha">
+                  {actividadIA.paso !== undefined && actividadIA.totalPasos !== undefined && (
+                    <span className="etiqueta-item">
+                      Paso {actividadIA.paso}/{actividadIA.totalPasos}
+                    </span>
+                  )}
+                  {actividadIA.modelo && (
+                    <span className="etiqueta-item celda-mono">{actividadIA.modelo}</span>
+                  )}
+                  <span className="etiqueta-item celda-mono">
+                    <Clock size={12} /> {formatearCronometro(segundosTranscurridos)}
+                  </span>
+                </span>
+              </div>
+
+              <div className="chat-barra-progreso" aria-hidden="true">
+                <div
+                  className={`chat-barra-progreso-relleno ${
+                    actividadIA.paso !== undefined && actividadIA.totalPasos
+                      ? ""
+                      : "indeterminada"
+                  }`}
+                  style={
+                    actividadIA.paso !== undefined && actividadIA.totalPasos
+                      ? {
+                          width: `${Math.min(
+                            100,
+                            Math.max(12, Math.round((actividadIA.paso / actividadIA.totalPasos) * 100))
+                          )}%`,
+                        }
+                      : undefined
+                  }
+                />
+              </div>
+
+              {actividadIA.pasosLog.length > 1 && (
+                <ul className="chat-pasos-log">
+                  {actividadIA.pasosLog.slice(-4).map((item, idx) => (
+                    <li key={`${item}-${idx}`}>
+                      <CheckCircle2 size={12} />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         )}
@@ -1925,6 +2257,17 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
       </div>
 
       <div className="chat-pie">
+        {actividadIA && (
+          <div className="chat-estado-fijo" role="status" aria-live="polite">
+            <span className="chat-progreso-estado">
+              <Loader2 size={13} className="icono-girando" />
+              <span>{actividadIA.detalle}</span>
+            </span>
+            <span className="etiqueta-item celda-mono">
+              {formatearCronometro(segundosTranscurridos)}
+            </span>
+          </div>
+        )}
         {planRefinado && (
           <div
             className="ref-tarjeta"
@@ -2013,20 +2356,138 @@ export function Asistente({ borradorInicial, onBorradorConsumido }: PropsAsisten
           </div>
         )}
 
-        <div className="chat-chips-rapidos" aria-label="Acciones rápidas de 1 clic">
-          {ACCIONES_RAPIDAS.map((accion) => {
-            const Icono = accion.icono;
+        {mostrarFunciones && (
+          <div
+            className="ref-tarjeta"
+            style={{ marginBottom: 8, padding: 10, maxHeight: "34vh", overflowY: "auto" }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+              <strong>
+                Funciones disponibles ({funcionesCatalogo.length}) — el chat llama automáticamente la que necesite
+              </strong>
+              <button
+                type="button"
+                className="boton-secundario"
+                style={{ padding: "2px 6px" }}
+                onClick={() => setMostrarFunciones(false)}
+              >
+                <X size={12} />
+              </button>
+            </div>
+            <div className="chat-grid-compacto">
+              {funcionesCatalogo.map((fn) => (
+                <button
+                  key={fn.id}
+                  type="button"
+                  className="tarjeta-mejora"
+                  style={{ textAlign: "left", cursor: "pointer" }}
+                  disabled={enviando}
+                  onClick={() => {
+                    setMostrarFunciones(false);
+                    if (fn.comando.startsWith("/")) {
+                      void enviarMensaje(fn.comando);
+                    } else {
+                      setEntrada(fn.comando);
+                    }
+                  }}
+                >
+                  <div className="tarjeta-mejora-cabecera">
+                    <strong>{fn.nombre}</strong>
+                    <span className="etiqueta-item">{fn.modulo}</span>
+                  </div>
+                  <p className="tarjeta-kanban-desc">{fn.descripcion}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {mostrarSkills && (
+          <div
+            className="ref-tarjeta"
+            style={{ marginBottom: 8, padding: 10, maxHeight: "28vh", overflowY: "auto" }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+              <strong>
+                Skills activas ({skillsActivas.length}/{skillsDisponibles.length}) — máx. 3 por turno
+              </strong>
+              <button
+                type="button"
+                className="boton-secundario"
+                style={{ padding: "2px 6px" }}
+                onClick={() => setMostrarSkills(false)}
+              >
+                <X size={12} />
+              </button>
+            </div>
+            <div className="chat-chips-rapidos">
+              {skillsDisponibles.map((sk) => {
+                const activa = skillsActivas.includes(sk.id);
+                return (
+                  <button
+                    key={sk.id}
+                    type="button"
+                    className={`chip-accion-rapida ${activa ? "destacada" : ""}`}
+                    title={sk.descripcion}
+                    onClick={() =>
+                      setSkillsActivas((prev) =>
+                        prev.includes(sk.id)
+                          ? prev.filter((id) => id !== sk.id)
+                          : prev.length >= 3
+                            ? [...prev.slice(1), sk.id]
+                            : [...prev, sk.id]
+                      )
+                    }
+                  >
+                    <Sparkles size={12} />
+                    <span>{sk.nombre}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="chat-chips-rapidos" aria-label="Funciones, Skills y Módulos conectados">
+          <button
+            type="button"
+            className={`chip-accion-rapida ${mostrarFunciones ? "destacada" : ""}`}
+            onClick={() => {
+              setMostrarFunciones((v) => !v);
+              setMostrarSkills(false);
+            }}
+          >
+            <Wrench size={13} />
+            <span>Funciones ({funcionesCatalogo.length})</span>
+          </button>
+          <button
+            type="button"
+            className={`chip-accion-rapida ${skillsActivas.length > 0 || mostrarSkills ? "destacada" : ""}`}
+            onClick={() => {
+              setMostrarSkills((v) => !v);
+              setMostrarFunciones(false);
+            }}
+          >
+            <Blocks size={13} />
+            <span>Skills ({skillsActivas.length}/{skillsDisponibles.length})</span>
+          </button>
+          {MODULOS_CONECTADOS.map((mod) => {
+            const fijado = moduloForzado === mod.id;
+            const activoEnTurno = !moduloForzado && moduloConectado === mod.id;
             return (
               <button
-                key={accion.comando}
+                key={mod.id}
                 type="button"
-                className={`chip-accion-rapida ${accion.destacada ? "destacada" : ""}`}
+                className={`chip-accion-rapida ${fijado || activoEnTurno ? "destacada" : ""}`}
+                title={
+                  fijado
+                    ? `Módulo fijado: ${mod.etiqueta} (clic para volver a automático)`
+                    : `Conectar con ${mod.etiqueta}`
+                }
                 disabled={enviando}
-                onClick={() => void enviarMensaje(accion.comando)}
+                onClick={() => setModuloForzado((prev) => (prev === mod.id ? null : mod.id))}
               >
-                <Icono size={13} />
-                <span>{accion.etiqueta}</span>
-                <span className="celda-mono">{accion.comando}</span>
+                <span>{mod.etiqueta}</span>
               </button>
             );
           })}

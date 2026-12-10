@@ -12,17 +12,24 @@ MAX_WORKERS = 4
 
 # rol -> (preferencia de proveedores, modelo sugerido por proveedor)
 _PREFERENCIA = {
-    "exploracion": ("ollama", "gemini", "claude"),
-    "docs": ("ollama", "gemini", "claude"),
-    "frontend": ("gemini", "ollama", "claude"),
-    "backend": ("claude", "gemini", "ollama"),
-    "tests": ("claude", "gemini", "ollama"),
-    "auditoria": ("claude", "gemini", "ollama"),
-    "arquitectura": ("claude", "gemini", "ollama"),
-    "seguridad": ("claude", "gemini", "ollama"),
+    "exploracion": ("gemini", "claude"),
+    "docs": ("gemini", "claude"),
+    "frontend": ("gemini", "claude"),
+    "backend": ("claude", "gemini"),
+    "tests": ("claude", "gemini"),
+    "auditoria": ("claude", "gemini"),
+    "arquitectura": ("claude", "gemini"),
+    "seguridad": ("claude", "gemini"),
 }
-_MODELO = {"ollama": "qwen2.5:7b (ligero local)", "gemini": "gemini-2.5-flash (medio)", "claude": "claude-sonnet-4-5 (medio)"}
-_MODELO_ALTO = {"claude": "claude-opus-4-5 (alto)", "gemini": "gemini-2.5-pro (alto)"}
+_MODELO = {
+    "ollama": "qwen2.5:7b",
+    "gemini": "gemini-4-hydrogen-medium",
+    "claude": "sonnet",
+}
+_MODELO_ALTO = {
+    "claude": "opus",
+    "gemini": "gemini-4-neon-high",
+}
 _PALABRAS_COMPLEJAS = ("seguridad", "auth", "autenticacion", "autenticación", "migracion", "migración",
                        "arquitectura", "security", "migration", "architecture")
 _ARCHIVOS = {
@@ -38,7 +45,16 @@ _ARCHIVOS = {
 _ROLES_VALIDOS = tuple(_PREFERENCIA)
 
 
-def _elegir_proveedor(rol: str, disponibles: dict[str, bool]) -> tuple[str, str]:
+def _elegir_proveedor(
+    rol: str,
+    disponibles: dict[str, bool],
+    solo_local: bool = False,
+    usar_local_complemento: bool = False,
+) -> tuple[str, str]:
+    if solo_local:
+        return "ollama", f"Modo Local activo: {rol} asignado a Ollama local."
+    if usar_local_complemento and rol in ("exploracion", "docs") and disponibles.get("ollama"):
+        return "ollama", f"Complemento IA Local activo: {rol} asignado a Ollama local para ahorrar cuota de nube."
     preferencia = _PREFERENCIA.get(rol, _PREFERENCIA["backend"])
     for prov in preferencia:
         if disponibles.get(prov):
@@ -52,10 +68,18 @@ def _es_complejo(rol: str, objetivo: str) -> bool:
 
 
 def _elegir_modelo(rol: str, proveedor: str, objetivo: str) -> str:
-    """Version/nivel del modelo segun complejidad: alto solo en arquitectura/seguridad complejas."""
+    """Version/nivel del modelo segun rol y complejidad estilo /agent-model."""
+    if proveedor == "ollama":
+        return _MODELO["ollama"]
     if _es_complejo(rol, objetivo) and proveedor in _MODELO_ALTO:
         return _MODELO_ALTO[proveedor]
-    return _MODELO[proveedor]
+    if proveedor == "gemini":
+        if rol == "frontend":
+            return "gemini-4-neon-medium"
+        if rol in ("exploracion", "docs"):
+            return "gemini-4-carbon-medium"
+        return _MODELO["gemini"]
+    return _MODELO.get(proveedor, "sonnet")
 
 
 def _normalizar_rol(valor: Any) -> str:
@@ -67,6 +91,8 @@ def planificar_swarm(
     objetivo: str,
     ruta_app: str | None = None,
     alcance: list[dict] | None = None,
+    solo_local: bool = False,
+    usar_local_complemento: bool = False,
 ) -> dict[str, Any]:
     """Descompone el objetivo (o alcance) en 2-4 subtareas aisladas y asigna proveedor."""
     objetivo = (objetivo or "").strip()
@@ -98,7 +124,12 @@ def planificar_swarm(
     plan: list[dict[str, Any]] = []
     ids_por_rol: dict[str, str] = {}
     for i, b in enumerate(base, start=1):
-        proveedor, motivo = _elegir_proveedor(b["rol"], disponibles)
+        proveedor, motivo = _elegir_proveedor(
+            b["rol"],
+            disponibles,
+            solo_local=solo_local,
+            usar_local_complemento=usar_local_complemento,
+        )
         tid = f"t{i}"
         ids_por_rol[b["rol"]] = tid
         dep: list[str] = []
@@ -109,7 +140,7 @@ def planificar_swarm(
             "modelo_sugerido": _elegir_modelo(b["rol"], proveedor, objetivo), "motivo": motivo,
             "archivos_objetivo": list(_ARCHIVOS[b["rol"]]), "depende_de": dep,
         })
-    return {"ok": True, "objetivo": objetivo, "ruta_app": ruta_app or "", "plan": plan}
+    return {"ok": True, "objetivo": objetivo, "ruta_app": ruta_app or "", "solo_local": solo_local, "plan": plan}
 
 
 def _prompt_subtarea(objetivo: str, ruta_app: str | None, tarea: dict[str, Any]) -> str:
@@ -143,23 +174,76 @@ def _aplicar_archivos(ruta_app: str | None, texto: str) -> list[str]:
     return escritos
 
 
-def _ejecutar_tarea(objetivo: str, ruta_app: str | None, tarea: dict[str, Any], ejecutar_ia: bool,
-                    aplicar_archivos: bool = False) -> dict[str, Any]:
+def _ejecutar_tarea(
+    objetivo: str,
+    ruta_app: str | None,
+    tarea: dict[str, Any],
+    ejecutar_ia: bool,
+    aplicar_archivos: bool = False,
+    solo_local: bool = False,
+) -> dict[str, Any]:
     inicio = time.perf_counter()
     res: dict[str, Any] = {k: tarea.get(k) for k in ("id", "titulo", "rol", "proveedor")}
+    prov_objetivo = "ollama" if solo_local else str(tarea.get("proveedor") or "")
+    if solo_local:
+        res["proveedor"] = "ollama"
     prompt = _prompt_subtarea(objetivo, ruta_app, tarea)
     if not ejecutar_ia:
         res.update(estado="simulado", resultado=f"[simulado] {prompt}")
     else:
         try:
+            modelo_tarea = None if solo_local else (tarea.get("modelo") or tarea.get("modelo_sugerido") or None)
             resp = proveedores_ia.consultar_proveedor_ia(
-                str(tarea.get("proveedor") or ""), prompt, tarea.get("modelo") or None)
+                prov_objetivo, prompt, modelo_tarea
+            )
         except Exception as exc:  # noqa: BLE001 - un worker nunca debe tumbar el swarm
             resp = {"ok": False, "error": str(exc)}
         if resp.get("ok"):
             res.update(estado="ok", resultado=str(resp.get("respuesta", "")))
             if aplicar_archivos:
                 res["archivos_escritos"] = _aplicar_archivos(ruta_app, res["resultado"])
+        elif not solo_local and prov_objetivo in ("claude", "gemini"):
+            error_original = str(resp.get("error", "Error desconocido"))
+            prov_respaldo = "gemini" if prov_objetivo == "claude" else "claude"
+            try:
+                resp_fb = proveedores_ia.consultar_proveedor_ia(prov_respaldo, prompt, None)
+            except Exception as exc:  # noqa: BLE001
+                resp_fb = {"ok": False, "error": str(exc)}
+            if resp_fb.get("ok"):
+                res.update(
+                    estado="ok",
+                    proveedor=prov_respaldo,
+                    fallback_de=prov_objetivo,
+                    aviso_fallback=f"Fallback desde {prov_objetivo}: {error_original[:140]}",
+                    resultado=str(resp_fb.get("respuesta", "")),
+                )
+                if aplicar_archivos:
+                    res["archivos_escritos"] = _aplicar_archivos(ruta_app, res["resultado"])
+            else:
+                ollama_disp = bool(
+                    (proveedores_ia.detectar_proveedores().get("ollama") or {}).get("disponible")
+                )
+                resp_local = (
+                    proveedores_ia.consultar_proveedor_ia("ollama", prompt, None)
+                    if ollama_disp
+                    else {"ok": False, "error": "Ollama inactivo"}
+                )
+                if resp_local.get("ok"):
+                    res.update(
+                        estado="ok",
+                        proveedor="ollama",
+                        fallback_de=prov_objetivo,
+                        aviso_fallback=f"Respaldo IA Local tras fallo en {prov_objetivo} y {prov_respaldo}",
+                        resultado=str(resp_local.get("respuesta", "")),
+                    )
+                    if aplicar_archivos:
+                        res["archivos_escritos"] = _aplicar_archivos(ruta_app, res["resultado"])
+                else:
+                    res.update(
+                        estado="error",
+                        resultado="",
+                        error=f"{prov_objetivo}: {error_original} | Fallback {prov_respaldo}: {resp_fb.get('error', '')}",
+                    )
         else:
             res.update(estado="error", resultado="", error=str(resp.get("error", "Error desconocido")))
     res["duracion_ms"] = int((time.perf_counter() - inicio) * 1000)
@@ -172,15 +256,26 @@ def ejecutar_swarm(
     plan: list[dict] | None = None,
     ejecutar_ia: bool = True,
     aplicar_archivos: bool = False,
+    solo_local: bool = False,
+    usar_local_complemento: bool = False,
 ) -> dict[str, Any]:
     """Ejecuta las subtareas en paralelo (max 4) y consolida resultados."""
     if not plan:
-        plan = planificar_swarm(objetivo, ruta_app)["plan"]
+        plan = planificar_swarm(
+            objetivo,
+            ruta_app,
+            solo_local=solo_local,
+            usar_local_complemento=usar_local_complemento,
+        )["plan"]
     plan = [t for t in plan if isinstance(t, dict)][:MAX_WORKERS]
     if not plan:
         raise ValueError("El plan del swarm esta vacio.")
-    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
-        futuros = [pool.submit(_ejecutar_tarea, objetivo, ruta_app, t, ejecutar_ia, aplicar_archivos) for t in plan]
+    max_hilos = 1 if (solo_local or all(str(t.get("proveedor") or "") == "ollama" for t in plan)) else MAX_WORKERS
+    with ThreadPoolExecutor(max_workers=max_hilos) as pool:
+        futuros = [
+            pool.submit(_ejecutar_tarea, objetivo, ruta_app, t, ejecutar_ia, aplicar_archivos, solo_local)
+            for t in plan
+        ]
         resultados = [f.result() for f in futuros]
     completados = sum(1 for r in resultados if r["estado"] in {"ok", "simulado"})
     lineas = [f"Swarm: {objetivo} ({completados}/{len(resultados)} completados)"]

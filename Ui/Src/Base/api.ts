@@ -1,7 +1,9 @@
 import type {
   ActivoExportado,
+  ArchivoDocumentacion,
   ArquetipoApp,
   ArquetipoEstetico,
+  CatalogoChatRespuesta,
   EstadoKanban,
   EstadoMotorVisual,
   ConversacionChat,
@@ -104,7 +106,7 @@ async function llamarApi<T>(
   try {
     respuesta = await fetch(ruta, {
       ...opciones,
-      headers: { "Content-Type": "application/json", ...(opciones?.headers ?? {}) },
+      headers: { "Content-Type": "application/json", ...opciones?.headers },
     });
   } catch {
     return { ok: false, error: ERROR_RED };
@@ -1258,4 +1260,13 @@ export async function actualizarMotorMcp(
     "PATCH"
   );
   return transformar(res, (crudo) => crudo.motor);
+}
+
+export function obtenerCatalogoChat(): Promise<ResultadoApi<CatalogoChatRespuesta>> {
+  return llamarApi<CatalogoChatRespuesta>("/api/chat/catalogo");
+}
+
+export async function obtenerArchivosDocumentacion(): Promise<ResultadoApi<ArchivoDocumentacion[]>> {
+  const res = await llamarApi<{ archivos: ArchivoDocumentacion[] }>("/api/documentacion/archivos");
+  return transformar(res, (crudo) => (Array.isArray(crudo.archivos) ? crudo.archivos : []));
 }

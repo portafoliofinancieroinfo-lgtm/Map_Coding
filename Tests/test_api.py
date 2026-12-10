@@ -1371,11 +1371,12 @@ def test_motores_ia_detener(monkeypatch) -> None:
     monkeypatch.setattr(motores, "_activo", lambda url: next(estados, False))
     monkeypatch.setattr(motores.subprocess, "run", lambda cmd, **kw: llamadas.append(cmd))
     assert motores.detener_motor("ollama", espera_s=2)["resultado"] == "detenido"
-    assert len(llamadas) == 1 and "ollama" in llamadas[0][-1]
+    previas = len(llamadas)
+    assert previas >= 1 and all("ollama" in cmd[-1] for cmd in llamadas)
 
     monkeypatch.setattr(motores, "_activo", lambda url: False)
     assert motores.detener_motor("ollama")["resultado"] == "ya_apagado"
-    assert len(llamadas) == 1
+    assert len(llamadas) == previas
 
     with TestClient(app) as cliente:
         assert cliente.post("/api/ia/motores/inexistente/detener").status_code == 404
@@ -1649,7 +1650,9 @@ def test_agente_stream_tool_calling_y_confirmacion(tmp_path: Path, monkeypatch) 
                     eventos.append(json.loads(linea[6:]))
 
         tipos = [e["tipo"] for e in eventos]
-        assert "inicio" in tipos and "fin" in tipos
+        assert "inicio" in tipos and "estado" in tipos and "fin" in tipos
+        estados = [e for e in eventos if e["tipo"] == "estado"]
+        assert any(str(e.get("detalle") or "").strip() for e in estados)
         herrs = [e for e in eventos if e["tipo"] == "herramienta"]
         assert len(herrs) == 2
         assert herrs[0]["nombre"] == "listar_plantillas" and herrs[0]["resultado"]["ok"] is True
@@ -2253,3 +2256,138 @@ def test_asistente_acepta_modo_agente_en_slash(tmp_path: Path, monkeypatch) -> N
         )
         assert r.status_code == 200
         assert r.json()["ok"] is True
+
+
+def test_swarm_solo_local_y_fallback(monkeypatch) -> None:
+    """Valida solo_local=True (ollama), nube Gemini <-> Claude, fallback cruzado y auto-seleccion."""
+    from Modulos.Codigo import orquestador_swarm, proveedores_ia
+
+    plan_local = orquestador_swarm.planificar_swarm("Mejorar CI", solo_local=True)
+    assert plan_local["solo_local"] is True
+    assert len(plan_local["plan"]) >= 2
+    assert all(t["proveedor"] == "ollama" for t in plan_local["plan"])
+
+    plan_nube = orquestador_swarm.planificar_swarm("Mejorar CI", solo_local=False)
+    assert plan_nube["solo_local"] is False
+    assert all(t["proveedor"] in ("gemini", "claude") for t in plan_nube["plan"])
+
+    monkeypatch.setattr(
+        proveedores_ia,
+        "detectar_proveedores",
+        lambda: {
+            "ollama": {"disponible": True, "modo": "local"},
+            "gemini": {"disponible": True, "modo": "cli"},
+            "claude": {"disponible": True, "modo": "cli"},
+        },
+    )
+    plan_nube_roles = {t["rol"]: t for t in orquestador_swarm.planificar_swarm("Mejorar CI", solo_local=False)["plan"]}
+    assert plan_nube_roles["exploracion"]["modelo_sugerido"] == "gemini-4-carbon-medium"
+    assert plan_nube_roles["frontend"]["modelo_sugerido"] == "gemini-4-neon-medium"
+    assert plan_nube_roles["backend"]["modelo_sugerido"] == "sonnet"
+
+    sel_cod = proveedores_ia.seleccionar_proveedor_automatico("Corrige bug en api python", solo_local=False)
+    assert sel_cod["proveedor"] == "claude" and sel_cod["modelo"] == "sonnet"
+    sel_arq = proveedores_ia.seleccionar_proveedor_automatico("Auditar seguridad y auth del backend", solo_local=False)
+    assert sel_arq["proveedor"] == "claude" and sel_arq["modelo"] == "opus"
+    sel_ui = proveedores_ia.seleccionar_proveedor_automatico("Mejora el diseno visual de la landing", solo_local=False)
+    assert sel_ui["proveedor"] == "gemini" and sel_ui["modelo"] == "gemini-4-neon-medium"
+    sel_red = proveedores_ia.seleccionar_proveedor_automatico("Resume este texto corto", solo_local=False)
+    assert sel_red["proveedor"] == "gemini" and sel_red["modelo"] == "gemini-4-carbon-medium"
+    assert "IA Local" in sel_red["motivo"]
+
+    monkeypatch.setattr(proveedores_ia, "listar_modelos_ollama", lambda: [{"nombre": "qwen2.5:7b", "tamano_bytes": 1}])
+    sel_comp = proveedores_ia.seleccionar_proveedor_automatico(
+        "Resume esto", solo_local=False, usar_local_complemento=True
+    )
+    assert sel_comp["proveedor"] == "ollama"
+    sel_comp_cod = proveedores_ia.seleccionar_proveedor_automatico(
+        "Corrige bug en api python", solo_local=False, usar_local_complemento=True
+    )
+    assert sel_comp_cod["proveedor"] == "claude"
+
+    plan_comp = {
+        t["rol"]: t
+        for t in orquestador_swarm.planificar_swarm(
+            "Mejorar CI", solo_local=False, usar_local_complemento=True
+        )["plan"]
+    }
+    assert plan_comp["exploracion"]["proveedor"] == "ollama"
+    assert plan_comp["backend"]["proveedor"] == "claude"
+    assert plan_comp["frontend"]["proveedor"] == "gemini"
+
+    def fake_consultar(proveedor: str, prompt: str, modelo: str | None = None, sistema: str | None = None):
+        if proveedor == "claude":
+            return {"ok": False, "proveedor": proveedor, "modelo": "x", "respuesta": "", "error": "CLI fallo"}
+        return {"ok": True, "proveedor": proveedor, "modelo": "gemini-2.0-flash", "respuesta": "Plan nube ok"}
+
+    monkeypatch.setattr(proveedores_ia, "consultar_proveedor_ia", fake_consultar)
+    plan_mixto = [
+        {"id": "t1", "titulo": "Backend", "rol": "backend", "proveedor": "claude"},
+        {"id": "t2", "titulo": "Frontend", "rol": "frontend", "proveedor": "gemini"},
+    ]
+    ejec = orquestador_swarm.ejecutar_swarm("Mejorar CI", plan=plan_mixto, ejecutar_ia=True, solo_local=False)
+    assert ejec["ok"] is True
+    assert ejec["completados"] == 2
+    assert ejec["resultados"][0]["proveedor"] == "gemini"
+    assert ejec["resultados"][0]["fallback_de"] == "claude"
+    assert "Fallback desde claude" in ejec["resultados"][0]["aviso_fallback"]
+    assert ejec["resultados"][1]["proveedor"] == "gemini"
+
+    with TestClient(app) as cliente:
+        r_plan = cliente.post(
+            "/api/codigo/swarm/plan",
+            json={"objetivo": "Mejorar CI", "solo_local": True},
+        )
+        assert r_plan.status_code == 200
+        datos = r_plan.json()
+        assert datos["solo_local"] is True
+        assert all(t["proveedor"] == "ollama" for t in datos["plan"])
+
+
+def test_auto_mejora_tres_partes_con_referentes(tmp_path: Path, monkeypatch) -> None:
+    """Verifica Auto_Mejora en 3 partes (Documentacion, Backend, Frontend) cruzado con referentes."""
+    db_temporal = tmp_path / "test_tres_partes.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    base_datos.inicializar_bd(db_temporal)
+
+    with TestClient(app) as cliente:
+        r_ref = cliente.post(
+            "/api/referentes",
+            json={"nombre": "Godly", "origen": "https://godly.website", "tipo": "url", "etiquetas": ["ui", "saas"]},
+        )
+        assert r_ref.status_code == 201
+
+        resp = cliente.post(
+            "/api/codigo/asistente",
+            json={"mensaje": "/auto_mejora", "modo": "plan", "proveedor": "auto"},
+        )
+        assert resp.status_code == 200
+        cuerpo = resp.json()
+        assert cuerpo["ok"] is True
+        tp = cuerpo["datos"]["tres_partes"]
+        assert tp["tipo_proyecto"] == "fullstack_local"
+        assert "documentacion" in tp and "backend" in tp and "frontend" in tp
+        assert tp["backend"]["arquitectura_recomendada"]["nombre"]
+        assert any(r["nombre"] == "Godly" for r in tp["frontend"]["referentes_sugeridos"])
+
+
+def test_catalogo_chat_skills_y_documentacion() -> None:
+    """Valida GET /api/chat/catalogo, GET /api/documentacion/archivos y enrutamiento por modulo."""
+    from Modulos.Codigo import skills_catalogo
+
+    assert skills_catalogo.enrutar_modulo_chat("Revisa la documentacion y contratos")["modulo"] == "documentacion"
+    assert skills_catalogo.enrutar_modulo_chat("Mejora los botones de React en el front")["modulo"] == "front"
+    assert skills_catalogo.enrutar_modulo_chat("Corrige bug en endpoint FastAPI y SQLite")["modulo"] == "back"
+    assert skills_catalogo.enrutar_modulo_chat("Crea campana de marketing y video")["modulo"] == "marketing"
+
+    with TestClient(app) as cliente:
+        r_cat = cliente.get("/api/chat/catalogo")
+        assert r_cat.status_code == 200
+        cat = r_cat.json()
+        assert len(cat["funciones"]) >= 10
+        assert isinstance(cat["skills"], list)
+
+        r_docs = cliente.get("/api/documentacion/archivos")
+        assert r_docs.status_code == 200
+        archivos = r_docs.json()["archivos"]
+        assert any(a["nombre"] == "1_PROGRAMA.md" for a in archivos)

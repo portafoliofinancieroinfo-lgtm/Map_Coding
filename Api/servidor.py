@@ -29,6 +29,7 @@ from Modulos.Codigo import (
     proveedores_ia,
     refinador_prompts,
     referentes_arquitectura,
+    skills_catalogo,
 )
 from Modulos.Diseno import gestor_plantillas, marcas_piezas, tendencias_redes, tokens
 from Modulos.Flujos import kanban
@@ -938,6 +939,35 @@ class AsistenteEntrada(BaseModel):
     sistema_prompt: str | None = Field(default=None)
     adjunto_nombre: str | None = Field(default=None)
     adjunto_contenido: str | None = Field(default=None)
+    solo_local: bool = Field(default=False)
+    usar_local_complemento: bool = Field(default=False)
+    skills_activas: list[str] = Field(default_factory=list)
+    modulo_destino: str | None = Field(default=None)
+
+
+@app.get("/api/chat/catalogo")
+def obtener_catalogo_chat() -> dict[str, Any]:
+    """Devuelve todas las funciones disponibles del chat, skills y herramientas MCP."""
+    return {
+        "funciones": skills_catalogo.listar_funciones_chat(),
+        "skills": skills_catalogo.listar_skills_disponibles(),
+        "herramientas_mcp": servidor_mcp.listar_herramientas_mcp(),
+    }
+
+
+@app.get("/api/documentacion/archivos")
+def listar_archivos_documentacion() -> dict[str, Any]:
+    """Lista los archivos markdown en Documentacion/ para el modulo de Documentacion."""
+    carpeta_doc = rutas.RAIZ / "Documentacion"
+    archivos: list[dict[str, Any]] = []
+    if carpeta_doc.is_dir():
+        for ruta_doc in sorted(carpeta_doc.glob("*.md"), key=lambda p: p.name.lower()):
+            archivos.append({
+                "nombre": ruta_doc.name,
+                "ruta": str(ruta_doc.relative_to(rutas.RAIZ)).replace("\\", "/"),
+                "contenido": ruta_doc.read_text(encoding="utf-8", errors="replace")[:40000],
+            })
+    return {"archivos": archivos}
 
 
 class ConversacionEntrada(BaseModel):
@@ -981,6 +1011,8 @@ class SwarmPlanEntrada(BaseModel):
     objetivo: str = Field(..., min_length=1)
     ruta_app: str | None = Field(default=None)
     alcance: list[dict[str, Any]] | None = Field(default=None)
+    solo_local: bool = Field(default=False)
+    usar_local_complemento: bool = Field(default=False)
 
 
 class SwarmEjecutarEntrada(BaseModel):
@@ -989,6 +1021,8 @@ class SwarmEjecutarEntrada(BaseModel):
     plan: list[dict[str, Any]] | None = Field(default=None)
     ejecutar_ia: bool = Field(default=True)
     aplicar_archivos: bool = Field(default=False)
+    solo_local: bool = Field(default=False)
+    usar_local_complemento: bool = Field(default=False)
 
 
 def _consultar_ia(proveedor: str, prompt: str, modelo: str | None = None, sistema: str | None = None) -> dict[str, Any]:
@@ -1108,21 +1142,36 @@ def auto_analizar_codigo(datos: AutoAnalizarEntrada | None = None) -> dict[str, 
 @app.post("/api/codigo/swarm/plan")
 def planificar_swarm_codigo(datos: SwarmPlanEntrada) -> dict[str, Any]:
     """Modo Swarm: plan de subtareas con proveedor asignado."""
-    return orquestador_swarm.planificar_swarm(datos.objetivo, datos.ruta_app, datos.alcance)
+    return orquestador_swarm.planificar_swarm(
+        datos.objetivo,
+        datos.ruta_app,
+        datos.alcance,
+        solo_local=datos.solo_local,
+        usar_local_complemento=datos.usar_local_complemento,
+    )
 
 
 @app.post("/api/codigo/swarm/ejecutar")
 def ejecutar_swarm_codigo(datos: SwarmEjecutarEntrada) -> dict[str, Any]:
     """Modo Swarm: ejecuta las subtareas en paralelo y consolida resultados."""
-    if datos.ejecutar_ia:
+    if datos.ejecutar_ia and (datos.solo_local or datos.usar_local_complemento):
         _asegurar_ia()
-    return orquestador_swarm.ejecutar_swarm(datos.objetivo, datos.ruta_app, datos.plan, datos.ejecutar_ia,
-                                      datos.aplicar_archivos)
+    return orquestador_swarm.ejecutar_swarm(
+        datos.objetivo,
+        datos.ruta_app,
+        datos.plan,
+        datos.ejecutar_ia,
+        datos.aplicar_archivos,
+        solo_local=datos.solo_local,
+        usar_local_complemento=datos.usar_local_complemento,
+    )
 
 
 _SISTEMA_ASISTENTE = (
     "Eres el asistente tecnico todo-en-uno de Map_Studio (FastAPI + React, arquitectura modular "
-    "Api -> Modulos -> Backend). Responde en espanol, conciso y accionable."
+    "Api -> Modulos -> Backend). Responde en espanol, conciso y accionable. "
+    "Cuando el usuario plantee una idea, pregunta de diseno o pida tu opinion, responde directamente "
+    "evaluando pros, contras y recomendacion concreta (sin saludos genericos ni respuestas enlatadas)."
 )
 
 
@@ -1198,6 +1247,10 @@ class ChatStreamEntrada(BaseModel):
     modulo: str | None = Field(default=None)
     sistema_prompt: str | None = Field(default=None)
     auto_aprobar: bool = Field(default=False)
+    solo_local: bool = Field(default=False)
+    usar_local_complemento: bool = Field(default=False)
+    skills_activas: list[str] = Field(default_factory=list)
+    modulo_destino: str | None = Field(default=None)
 
 
 @app.post("/api/chat/confirmar/{confirmacion_id}")
@@ -1224,13 +1277,44 @@ async def chat_stream_endpoint(datos: ChatStreamEntrada):
             raise HTTPException(status_code=400, detail=validacion_ruta["error"] or "Carpeta de proyecto invalida.")
         ruta_app_limpia = validacion_ruta["ruta"]
 
+    proveedor_solicitado = (datos.proveedor or "auto").strip().lower()
     seleccion_modelo: dict[str, Any] | None = None
-    if datos.proveedor == "ollama":
+    seleccion_nube: dict[str, Any] | None = None
+
+    if datos.solo_local:
+        proveedor_efectivo = "ollama"
         seleccion_modelo = proveedores_ia.seleccionar_modelo_ollama(
             mensaje=mensaje,
             modelo_solicitado=datos.modelo,
             modo="agente",
         )
+    elif proveedor_solicitado == "auto":
+        if datos.usar_local_complemento:
+            await asyncio.to_thread(_asegurar_ia)
+        seleccion_nube = proveedores_ia.seleccionar_proveedor_automatico(
+            mensaje=mensaje,
+            modo="agente",
+            solo_local=False,
+            usar_local_complemento=datos.usar_local_complemento,
+        )
+        proveedor_efectivo = seleccion_nube["proveedor"]
+        if proveedor_efectivo == "ollama":
+            # Auto cayo en local: usar el modelo ya elegido (mismo shape que seleccionar_modelo_ollama).
+            seleccion_modelo, seleccion_nube = seleccion_nube, None
+    else:
+        proveedor_efectivo = proveedor_solicitado
+        if proveedor_efectivo == "ollama":
+            seleccion_modelo = proveedores_ia.seleccionar_modelo_ollama(
+                mensaje=mensaje,
+                modelo_solicitado=datos.modelo,
+                modo="agente",
+            )
+
+    modelo_efectivo = (
+        seleccion_nube["modelo"]
+        if seleccion_nube is not None
+        else (datos.modelo if proveedor_efectivo != "ollama" else None)
+    )
 
     conv_id = datos.conversacion_id
     sistema_conv = ""
@@ -1262,13 +1346,29 @@ async def chat_stream_endpoint(datos: ChatStreamEntrada):
         {"role": "user" if h["autor"] == "usuario" else "assistant", "content": h["texto"]}
         for h in reciente
     ]
-    sistema_efectivo = (datos.sistema_prompt or "").strip() or sistema_conv or None
+    enrutado = skills_catalogo.enrutar_modulo_chat(mensaje, datos.modulo_destino)
+    skills_aplicadas: list[str] = []
+    bloques_skills: list[str] = []
+    for sid in (datos.skills_activas or [])[:3]:
+        contenido_sk = skills_catalogo.leer_contenido_skill(str(sid), limite=4000)
+        if contenido_sk:
+            skills_aplicadas.append(str(sid))
+            bloques_skills.append(f"[Skill activa: {sid}]\n{contenido_sk}")
+
+    sistema_base = (datos.sistema_prompt or "").strip() or sistema_conv
+    partes_sistema = [p for p in (sistema_base, enrutado["instruccion"], *bloques_skills) if p]
+    sistema_efectivo = "\n\n".join(partes_sistema) or None
 
     async def _generador():
         def _sse(evento: dict[str, Any]) -> str:
             return f"data: {json.dumps(evento, ensure_ascii=False)}\n\n"
 
-        evento_inicio: dict[str, Any] = {"tipo": "inicio", "conversacion_id": conv_id}
+        evento_inicio: dict[str, Any] = {
+            "tipo": "inicio",
+            "conversacion_id": conv_id,
+            "modulo_conectado": enrutado["modulo"],
+            "skills_aplicadas": skills_aplicadas,
+        }
         if seleccion_modelo is not None:
             evento_inicio.update(
                 {
@@ -1278,17 +1378,31 @@ async def chat_stream_endpoint(datos: ChatStreamEntrada):
                     "tarea": seleccion_modelo["tarea"],
                 }
             )
+        elif seleccion_nube is not None:
+            evento_inicio.update(
+                {
+                    "modelo_elegido": f"{seleccion_nube['proveedor']} · {seleccion_nube['modelo']}",
+                    "motivo_modelo": seleccion_nube["motivo"],
+                    "automatico": True,
+                    "tarea": seleccion_nube["tarea"],
+                }
+            )
         yield _sse(evento_inicio)
         texto_acumulado: list[str] = []
         herramientas_usadas: list[dict[str, Any]] = []
 
-        if datos.proveedor != "ollama":
+        if proveedor_efectivo != "ollama":
+            yield _sse({
+                "tipo": "estado",
+                "fase": "consultando",
+                "detalle": f"Consultando a {proveedor_efectivo} en la nube...",
+            })
             try:
                 res = await asyncio.to_thread(
                     _consultar_ia,
-                    datos.proveedor,
+                    proveedor_efectivo,
                     mensaje,
-                    datos.modelo,
+                    modelo_efectivo,
                     sistema_efectivo or _SISTEMA_ASISTENTE,
                 )
                 if res.get("ok"):
@@ -1360,12 +1474,17 @@ async def chat_stream_endpoint(datos: ChatStreamEntrada):
 
             async def _productor() -> None:
                 try:
-                    await asyncio.to_thread(_asegurar_ia)
                     modelo_obj = (
                         seleccion_modelo["modelo"]
                         if seleccion_modelo is not None
                         else ((datos.modelo or "").strip() or configuracion.MODELO_REDACCION_DEFECTO)
                     )
+                    await cola.put({
+                        "tipo": "estado",
+                        "fase": "preparando",
+                        "detalle": f"Cargando modelo {modelo_obj}...",
+                    })
+                    await asyncio.to_thread(_asegurar_ia)
                     herrs = servidor_mcp.herramientas_para_ollama(modulo=datos.modulo, limite=9)
                     async for ev in agente_stream.correr_agente_stream(
                         modelo=modelo_obj,
@@ -1470,19 +1589,36 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
     if not mensaje:
         raise HTTPException(status_code=400, detail="El mensaje no puede estar vacio.")
 
+    proveedor_solicitado = (datos.proveedor or "auto").strip().lower()
+    seleccion_nube_asist: dict[str, Any] | None = None
+    if datos.solo_local:
+        proveedor_efectivo = "ollama"
+    elif proveedor_solicitado == "auto":
+        if datos.usar_local_complemento:
+            _asegurar_ia()
+        seleccion_nube_asist = proveedores_ia.seleccionar_proveedor_automatico(
+            mensaje=mensaje,
+            modo=datos.modo,
+            solo_local=False,
+            usar_local_complemento=datos.usar_local_complemento,
+        )
+        proveedor_efectivo = seleccion_nube_asist["proveedor"]
+    else:
+        proveedor_efectivo = proveedor_solicitado
+
     conv_id = datos.conversacion_id
     sistema_conv = ""
     if conv_id is not None:
         conv_actual = historial_chat.obtener_conversacion(conv_id)
         sistema_conv = str(conv_actual.get("sistema_prompt") or "")
         if datos.sistema_prompt is not None:
-            historial_chat.actualizar_conversacion(conv_id, sistema_prompt=datos.sistema_prompt, proveedor=datos.proveedor)
+            historial_chat.actualizar_conversacion(conv_id, sistema_prompt=datos.sistema_prompt, proveedor=proveedor_efectivo)
             sistema_conv = datos.sistema_prompt.strip()
     else:
         titulo_auto = mensaje[:60].replace("\n", " ").strip() or "Nueva conversacion"
         creada = historial_chat.crear_conversacion(
             titulo=titulo_auto,
-            proveedor=datos.proveedor,
+            proveedor=proveedor_efectivo,
             ruta_app=datos.ruta_app or "",
             sistema_prompt=datos.sistema_prompt or "",
         )
@@ -1493,9 +1629,21 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
     adjunto_contenido = (datos.adjunto_contenido or "")[:65536]
     historial_chat.agregar_mensaje(conv_id, "usuario", mensaje, adjunto_nombre=adjunto_nombre)
 
+    enrutado_asist = skills_catalogo.enrutar_modulo_chat(mensaje, datos.modulo_destino)
+    skills_aplicadas_asist: list[str] = []
+    bloques_skills_asist: list[str] = []
+    for sid in (datos.skills_activas or [])[:3]:
+        contenido_sk = skills_catalogo.leer_contenido_skill(str(sid), limite=4000)
+        if contenido_sk:
+            skills_aplicadas_asist.append(str(sid))
+            bloques_skills_asist.append(f"[Skill activa: {sid}]\n{contenido_sk}")
+
     def _responder(ok: bool, accion_r: str, texto_r: str, datos_r: Any, sugs_r: list[str]) -> dict[str, Any]:
         historial_chat.agregar_mensaje(conv_id, "asistente", texto_r, accion=accion_r, datos=datos_r if isinstance(datos_r, dict) else {})
-        return _asistente_respuesta(ok, accion_r, texto_r, datos_r, sugs_r, conversacion_id=conv_id)
+        salida_r = _asistente_respuesta(ok, accion_r, texto_r, datos_r, sugs_r, conversacion_id=conv_id)
+        salida_r["modulo_conectado"] = enrutado_asist["modulo"]
+        salida_r["skills_aplicadas"] = skills_aplicadas_asist
+        return salida_r
 
     intencion = asistente_router.interpretar_intencion(mensaje)
     accion, params = intencion["accion"], intencion["parametros"]
@@ -1505,9 +1653,24 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
         params = {**params, "objetivo": params.get("objetivo") or mensaje}
 
     if accion == "auto_mejora":
-        analisis = inspector_app.analizar_app_automatico(datos.ruta_app, proveedor=datos.proveedor, usar_ia=False)
+        analisis = inspector_app.analizar_app_automatico(datos.ruta_app, proveedor=proveedor_efectivo, usar_ia=False)
         es_propia = not (datos.ruta_app or "").strip()
         auditoria = auditor.ejecutar_auto_auditoria(incluir_ui=False, analizar_con_ia=False) if es_propia else None
+        tipo_proyecto = inspector_app.clasificar_tipo_proyecto(analisis.get("stack") or [])
+        refs_arq = referentes_arquitectura.listar_referentes_arquitectura(tipo_proyecto)
+        comp_arq = referentes_arquitectura.comparar_arquitecturas(tipo_proyecto, "equilibrado")
+        refs_web = ingestor.listar_referentes()
+        tpls = ingestor.listar_templates_extraidos()
+        refs_redes = tendencias_redes.listar_referencias_redes()
+        tres_partes = inspector_app.construir_auto_mejora_tres_partes(
+            analisis=analisis,
+            auditoria=auditoria,
+            referentes_arquitectura=refs_arq,
+            comparativa_arq=comp_arq,
+            referentes_web=refs_web,
+            templates_extraidos=tpls,
+            referencias_redes=refs_redes,
+        )
         faltantes = analisis.get("faltantes", [])[:5]
         mejoras = analisis.get("mejoras", [])[:5]
         concreto = re.sub(r"(?i)/?(auto_?mejora|mejorate|mejórate|mejora esta app|mejorar app|mejorarse a si misma)", "", mensaje).strip()
@@ -1517,33 +1680,61 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
             if isinstance(c, dict) and not c.get("ok") and c.get("nombre") == "cohesion_y_poda"
         ]
         sufijo_poda = f" Poda/cohesion: {'; '.join(hallazgos_poda)}." if hallazgos_poda else ""
+        arq_rec = (tres_partes.get("backend") or {}).get("arquitectura_recomendada") or {}
+        sufijo_refs = (
+            f" Tipo: {tipo_proyecto}. Arquitectura recomendada: {arq_rec.get('nombre', 'modular')}."
+            f" Frentes: Documentacion ({len((tres_partes.get('documentacion') or {}).get('mejoras') or [])}), "
+            f"Backend ({len((tres_partes.get('backend') or {}).get('mejoras') or [])}), "
+            f"Frontend ({len((tres_partes.get('frontend') or {}).get('referentes_sugeridos') or [])} referentes)."
+        )
         if concreto:
-            objetivo = concreto + sufijo_poda
+            objetivo = concreto + sufijo_poda + sufijo_refs
         else:
             objetivo = (f"Mejorar la app '{analisis.get('nombre_app', 'app')}'. "
                         f"Faltantes: {'; '.join(map(str, faltantes)) or 'ninguno'}. "
-                        f"Mejoras: {'; '.join(map(str, mejoras)) or 'ninguna'}." + sufijo_poda)
+                        f"Mejoras: {'; '.join(map(str, mejoras)) or 'ninguna'}." + sufijo_poda + sufijo_refs)
         if datos.modo == "plan":
-            plan_o_ejec = orquestador_swarm.planificar_swarm(objetivo, datos.ruta_app, alcance=analisis.get("alcance"))
+            plan_o_ejec = orquestador_swarm.planificar_swarm(
+                objetivo,
+                datos.ruta_app,
+                alcance=analisis.get("alcance"),
+                solo_local=datos.solo_local,
+                usar_local_complemento=datos.usar_local_complemento,
+            )
         else:
             ejecutar_ia = datos.modo == "swarm" or datos.ejecutar_swarm_ia
-            if ejecutar_ia:
+            if ejecutar_ia and (datos.solo_local or datos.usar_local_complemento):
                 _asegurar_ia()
-            plan_o_ejec = orquestador_swarm.ejecutar_swarm(objetivo, datos.ruta_app, ejecutar_ia=ejecutar_ia,
-                                                           aplicar_archivos=datos.aplicar_archivos)
-        texto_resumen = (f"Auto-mejora de '{analisis.get('nombre_app', 'app')}': {len(analisis.get('faltantes', []))} faltantes, "
-                         f"{len(analisis.get('mejoras', []))} mejoras. "
-                         f"{'Plan generado.' if datos.modo == 'plan' else 'Swarm procesado.'}")
+            plan_o_ejec = orquestador_swarm.ejecutar_swarm(
+                objetivo,
+                datos.ruta_app,
+                ejecutar_ia=ejecutar_ia,
+                aplicar_archivos=datos.aplicar_archivos,
+                solo_local=datos.solo_local,
+                usar_local_complemento=datos.usar_local_complemento,
+            )
+        texto_resumen = (
+            f"Auto-mejora de '{analisis.get('nombre_app', 'app')}' ({tipo_proyecto}): "
+            f"{len(analisis.get('faltantes', []))} faltantes, {len(analisis.get('mejoras', []))} mejoras, "
+            f"{tres_partes.get('total_referentes_cruzados', 0)} referentes cruzados en 3 frentes. "
+            f"{'Plan generado.' if datos.modo == 'plan' else 'Swarm procesado.'}"
+        )
         return _responder(True, "auto_mejora", texto_resumen,
                           {"es_propia": es_propia, "nombre_app": analisis.get("nombre_app"), "analisis": analisis,
-                           "auditoria": auditoria, "swarm": plan_o_ejec}, ["/auditar", "/swarm", "/auto"])
+                           "auditoria": auditoria, "tres_partes": tres_partes, "swarm": plan_o_ejec},
+                          ["/auditar", "/swarm", "/auto"])
     if accion == "plan":
-        res_plan = orquestador_swarm.planificar_swarm(params.get("objetivo") or mensaje, datos.ruta_app)
+        res_plan = orquestador_swarm.planificar_swarm(
+            params.get("objetivo") or mensaje,
+            datos.ruta_app,
+            solo_local=datos.solo_local,
+            usar_local_complemento=datos.usar_local_complemento,
+        )
         return _responder(
             True, "plan", f"Plan Mode listo: {len(res_plan.get('plan', []))} subtareas asignadas por modelo.",
             res_plan, ["/swarm", "/auditar"])
     if accion == "auto_analizar":
-        resultado = inspector_app.analizar_app_automatico(ruta, datos.proveedor, False)
+        resultado = inspector_app.analizar_app_automatico(ruta, proveedor_efectivo, False)
         faltantes = resultado.get("faltantes", [])
         texto = (f"Analice '{resultado.get('nombre_app', ruta)}' ({', '.join(resultado.get('stack', [])) or 'stack sin detectar'}). "
                  f"Faltantes: {len(faltantes)}; mejoras propuestas: {len(resultado.get('mejoras', []))}.")
@@ -1556,12 +1747,25 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
     if accion == "swarm":
         objetivo = params.get("objetivo") or mensaje
         ruta_swarm = params.get("ruta_app") or datos.ruta_app or str(rutas.RAIZ)
-        plan = orquestador_swarm.planificar_swarm(objetivo, ruta_swarm, None)
+        plan = orquestador_swarm.planificar_swarm(
+            objetivo,
+            ruta_swarm,
+            None,
+            solo_local=datos.solo_local,
+            usar_local_complemento=datos.usar_local_complemento,
+        )
         ejecutar_ia = True if datos.modo == "swarm" else datos.ejecutar_swarm_ia
-        if ejecutar_ia:
+        if ejecutar_ia and (datos.solo_local or datos.usar_local_complemento):
             _asegurar_ia()
-        resultado = orquestador_swarm.ejecutar_swarm(objetivo, ruta_swarm, plan.get("plan"), ejecutar_ia,
-                                                     datos.aplicar_archivos)
+        resultado = orquestador_swarm.ejecutar_swarm(
+            objetivo,
+            ruta_swarm,
+            plan.get("plan"),
+            ejecutar_ia,
+            datos.aplicar_archivos,
+            solo_local=datos.solo_local,
+            usar_local_complemento=datos.usar_local_complemento,
+        )
         texto = (f"Swarm {'ejecutado' if ejecutar_ia else 'simulado'}: "
                  f"{resultado.get('completados', 0)}/{resultado.get('total_workers', 0)} subtareas.")
         return _responder(bool(resultado.get("ok", True)), accion, texto,
@@ -1577,7 +1781,7 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
             destino = str(Path(destino).parent)
         resultado = generador.generar_estructura_app(
             nombre=nombre, ruta_destino=destino, arquetipo="fullstack-modular",
-            descripcion=params.get("descripcion", ""), proveedor=datos.proveedor, funcion_ia=_consultar_ia)
+            descripcion=params.get("descripcion", ""), proveedor=proveedor_efectivo, funcion_ia=_consultar_ia)
         return _responder(True, accion, f"App '{nombre}' generada en {destino}.", resultado,
                           [f"/auto {Path(destino) / nombre}", "/auditar"])
     if accion == "proveedores":
@@ -1601,26 +1805,37 @@ def asistente_codigo(datos: AsistenteEntrada) -> dict[str, Any]:
         bloques_prompt.append(f"Archivo adjunto ({adjunto_nombre or 'archivo'}):\n```\n{adjunto_contenido}\n```")
     bloques_prompt.append(f"Solicitud actual del usuario:\n{mensaje}")
     prompt_final = "\n\n".join(bloques_prompt)
-    sistema_efectivo = (datos.sistema_prompt or "").strip() or sistema_conv or _SISTEMA_ASISTENTE
+    sistema_base_asist = (datos.sistema_prompt or "").strip() or sistema_conv or _SISTEMA_ASISTENTE
+    sistema_efectivo = "\n\n".join(
+        p for p in (sistema_base_asist, enrutado_asist["instruccion"], *bloques_skills_asist) if p
+    )
 
     seleccion_modelo: dict[str, Any] | None = None
-    modelo_consulta = datos.modelo
-    if datos.proveedor == "ollama":
+    modelo_consulta = seleccion_nube_asist["modelo"] if seleccion_nube_asist is not None else datos.modelo
+    if proveedor_efectivo == "ollama":
         seleccion_modelo = proveedores_ia.seleccionar_modelo_ollama(mensaje, datos.modelo, modo=datos.modo)
         modelo_consulta = seleccion_modelo["modelo"]
 
-    respuesta = _consultar_ia(datos.proveedor, prompt_final, modelo_consulta, sistema_efectivo)
-    if seleccion_modelo is not None and isinstance(respuesta, dict):
-        respuesta["modelo_elegido"] = seleccion_modelo["modelo"]
-        respuesta["motivo_modelo"] = seleccion_modelo["motivo"]
+    respuesta = _consultar_ia(proveedor_efectivo, prompt_final, modelo_consulta, sistema_efectivo)
+    info_sel = seleccion_modelo or (
+        {
+            "modelo": f"{seleccion_nube_asist['proveedor']} · {seleccion_nube_asist['modelo']}",
+            "motivo": seleccion_nube_asist["motivo"],
+        }
+        if seleccion_nube_asist is not None
+        else None
+    )
+    if info_sel is not None and isinstance(respuesta, dict):
+        respuesta["modelo_elegido"] = info_sel["modelo"]
+        respuesta["motivo_modelo"] = info_sel["motivo"]
     if respuesta.get("ok"):
         salida_resp = _responder(True, "consulta", respuesta.get("respuesta", ""), respuesta,
                                  ["/auto", "/auditar"])
-        if seleccion_modelo is not None:
-            salida_resp["modelo_elegido"] = seleccion_modelo["modelo"]
-            salida_resp["motivo_modelo"] = seleccion_modelo["motivo"]
+        if info_sel is not None:
+            salida_resp["modelo_elegido"] = info_sel["modelo"]
+            salida_resp["motivo_modelo"] = info_sel["motivo"]
         return salida_resp
-    return _responder(False, "consulta", f"No se pudo consultar a {datos.proveedor}: {respuesta.get('error', 'error desconocido')}",
+    return _responder(False, "consulta", f"No se pudo consultar a {proveedor_efectivo}: {respuesta.get('error', 'error desconocido')}",
                       None, ["Prueba con otro proveedor (gemini, claude)", "/auditar"])
 
 

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import {
+  BookOpen,
   Code2,
   Compass,
-  Home,
   Megaphone,
   MessageSquareText,
   Palette,
@@ -50,18 +50,17 @@ import type {
   VistaEstudio,
 } from "./Base/tipos";
 import { Asistente } from "./Modulos/Asistente/Asistente";
-import { Auditoria } from "./Modulos/Auditoria/Auditoria";
 import { Codigo } from "./Modulos/Codigo/Codigo";
 import { EntornoBackend } from "./Modulos/Codigo/EntornoBackend";
 import { ReferentesArquitectura } from "./Modulos/Codigo/ReferentesArquitectura";
 import { EstudioVisualIA } from "./Modulos/Diseno/EstudioVisualIA";
 import { TendenciasRedes } from "./Modulos/Diseno/TendenciasRedes";
+import { Documentacion } from "./Modulos/Documentacion/Documentacion";
 import { Flujos } from "./Modulos/Flujos/Flujos";
 import { ComponentesUi } from "./Modulos/Frontend/ComponentesUi";
 import { LandingsUi } from "./Modulos/Frontend/LandingsUi";
 import { TemplatesExtraidas } from "./Modulos/Frontend/TemplatesExtraidas";
 import { TokensUi } from "./Modulos/Frontend/TokensUi";
-import { Inicio } from "./Modulos/Inicio/Inicio";
 import { Lienzo } from "./Modulos/Lienzo/Lienzo";
 import { MediaLab } from "./Modulos/MediaLab/MediaLab";
 import { Plantillas } from "./Modulos/Plantillas/Plantillas";
@@ -77,45 +76,38 @@ const ELEMENTOS_NAV: Array<{
   {
     id: "inicio",
     etiqueta: "Inicio",
-    subtitulo: "Mesa de trabajo unificada: código, diseño UI y marketing.",
-    icono: Home,
-  },
-  {
-    id: "asistente",
-    etiqueta: "Chat y Agentes",
-    subtitulo: "Refina prompts, edita código con diff, lanza /swarm y ajusta motores MCP.",
+    subtitulo: "Chat Agéntico conectado a Documentación, Front, Back y Marketing.",
     icono: MessageSquareText,
   },
   {
-    id: "referentes_ui",
-    etiqueta: "Referentes y Frontend",
-    subtitulo: "Referentes en tarjetas, templates multi-framework, tokens WCAG, componentes y landings.",
+    id: "documentacion",
+    etiqueta: "Documentación",
+    subtitulo: "Manual vivo del programa, contratos y Auto-Auditoría.",
+    icono: BookOpen,
+  },
+  {
+    id: "front",
+    etiqueta: "Front",
+    subtitulo: "Referentes web, Templates multi-framework, Tokens WCAG, Componentes y Landings.",
     icono: Compass,
   },
   {
-    id: "estudio_creativo",
-    etiqueta: "Estudio Creativo",
-    subtitulo: "Lienzo gráfico, fotos/video en nube (Gemini), ojo Gemma 3, clips verticales y mis diseños.",
-    icono: Palette,
+    id: "back",
+    etiqueta: "Back",
+    subtitulo: "Proyectos y código, Arquitecturas, Entorno y Base de Datos.",
+    icono: Code2,
   },
   {
     id: "marketing",
-    etiqueta: "Marketing y Publicación",
-    subtitulo: "Planificador Kanban, publicación en canales, tendencias y referencias de redes.",
+    etiqueta: "Marketing",
+    subtitulo: "Tendencias y Redes, Estudio Visual IA, Lienzo, Clips, Diseños, Kanban y Publicación.",
     icono: Megaphone,
-  },
-  {
-    id: "codigo_arq",
-    etiqueta: "Código y Arquitectura",
-    subtitulo: "Generador de apps, comparador de arquitecturas, auto-auditoría y SQLite.",
-    icono: Code2,
   },
 ];
 
-type TabFrontend = "referentes" | "templates" | "tokens" | "componentes" | "landings";
-type TabCreativo = "lienzo" | "visual_ia" | "clips" | "disenos";
-type TabMarketing = "flujos" | "publicar" | "tendencias";
-type TabCodigo = "proyectos" | "arquitecturas" | "auditoria" | "entorno";
+type TabFront = "referentes" | "templates" | "tokens" | "componentes" | "landings";
+type TabBack = "proyectos" | "arquitecturas" | "entorno";
+type TabMarketing = "tendencias" | "visual_ia" | "lienzo" | "clips" | "disenos" | "flujos" | "publicar";
 
 const TEMAS_ESTUDIO: Array<{
   id: TemaEstudio;
@@ -141,11 +133,10 @@ const PIEZA_INICIAL: PiezaActiva = {
 };
 
 export function App() {
-  const [vista, setVista] = useState<VistaEstudio>("asistente");
-  const [tabFrontend, setTabFrontend] = useState<TabFrontend>("referentes");
-  const [tabCreativo, setTabCreativo] = useState<TabCreativo>("lienzo");
-  const [tabMarketing, setTabMarketing] = useState<TabMarketing>("flujos");
-  const [tabCodigo, setTabCodigo] = useState<TabCodigo>("proyectos");
+  const [vista, setVista] = useState<VistaEstudio>("inicio");
+  const [tabFront, setTabFront] = useState<TabFront>("referentes");
+  const [tabBack, setTabBack] = useState<TabBack>("proyectos");
+  const [tabMarketing, setTabMarketing] = useState<TabMarketing>("tendencias");
   const [pieza, setPieza] = useState<PiezaActiva>(PIEZA_INICIAL);
   const [borradorChat, setBorradorChat] = useState<BorradorChat | null>(null);
 
@@ -155,7 +146,7 @@ export function App() {
 
   function enviarAlChat(borrador: BorradorChat) {
     setBorradorChat(borrador);
-    setVista("asistente");
+    setVista("inicio");
   }
 
   const [salud, setSalud] = useState<SaludServidor>({
@@ -286,8 +277,8 @@ export function App() {
       cta: plantilla.cta_ejemplo,
       contraste_claro: plantilla.contraste_claro,
     });
-    navegarAVista("estudio_creativo");
-    setTabCreativo("lienzo");
+    navegarAVista("marketing");
+    setTabMarketing("lienzo");
   }
 
   // Los manejadores devuelven el mensaje de error (o null) para que la vista lo muestre.
@@ -537,7 +528,7 @@ export function App() {
         </div>
       </aside>
 
-      <main className="zona-contenido">
+      <main className={`zona-contenido ${vista === "inicio" ? "es-chat-activo" : ""}`}>
         <header className="cabecera-vista">
           <div>
             <h1 className="titulo-display">{vistaActual.etiqueta}</h1>
@@ -557,38 +548,38 @@ export function App() {
 
         <section className="cuerpo-vista">
           <div hidden={vista !== "inicio"}>
-            <Inicio onIr={navegarAVista} />
-          </div>
-
-          <div hidden={vista !== "asistente"}>
             <Asistente
               borradorInicial={borradorChat}
               onBorradorConsumido={() => setBorradorChat(null)}
             />
           </div>
 
-          <div hidden={vista !== "referentes_ui"}>
+          <div hidden={vista !== "documentacion"}>
+            <Documentacion />
+          </div>
+
+          <div hidden={vista !== "front"}>
             <div className="grupo-chips" style={{ marginBottom: 14 }}>
               {(
                 [
-                  ["referentes", "Referentes web"],
+                  ["referentes", "Referencias externas · Web"],
                   ["templates", "Templates extraídas"],
                   ["tokens", "Design Tokens y WCAG"],
                   ["componentes", "Componentes UI"],
                   ["landings", "Landings"],
-                ] as Array<[TabFrontend, string]>
+                ] as Array<[TabFront, string]>
               ).map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
-                  className={`chip-formato ${tabFrontend === id ? "activo" : ""}`}
-                  onClick={() => setTabFrontend(id)}
+                  className={`chip-formato ${tabFront === id ? "activo" : ""}`}
+                  onClick={() => setTabFront(id)}
                 >
                   {label}
                 </button>
               ))}
             </div>
-            <div hidden={tabFrontend !== "referentes"}>
+            <div hidden={tabFront !== "referentes"}>
               <Referentes
                 referentes={referentes}
                 cargando={cargandoInicial}
@@ -599,56 +590,47 @@ export function App() {
                 onGenerarPlantilla={manejarGenerarPlantillaReferente}
               />
             </div>
-            <div hidden={tabFrontend !== "templates"}>
+            <div hidden={tabFront !== "templates"}>
               <TemplatesExtraidas />
             </div>
-            <div hidden={tabFrontend !== "tokens"}>
+            <div hidden={tabFront !== "tokens"}>
               <TokensUi />
             </div>
-            <div hidden={tabFrontend !== "componentes"}>
+            <div hidden={tabFront !== "componentes"}>
               <ComponentesUi />
             </div>
-            <div hidden={tabFrontend !== "landings"}>
+            <div hidden={tabFront !== "landings"}>
               <LandingsUi />
             </div>
           </div>
 
-          <div hidden={vista !== "estudio_creativo"}>
+          <div hidden={vista !== "back"}>
             <div className="grupo-chips" style={{ marginBottom: 14 }}>
               {(
                 [
-                  ["lienzo", "Crear publicación"],
-                  ["visual_ia", "Estudio Visual IA"],
-                  ["clips", "Clips verticales"],
-                  ["disenos", "Mis diseños"],
-                ] as Array<[TabCreativo, string]>
+                  ["proyectos", "Proyectos y Código"],
+                  ["arquitecturas", "Referencias externas · Arquitecturas"],
+                  ["entorno", "Entorno y Base de Datos"],
+                ] as Array<[TabBack, string]>
               ).map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
-                  className={`chip-formato ${tabCreativo === id ? "activo" : ""}`}
-                  onClick={() => setTabCreativo(id)}
+                  className={`chip-formato ${tabBack === id ? "activo" : ""}`}
+                  onClick={() => setTabBack(id)}
                 >
                   {label}
                 </button>
               ))}
             </div>
-            <div hidden={tabCreativo !== "lienzo"}>
-              <Lienzo pieza={pieza} onActualizarPieza={actualizarPieza} />
+            <div hidden={tabBack !== "proyectos"}>
+              <Codigo onEnviarAlChat={enviarAlChat} />
             </div>
-            <div hidden={tabCreativo !== "visual_ia"}>
-              <EstudioVisualIA />
+            <div hidden={tabBack !== "arquitecturas"}>
+              <ReferentesArquitectura />
             </div>
-            <div hidden={tabCreativo !== "clips"}>
-              <MediaLab salud={salud} />
-            </div>
-            <div hidden={tabCreativo !== "disenos"}>
-              <Plantillas
-                plantillas={plantillas}
-                cargando={cargandoInicial}
-                error={errorPlantillas}
-                onCargarEnLienzo={cargarPlantillaEnLienzo}
-              />
+            <div hidden={tabBack !== "entorno"}>
+              <EntornoBackend />
             </div>
           </div>
 
@@ -656,9 +638,13 @@ export function App() {
             <div className="grupo-chips" style={{ marginBottom: 14 }}>
               {(
                 [
+                  ["tendencias", "Referencias externas · Redes"],
+                  ["visual_ia", "Estudio Visual IA"],
+                  ["lienzo", "Crear publicación"],
+                  ["clips", "Clips verticales"],
+                  ["disenos", "Mis diseños"],
                   ["flujos", "Planificar (Kanban)"],
                   ["publicar", "Publicar en redes"],
-                  ["tendencias", "Tendencias y Redes"],
                 ] as Array<[TabMarketing, string]>
               ).map(([id, label]) => (
                 <button
@@ -670,6 +656,26 @@ export function App() {
                   {label}
                 </button>
               ))}
+            </div>
+            <div hidden={tabMarketing !== "tendencias"}>
+              <TendenciasRedes />
+            </div>
+            <div hidden={tabMarketing !== "visual_ia"}>
+              <EstudioVisualIA />
+            </div>
+            <div hidden={tabMarketing !== "lienzo"}>
+              <Lienzo pieza={pieza} onActualizarPieza={actualizarPieza} />
+            </div>
+            <div hidden={tabMarketing !== "clips"}>
+              <MediaLab salud={salud} />
+            </div>
+            <div hidden={tabMarketing !== "disenos"}>
+              <Plantillas
+                plantillas={plantillas}
+                cargando={cargandoInicial}
+                error={errorPlantillas}
+                onCargarEnLienzo={cargarPlantillaEnLienzo}
+              />
             </div>
             <div hidden={tabMarketing !== "flujos"}>
               <Flujos
@@ -684,43 +690,6 @@ export function App() {
             </div>
             <div hidden={tabMarketing !== "publicar"}>
               <Publicacion />
-            </div>
-            <div hidden={tabMarketing !== "tendencias"}>
-              <TendenciasRedes />
-            </div>
-          </div>
-
-          <div hidden={vista !== "codigo_arq"}>
-            <div className="grupo-chips" style={{ marginBottom: 14 }}>
-              {(
-                [
-                  ["proyectos", "Proyectos y Código"],
-                  ["arquitecturas", "Arquitecturas"],
-                  ["auditoria", "Auto-Auditoría"],
-                  ["entorno", "Entorno y Base de Datos"],
-                ] as Array<[TabCodigo, string]>
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`chip-formato ${tabCodigo === id ? "activo" : ""}`}
-                  onClick={() => setTabCodigo(id)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div hidden={tabCodigo !== "proyectos"}>
-              <Codigo onEnviarAlChat={enviarAlChat} />
-            </div>
-            <div hidden={tabCodigo !== "arquitecturas"}>
-              <ReferentesArquitectura />
-            </div>
-            <div hidden={tabCodigo !== "auditoria"}>
-              <Auditoria />
-            </div>
-            <div hidden={tabCodigo !== "entorno"}>
-              <EntornoBackend />
             </div>
           </div>
         </section>

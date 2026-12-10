@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import urllib.error
 import urllib.request
 from typing import Any
@@ -13,10 +14,36 @@ from Backend.configuracion import MODELO_REDACCION_DEFECTO, URL_OLLAMA
 from Backend.rutas import RAIZ
 
 PROVEEDORES = ("ollama", "gemini", "claude")
-MODELO_GEMINI_DEFECTO = "gemini-2.0-flash"
-MODELO_CLAUDE_DEFECTO = "claude-3-5-sonnet-latest"
+MODELO_GEMINI_DEFECTO = "gemini-2.5-flash"
+MODELO_GEMINI_CLI_DEFECTO = "gemini-4-hydrogen-medium"
+MODELO_CLAUDE_DEFECTO = "claude-sonnet-4-6"
+MODELO_CLAUDE_CLI_DEFECTO = "sonnet"
 TIMEOUT_HTTP = 120
 TIMEOUT_CLI = 180
+
+_PALABRAS_ALTO_RIESGO = (
+    "seguridad",
+    "auth",
+    "autenticacion",
+    "autenticación",
+    "migracion",
+    "migración",
+    "arquitectura",
+    "produccion",
+    "producción",
+    "pagos",
+)
+
+_LOCK_REGISTRO_CLI = threading.Lock()
+_LOCKS_CLI: dict[str, threading.Lock] = {}
+
+
+def _obtener_lock_cli(ejecutable: str) -> threading.Lock:
+    clave = os.path.basename(ejecutable or "").strip().lower() or "cli"
+    with _LOCK_REGISTRO_CLI:
+        if clave not in _LOCKS_CLI:
+            _LOCKS_CLI[clave] = threading.Lock()
+        return _LOCKS_CLI[clave]
 
 
 def _estado(disponible: bool, modo: str, detalle: str) -> dict[str, Any]:
@@ -220,6 +247,95 @@ def seleccionar_modelo_ollama(
     }
 
 
+def seleccionar_proveedor_automatico(
+    mensaje: str,
+    modo: str = "auto",
+    solo_local: bool = False,
+    usar_local_complemento: bool = False,
+) -> dict[str, Any]:
+    """Elige proveedor/modelo estilo /agent-model; IA Local actua como complemento o respaldo."""
+    if solo_local:
+        sel = seleccionar_modelo_ollama(mensaje, "auto", modo=modo)
+        return {
+            "proveedor": "ollama",
+            "modelo": sel["modelo"],
+            "modo_conexion": "local",
+            "tarea": sel["tarea"],
+            "automatico": True,
+            "motivo": f"IA Local activa · {sel['motivo']}",
+        }
+
+    texto_limpio = (mensaje or "").strip()
+    bajo = texto_limpio.lower()
+    tarea = clasificar_tarea_chat(texto_limpio, modo)
+    es_compleja = any(p in bajo for p in _PALABRAS_ALTO_RIESGO)
+    estado = detectar_proveedores()
+    ollama_ok = bool((estado.get("ollama") or {}).get("disponible"))
+
+    if usar_local_complemento and tarea == "redactar" and not es_compleja and ollama_ok:
+        sel = seleccionar_modelo_ollama(texto_limpio, "auto", modo=modo)
+        return {
+            "proveedor": "ollama",
+            "modelo": sel["modelo"],
+            "modo_conexion": "local",
+            "tarea": tarea,
+            "automatico": True,
+            "motivo": f"Complemento IA Local: Ollama ({sel['modelo']}) para tarea ligera; nube reservada para tareas complejas.",
+        }
+
+    orden = ("claude", "gemini") if tarea in ("codigo", "tool_calling") else ("gemini", "claude")
+    elegido = next((p for p in orden if bool((estado.get(p) or {}).get("disponible"))), None)
+    sin_nube = elegido is None
+    if sin_nube and ollama_ok:
+        sel = seleccionar_modelo_ollama(texto_limpio, "auto", modo=modo)
+        return {
+            "proveedor": "ollama",
+            "modelo": sel["modelo"],
+            "modo_conexion": "local",
+            "tarea": tarea,
+            "automatico": True,
+            "motivo": f"Auto decidio usar IA Local ({sel['modelo']}) porque la nube no esta disponible.",
+        }
+    if sin_nube:
+        elegido = orden[0]
+
+    modo_conexion = str((estado.get(elegido) or {}).get("modo") or "cli")
+    if elegido == "claude":
+        if modo_conexion == "api":
+            modelo_def = "claude-opus-4-6" if es_compleja else MODELO_CLAUDE_DEFECTO
+        else:
+            modelo_def = "opus" if es_compleja else MODELO_CLAUDE_CLI_DEFECTO
+        razon = "alta complejidad/arquitectura" if es_compleja else "codigo/backend/logica"
+    else:
+        if modo_conexion == "api":
+            modelo_def = "gemini-2.5-pro" if (es_compleja or tarea == "diseno") else MODELO_GEMINI_DEFECTO
+        elif es_compleja:
+            modelo_def = "gemini-4-neon-high"
+        elif tarea == "diseno":
+            modelo_def = "gemini-4-neon-medium"
+        elif tarea == "redactar" and len(texto_limpio) < 180:
+            modelo_def = "gemini-4-carbon-medium"
+        else:
+            modelo_def = MODELO_GEMINI_CLI_DEFECTO
+        razon = "alta complejidad" if es_compleja else ("diseno/UI" if tarea == "diseno" else "orquestacion/redaccion")
+
+    etiqueta_via = "API" if modo_conexion == "api" else "CLI"
+    motivo = f"Auto eligio {elegido.capitalize()} ({etiqueta_via} · {modelo_def}) para {razon}."
+    if not usar_local_complemento and tarea == "redactar" and not es_compleja and len(texto_limpio) < 180:
+        motivo += " · Sugerencia: esta tarea ligera tambien puede usar IA Local como complemento."
+    if sin_nube:
+        motivo += " (Sin clave/CLI en nube activo; configura GEMINI_API_KEY/ANTHROPIC_API_KEY o activa IA Local)."
+
+    return {
+        "proveedor": elegido,
+        "modelo": modelo_def,
+        "modo_conexion": modo_conexion,
+        "tarea": tarea,
+        "automatico": True,
+        "motivo": motivo,
+    }
+
+
 def obtener_snippets_mcp() -> dict[str, Any]:
     """Genera configuraciones MCP listas para copiar en Gemini CLI y Claude."""
     raiz = str(RAIZ)
@@ -256,15 +372,17 @@ def _post_json(url: str, cuerpo: dict[str, Any], cabeceras: dict[str, str]) -> d
 
 def _ejecutar_cli(comando: list[str]) -> str:
     try:
-        proc = subprocess.run(
-            comando,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=TIMEOUT_CLI,
-            shell=os.name == "nt",
-        )
+        with _obtener_lock_cli(comando[0]):
+            proc = subprocess.run(
+                comando,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=TIMEOUT_CLI,
+                shell=os.name == "nt",
+            )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RuntimeError(f"Fallo el CLI {comando[0]}: {exc}") from exc
     if proc.returncode != 0:
@@ -285,6 +403,8 @@ def _consultar_gemini(prompt: str, modelo: str, sistema: str | None) -> str:
         cuerpo: dict[str, Any] = {"contents": [{"role": "user", "parts": [{"text": prompt}]}]}
         if sistema:
             cuerpo["systemInstruction"] = {"parts": [{"text": sistema}]}
+        if modelo.startswith("gemini-4-"):  # alias de CLI: la API no lo conoce
+            modelo = "gemini-2.5-pro" if modelo.endswith("-high") else MODELO_GEMINI_DEFECTO
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent"
         datos = _post_json(url, cuerpo, {"x-goog-api-key": clave})
         try:
@@ -294,7 +414,12 @@ def _consultar_gemini(prompt: str, modelo: str, sistema: str | None) -> str:
     ruta_agy = _ruta_agy()
     if ruta_agy:
         texto = f"{sistema}\n\n{prompt}" if sistema else prompt
-        return _ejecutar_cli([ruta_agy, "-p", texto, "--output-format", "text"])
+        modelo_cli = (
+            modelo
+            if modelo and (modelo.startswith("gemini-4-") or modelo.startswith("claude-"))
+            else MODELO_GEMINI_CLI_DEFECTO
+        )
+        return _ejecutar_cli([ruta_agy, "-p", texto, "--model", modelo_cli, "--output-format", "text"])
     if shutil.which("gemini"):
         texto = f"{sistema}\n\n{prompt}" if sistema else prompt
         return _ejecutar_cli(["gemini", "-p", json.dumps(texto, ensure_ascii=False)])
@@ -304,8 +429,9 @@ def _consultar_gemini(prompt: str, modelo: str, sistema: str | None) -> str:
 def _consultar_claude(prompt: str, modelo: str, sistema: str | None) -> str:
     clave = os.environ.get("ANTHROPIC_API_KEY")
     if clave:
+        alias_api = {"sonnet": MODELO_CLAUDE_DEFECTO, "opus": "claude-opus-4-6", "haiku": "claude-haiku-4-5"}
         cuerpo: dict[str, Any] = {
-            "model": modelo,
+            "model": alias_api.get(modelo.lower(), modelo),
             "max_tokens": 2048,
             "messages": [{"role": "user", "content": prompt}],
         }
@@ -319,7 +445,9 @@ def _consultar_claude(prompt: str, modelo: str, sistema: str | None) -> str:
             raise RuntimeError("Respuesta inesperada de Claude.") from exc
     if shutil.which("claude"):
         texto = f"{sistema}\n\n{prompt}" if sistema else prompt
-        return _ejecutar_cli(["claude", "-p", json.dumps(texto, ensure_ascii=False)])
+        bajo_mod = (modelo or "").lower()
+        modelo_cli = "opus" if "opus" in bajo_mod else ("haiku" if "haiku" in bajo_mod else MODELO_CLAUDE_CLI_DEFECTO)
+        return _ejecutar_cli(["claude", "-p", json.dumps(texto, ensure_ascii=False), "--model", modelo_cli])
     raise RuntimeError("Claude no configurado: define ANTHROPIC_API_KEY o instala el CLI.")
 
 

@@ -220,3 +220,159 @@ def analizar_app_automatico(
         "alcance": alcance,
         "resumen_ia": resumen_ia,
     }
+
+
+def clasificar_tipo_proyecto(stack: list[str]) -> str:
+    """Clasifica el stack detectado en uno de los tipos canonicos de arquitectura."""
+    stack_set = {str(s).strip().lower() for s in stack if str(s).strip()}
+    tiene_back = bool(stack_set & {"python", "fastapi", "flask", "django", "sqlite", "sql"})
+    tiene_front = bool(stack_set & {"react", "vite", "typescript", "node"})
+    if tiene_back and tiene_front:
+        return "fullstack_local"
+    if tiene_front:
+        return "frontend_spa"
+    if tiene_back and bool(stack_set & {"fastapi", "flask", "django"}):
+        return "api_backend"
+    return "automatizacion_cli"
+
+
+def construir_auto_mejora_tres_partes(
+    analisis: dict[str, Any],
+    auditoria: dict[str, Any] | None,
+    referentes_arquitectura: list[dict[str, Any]],
+    comparativa_arq: dict[str, Any] | None,
+    referentes_web: list[dict[str, Any]],
+    templates_extraidos: list[dict[str, Any]],
+    referencias_redes: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Construye el plan en 3 frentes (Documentacion, Backend, Frontend) cruzado con referentes reales."""
+    stack = [str(s) for s in (analisis.get("stack") or [])]
+    tipo_proyecto = clasificar_tipo_proyecto(stack)
+    faltantes = [str(f) for f in (analisis.get("faltantes") or [])]
+    mejoras_base = [m for m in (analisis.get("mejoras") or []) if isinstance(m, dict)]
+    checks = [c for c in ((auditoria or {}).get("checks") or []) if isinstance(c, dict)]
+
+    # 1. Documentacion
+    faltantes_doc = [f for f in faltantes if any(p in f.lower() for p in ("readme", ".env", "doc"))]
+    checks_doc_fallo = [
+        c for c in checks if not c.get("ok") and c.get("nombre") in ("cohesion_y_poda", "estructura")
+    ]
+    mejoras_doc: list[str] = [f"Completar archivo faltante: {f}" for f in faltantes_doc]
+    for chk in checks_doc_fallo:
+        mejoras_doc.append(f"Sincronizar {chk.get('nombre')}: {str(chk.get('detalle') or '')[:140]}")
+    if not mejoras_doc:
+        mejoras_doc.append("Mantener inventario de pantallas, botones y contratos sincronizado con el codigo.")
+
+    recomendada = (comparativa_arq or {}).get("recomendada") if isinstance(comparativa_arq, dict) else None
+    refs_doc: list[dict[str, Any]] = []
+    if isinstance(recomendada, dict) and recomendada.get("nombre"):
+        refs_doc.append({
+            "nombre": str(recomendada["nombre"]),
+            "tipo": "criterio_arquitectura",
+            "motivo": f"Documentar capas ({', '.join(recomendada.get('capas') or []) or 'Api -> Modulos -> Backend'}).",
+        })
+
+    # 2. Backend
+    mejoras_back: list[str] = []
+    for f in faltantes:
+        if any(p in f.lower() for p in ("test", "requirements", "pyproject", "carpeta")):
+            mejoras_back.append(f"Resolver en backend: {f}")
+    for m in mejoras_base:
+        titulo = str(m.get("titulo") or "")
+        if any(p in titulo.lower() for p in ("api", "ci", "cobertura", "conteneriz", "test")):
+            mejoras_back.append(f"{titulo}: {str(m.get('detalle') or '')[:140]}")
+    if not mejoras_back:
+        mejoras_back.append("Conservar fronteras estrictas Api -> Modulos -> Backend y suite pytest en verde.")
+
+    refs_back: list[dict[str, Any]] = []
+    for ref in referentes_arquitectura[:3]:
+        if isinstance(ref, dict):
+            refs_back.append({
+                "nombre": str(ref.get("nombre") or ""),
+                "patron": str(ref.get("patron") or ""),
+                "motivo": str(ref.get("cuando_usar") or ""),
+            })
+
+    arq_rec_resumen = (
+        {
+            "nombre": str(recomendada.get("nombre") or ""),
+            "patron": str(recomendada.get("patron") or ""),
+            "motivo": str((comparativa_arq or {}).get("motivo_recomendacion") or recomendada.get("cuando_usar") or ""),
+        }
+        if isinstance(recomendada, dict) and recomendada.get("nombre")
+        else None
+    )
+
+    # 3. Frontend
+    mejoras_front: list[str] = []
+    for f in faltantes:
+        if any(p in f.lower() for p in ("tsconfig", "package.json")):
+            mejoras_front.append(f"Resolver en frontend: {f}")
+    if any(c.get("nombre") == "cohesion_y_poda" and not c.get("ok") for c in checks):
+        mejoras_front.append("Podar vistas/controles redundantes y mantener 6 espacios maximos en barra lateral.")
+    if not mejoras_front:
+        mejoras_front.append("Aplicar tokens y estructura de los referentes web/templates guardados manteniendo build Vite limpio.")
+
+    etiquetas_clave = {"ui", "saas", "minimalista", "template", "playwright-ok", "landing"}
+    refs_web_ordenadas = sorted(
+        [r for r in referentes_web if isinstance(r, dict)],
+        key=lambda r: len({str(e).lower() for e in (r.get("etiquetas") or [])} & etiquetas_clave),
+        reverse=True,
+    )
+    refs_front: list[dict[str, Any]] = []
+    for r in refs_web_ordenadas[:4]:
+        etqs = [str(e) for e in (r.get("etiquetas") or [])][:4]
+        refs_front.append({
+            "nombre": str(r.get("nombre") or r.get("origen") or ""),
+            "url": str(r.get("origen") or ""),
+            "etiquetas": etqs,
+            "motivo": f"Referente web afín a {tipo_proyecto} ({', '.join(etqs) or 'UI'}).",
+        })
+    for tpl in [t for t in templates_extraidos if isinstance(t, dict)][:2]:
+        refs_front.append({
+            "nombre": f"Template: {tpl.get('nombre', '')}",
+            "url": str(tpl.get("fuente_url") or ""),
+            "etiquetas": ["template-extraida"],
+            "motivo": f"Licencia {tpl.get('licencia', 'Por verificar')}.",
+        })
+    for red in [x for x in referencias_redes if isinstance(x, dict)]:
+        plat = str(red.get("plataforma") or "").lower()
+        etqs_red = {str(e).lower() for e in (red.get("etiquetas") or [])}
+        if plat in ("dribbble", "behance") or (etqs_red & {"ui", "branding", "visual"}):
+            refs_front.append({
+                "nombre": str(red.get("nombre") or ""),
+                "url": str(red.get("url") or ""),
+                "etiquetas": [plat or "red"],
+                "motivo": str(red.get("notas") or "Inspiracion visual/branding."),
+            })
+        if len(refs_front) >= 7:
+            break
+
+    total_cruzados = len(refs_doc) + len(refs_back) + len(refs_front)
+    return {
+        "tipo_proyecto": tipo_proyecto,
+        "total_referentes_cruzados": total_cruzados,
+        "documentacion": {
+            "estado": "ok" if not (faltantes_doc or checks_doc_fallo) else "mejorar",
+            "resumen": "Contratos, inventario de pantallas y guias alineados." if not (faltantes_doc or checks_doc_fallo) else "Hay brechas documentales o de cohesion por cerrar.",
+            "mejoras": mejoras_doc,
+            "referentes_sugeridos": refs_doc,
+        },
+        "backend": {
+            "estado": "ok" if not any("Resolver en backend" in m for m in mejoras_back) else "mejorar",
+            "resumen": (
+                f"Arquitectura recomendada: {arq_rec_resumen['nombre']}."
+                if arq_rec_resumen
+                else "Mantener estructura modular por dominio."
+            ),
+            "arquitectura_recomendada": arq_rec_resumen,
+            "mejoras": mejoras_back,
+            "referentes_sugeridos": refs_back,
+        },
+        "frontend": {
+            "estado": "ok" if not any("Resolver en frontend" in m for m in mejoras_front) else "mejorar",
+            "resumen": f"{len(refs_front)} referente(s) UI/template cruzados para {tipo_proyecto}.",
+            "mejoras": mejoras_front,
+            "referentes_sugeridos": refs_front,
+        },
+    }

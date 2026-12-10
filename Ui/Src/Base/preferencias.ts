@@ -117,3 +117,26 @@ export function guardarModeloOllama(modelo: string): void {
     // Ignorar errores de almacenamiento
   }
 }
+
+export type ModoRedIA = "local" | "online";
+export const CLAVE_MODO_RED = "map_studio_modo_red";
+
+export function leerModoRed(): ModoRedIA {
+  try {
+    const guardado = window.localStorage.getItem(CLAVE_MODO_RED);
+    if (guardado === "local" || guardado === "online") {
+      return guardado;
+    }
+  } catch {
+    // localStorage no disponible
+  }
+  return "online";
+}
+
+export function guardarModoRed(modo: ModoRedIA): void {
+  try {
+    window.localStorage.setItem(CLAVE_MODO_RED, modo);
+  } catch {
+    // Ignorar errores de almacenamiento
+  }
+}
