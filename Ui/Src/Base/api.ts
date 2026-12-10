@@ -7,6 +7,7 @@ import type {
   HerramientaMcp,
   MarcadorInspectorVivo,
   MotorMcp,
+  MundoResumen,
   ReferenteArquitectura,
   ReferenteWeb,
   RespuestaAnalizarAplicacionFrontend,
@@ -46,6 +47,7 @@ import type {
   SolicitudPuntajeProyecto,
   TemplateExtraido,
   TipoReferente,
+  TipoRegistroMundo,
   TokensFrontend,
 } from "./tipos";
 
@@ -713,4 +715,71 @@ export async function sembrarReferentesBase(): Promise<ResultadoApi<RespuestaSem
       ? datos.referentes.map(normalizarReferente)
       : [],
   }));
+}
+
+function consultaProyecto(proyecto?: string): string {
+  const limpio = proyecto?.trim();
+  return limpio ? `?proyecto=${encodeURIComponent(limpio)}` : "";
+}
+
+export async function obtenerResumenMundo(
+  proyecto?: string
+): Promise<ResultadoApi<MundoResumen>> {
+  const resultado = await llamarApi<Record<string, unknown>>(
+    `/api/mundo/resumen${consultaProyecto(proyecto)}`
+  );
+  return transformar(resultado, (datos) => {
+    const fuente =
+      datos.resumen && typeof datos.resumen === "object"
+        ? (datos.resumen as Record<string, unknown>)
+        : datos;
+    const conteos =
+      fuente.conteos && typeof fuente.conteos === "object"
+        ? (fuente.conteos as Record<string, unknown>)
+        : fuente;
+    const numero = (clave: string) =>
+      typeof conteos[clave] === "number" ? (conteos[clave] as number) : 0;
+    return {
+      proyecto: typeof fuente.proyecto === "string" ? fuente.proyecto : proyecto,
+      referentes: numero("referentes"),
+      documentos: numero("documentos"),
+      hallazgos_abiertos:
+        typeof conteos.hallazgos_abiertos === "number"
+          ? conteos.hallazgos_abiertos
+          : numero("hallazgos"),
+      hallazgos_total:
+        typeof conteos.hallazgos_total === "number" ? conteos.hallazgos_total : undefined,
+      decisiones: numero("decisiones"),
+      propuestas: numero("propuestas"),
+    };
+  });
+}
+
+export async function listarMundo<T = Record<string, unknown>>(
+  tipo: TipoRegistroMundo,
+  proyecto?: string
+): Promise<ResultadoApi<T[]>> {
+  const resultado = await llamarApi<unknown>(
+    `/api/mundo/${encodeURIComponent(tipo)}${consultaProyecto(proyecto)}`
+  );
+  return transformar(resultado, (datos) => {
+    if (Array.isArray(datos)) return datos as T[];
+    if (datos && typeof datos === "object") {
+      const obj = datos as Record<string, unknown>;
+      const lista = obj[tipo] ?? obj.items ?? obj.registros ?? obj.datos;
+      if (Array.isArray(lista)) return lista as T[];
+    }
+    return [];
+  });
+}
+
+export function eliminarRegistroMundo(
+  tipo: TipoRegistroMundo,
+  id: number,
+  proyecto?: string
+): Promise<ResultadoApi<{ ok: boolean; id?: number }>> {
+  return llamarApi<{ ok: boolean; id?: number }>(
+    `/api/mundo/${encodeURIComponent(tipo)}/${id}${consultaProyecto(proyecto)}`,
+    { method: "DELETE" }
+  );
 }

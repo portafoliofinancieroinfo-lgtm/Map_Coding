@@ -1,5 +1,6 @@
 """Servidor HTTP puro de Map_Coding basado en libreria estandar (Documentacion, Front y Back)."""
 
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -19,6 +20,14 @@ from Modulos.Codigo import (
     referentes_arquitectura,
 )
 from Modulos.Mcp import servidor_mcp
+from Modulos.Mundo import (
+    decisiones,
+    documentos,
+    hallazgos,
+    propuestas,
+    referentes,
+    resumen,
+)
 from Modulos.Referentes import (
     catalogo_vivo,
     exportador_frameworks,
@@ -985,6 +994,232 @@ def obtener_estado_ia_endpoint() -> dict[str, Any]:
     }
 
 
+def _resolver_proyecto_mundo(proyecto: str) -> str:
+    return proyecto.strip() or str(rutas.RAIZ.resolve())
+
+
+def _eliminar_item_mundo(
+    eliminador: Callable[[str, int], bool],
+    item_id: int,
+    proyecto: str,
+    nombre_entidad: str,
+) -> dict[str, Any]:
+    if not eliminador(_resolver_proyecto_mundo(proyecto), item_id):
+        raise ErrorHttp(404, f"{nombre_entidad} no encontrado")
+    return {"ok": True, "eliminado": True, "id": item_id}
+
+
+@enrutador.ruta("GET", "/api/mundo/resumen")
+def obtener_resumen_mundo_endpoint(proyecto: str = "") -> dict[str, Any]:
+    """Devuelve el resumen agregado del mundo de un proyecto."""
+    return resumen.resumen_mundo(_resolver_proyecto_mundo(proyecto))
+
+
+@enrutador.ruta("GET", "/api/mundo/referentes")
+def listar_referentes_mundo_endpoint(
+    proyecto: str = "",
+    filtro: str = "",
+    limite: int = 50,
+) -> dict[str, Any]:
+    """Lista los referentes externos del mundo de un proyecto."""
+    return {
+        "referentes": referentes.listar_referentes(
+            _resolver_proyecto_mundo(proyecto),
+            filtro=filtro,
+            limite=limite,
+        )
+    }
+
+
+@enrutador.ruta("GET", "/api/mundo/documentos")
+def listar_documentos_mundo_endpoint(
+    proyecto: str = "",
+    filtro: str = "",
+    limite: int = 50,
+) -> dict[str, Any]:
+    """Lista los documentos del mundo de un proyecto."""
+    return {
+        "documentos": documentos.listar_documentos(
+            _resolver_proyecto_mundo(proyecto),
+            filtro=filtro,
+            limite=limite,
+        )
+    }
+
+
+@enrutador.ruta("GET", "/api/mundo/hallazgos")
+def listar_hallazgos_mundo_endpoint(
+    proyecto: str = "",
+    estado: str = "",
+    limite: int = 100,
+) -> dict[str, Any]:
+    """Lista los hallazgos tecnicos del mundo de un proyecto."""
+    return {
+        "hallazgos": hallazgos.listar_hallazgos(
+            _resolver_proyecto_mundo(proyecto),
+            estado=estado,
+            limite=limite,
+        )
+    }
+
+
+@enrutador.ruta("GET", "/api/mundo/decisiones")
+def listar_decisiones_mundo_endpoint(
+    proyecto: str = "",
+    filtro: str = "",
+    limite: int = 50,
+) -> dict[str, Any]:
+    """Lista las decisiones registradas en el mundo de un proyecto."""
+    return {
+        "decisiones": decisiones.listar_decisiones(
+            _resolver_proyecto_mundo(proyecto),
+            filtro=filtro,
+            limite=limite,
+        )
+    }
+
+
+@enrutador.ruta("GET", "/api/mundo/propuestas")
+def listar_propuestas_mundo_endpoint(
+    proyecto: str = "",
+    limite: int = 50,
+) -> dict[str, Any]:
+    """Lista las propuestas HTML saneadas del mundo de un proyecto."""
+    return {
+        "propuestas": propuestas.listar_propuestas(
+            _resolver_proyecto_mundo(proyecto),
+            limite=limite,
+        )
+    }
+
+
+@enrutador.ruta("DELETE", "/api/mundo/referentes/{item_id:int}")
+def eliminar_referente_mundo_endpoint(item_id: int, proyecto: str = "") -> dict[str, Any]:
+    """Elimina un referente del mundo del proyecto."""
+    return _eliminar_item_mundo(referentes.eliminar_referente, item_id, proyecto, "Referente")
+
+
+@enrutador.ruta("DELETE", "/api/mundo/documentos/{item_id:int}")
+def eliminar_documento_mundo_endpoint(item_id: int, proyecto: str = "") -> dict[str, Any]:
+    """Elimina un documento del mundo del proyecto."""
+    return _eliminar_item_mundo(documentos.eliminar_documento, item_id, proyecto, "Documento")
+
+
+@enrutador.ruta("DELETE", "/api/mundo/hallazgos/{item_id:int}")
+def eliminar_hallazgo_mundo_endpoint(item_id: int, proyecto: str = "") -> dict[str, Any]:
+    """Elimina un hallazgo del mundo del proyecto."""
+    return _eliminar_item_mundo(hallazgos.eliminar_hallazgo, item_id, proyecto, "Hallazgo")
+
+
+@enrutador.ruta("DELETE", "/api/mundo/decisiones/{item_id:int}")
+def eliminar_decision_mundo_endpoint(item_id: int, proyecto: str = "") -> dict[str, Any]:
+    """Elimina una decision del mundo del proyecto."""
+    return _eliminar_item_mundo(decisiones.eliminar_decision, item_id, proyecto, "Decision")
+
+
+@enrutador.ruta("DELETE", "/api/mundo/propuestas/{item_id:int}")
+def eliminar_propuesta_mundo_endpoint(item_id: int, proyecto: str = "") -> dict[str, Any]:
+    """Elimina una propuesta del mundo del proyecto."""
+    return _eliminar_item_mundo(propuestas.eliminar_propuesta, item_id, proyecto, "Propuesta")
+
+
+def _mcp_mundo_resumen(args: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "ok": True,
+        **resumen.resumen_mundo(str(args["proyecto_ruta"])),
+    }
+
+
+def _mcp_mundo_guardar_referente(args: dict[str, Any]) -> dict[str, Any]:
+    partes_notas: list[str] = []
+    if args.get("motivo"):
+        partes_notas.append(f"Motivo: {args['motivo']}")
+    if args.get("resumen"):
+        partes_notas.append(str(args["resumen"]))
+    if args.get("tokens"):
+        partes_notas.append(f"Tokens: {json.dumps(args['tokens'], ensure_ascii=False)}")
+    item = referentes.guardar_referente(
+        proyecto_ruta=str(args["proyecto_ruta"]),
+        url=str(args["url"]),
+        titulo=str(args["nombre"]),
+        categoria=str(args.get("contexto_app") or "general"),
+        notas="\n".join(partes_notas),
+        etiquetas=args.get("etiquetas"),
+    )
+    return {
+        "ok": True,
+        "agente": str(args.get("agente") or "mcp"),
+        "referente": item,
+    }
+
+
+def _mcp_mundo_guardar_documento(args: dict[str, Any]) -> dict[str, Any]:
+    etiquetas = [str(args["tipo"])] if args.get("tipo") else None
+    referente_id = int(args["referente_id"]) if args.get("referente_id") is not None else None
+    item = documentos.guardar_documento(
+        proyecto_ruta=str(args["proyecto_ruta"]),
+        titulo=str(args["titulo"]),
+        contenido_md=str(args["markdown"]),
+        fuente_url=str(args.get("fuente_url") or ""),
+        referente_id=referente_id,
+        etiquetas=etiquetas,
+    )
+    return {
+        "ok": True,
+        "agente": str(args.get("agente") or "mcp"),
+        "documento": item,
+    }
+
+
+def _mcp_mundo_registrar_decision(args: dict[str, Any]) -> dict[str, Any]:
+    item = decisiones.registrar_decision(
+        proyecto_ruta=str(args["proyecto_ruta"]),
+        titulo=str(args["titulo"]),
+        decision=str(args["decision"]),
+        contexto=str(args.get("motivo") or ""),
+    )
+    return {
+        "ok": True,
+        "agente": str(args.get("agente") or "mcp"),
+        "decision": item,
+    }
+
+
+def _mcp_mundo_listar(args: dict[str, Any]) -> dict[str, Any]:
+    proyecto_ruta = str(args["proyecto_ruta"])
+    tipo_raw = str(args["tipo"]).strip().lower()
+    filtro = str(args.get("filtro") or "")
+    limite = int(args.get("limite") or 50)
+    mapa_tipos = {
+        "referente": "referentes",
+        "referentes": "referentes",
+        "documento": "documentos",
+        "documentos": "documentos",
+        "hallazgo": "hallazgos",
+        "hallazgos": "hallazgos",
+        "decision": "decisiones",
+        "decisiones": "decisiones",
+        "propuesta": "propuestas",
+        "propuestas": "propuestas",
+    }
+    tipo = mapa_tipos.get(tipo_raw)
+    if tipo == "referentes":
+        items = referentes.listar_referentes(proyecto_ruta, filtro=filtro, limite=limite)
+    elif tipo == "documentos":
+        items = documentos.listar_documentos(
+            proyecto_ruta, filtro=filtro, limite=limite, envolver=True
+        )
+    elif tipo == "hallazgos":
+        items = hallazgos.listar_hallazgos(proyecto_ruta, estado=filtro, limite=limite)
+    elif tipo == "decisiones":
+        items = decisiones.listar_decisiones(proyecto_ruta, filtro=filtro, limite=limite)
+    elif tipo == "propuestas":
+        items = propuestas.listar_propuestas(proyecto_ruta, limite=limite)
+    else:
+        raise ValueError(f"Tipo de listado no soportado: {args.get('tipo')}")
+    return {"ok": True, "tipo": tipo, "items": items}
+
+
 def _registrar_herramientas_mcp_estudio() -> None:
     """Conecta los ejecutores reales de Map_Coding al registro MCP."""
     servidor_mcp.registrar_ejecutores_mcp(
@@ -1029,6 +1264,11 @@ def _registrar_herramientas_mcp_estudio() -> None:
                 reemplazar=args.get("reemplazar"),
                 contenido_nuevo=args.get("contenido_nuevo"),
             ),
+            "mundo_resumen": _mcp_mundo_resumen,
+            "mundo_guardar_referente": _mcp_mundo_guardar_referente,
+            "mundo_guardar_documento": _mcp_mundo_guardar_documento,
+            "mundo_registrar_decision": _mcp_mundo_registrar_decision,
+            "mundo_listar": _mcp_mundo_listar,
         }
     )
 

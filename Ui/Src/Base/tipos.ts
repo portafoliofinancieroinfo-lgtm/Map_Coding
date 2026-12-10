@@ -3,7 +3,8 @@ export type VistaEstudio =
   | "documentacion"
   | "front"
   | "back"
-  | "analisis";
+  | "analisis"
+  | "mundo";
 
 export interface SaludServidor {
   estado: string;
@@ -807,4 +808,85 @@ export interface RespuestaDisenoOptimo {
     patrones_frecuentes: string[];
   };
   brechas: BrechaDisenoOptimo[];
+}
+
+export type TipoRegistroMundo =
+  | "referentes"
+  | "documentos"
+  | "hallazgos"
+  | "decisiones"
+  | "propuestas";
+
+export interface MundoReferente {
+  id: number;
+  proyecto?: string;
+  nombre: string;
+  tipo?: string;
+  origen?: string;
+  descripcion?: string;
+  resumen?: string;
+  etiquetas?: string[];
+  creado_en?: string;
+  actualizado_en?: string;
+}
+
+export interface MundoDocumento {
+  id: number;
+  proyecto?: string;
+  titulo: string;
+  ruta?: string;
+  tipo?: string;
+  estado?: string;
+  resumen?: string;
+  contenido?: string;
+  creado_en?: string;
+  actualizado_en?: string;
+}
+
+export interface MundoHallazgo {
+  id: number;
+  proyecto?: string;
+  titulo: string;
+  severidad?: string;
+  categoria?: string;
+  estado?: string;
+  archivo?: string;
+  detalle?: string;
+  creado_en?: string;
+  actualizado_en?: string;
+}
+
+export interface MundoDecision {
+  id: number;
+  proyecto?: string;
+  titulo: string;
+  contexto?: string;
+  decision?: string;
+  consecuencias?: string;
+  estado?: string;
+  creado_en?: string;
+  actualizado_en?: string;
+}
+
+export interface MundoPropuesta {
+  id: number;
+  proyecto?: string;
+  titulo: string;
+  objetivo?: string;
+  alcance?: string;
+  prioridad?: string;
+  estado?: string;
+  detalle?: string;
+  creado_en?: string;
+  actualizado_en?: string;
+}
+
+export interface MundoResumen {
+  proyecto?: string;
+  referentes: number;
+  documentos: number;
+  hallazgos_abiertos: number;
+  hallazgos_total?: number;
+  decisiones: number;
+  propuestas: number;
 }

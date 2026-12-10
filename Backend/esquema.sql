@@ -103,3 +103,94 @@ CREATE TABLE IF NOT EXISTS sesiones_ia (
     iniciada_en TEXT NOT NULL DEFAULT (datetime('now')),
     ultimo_latido TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS mundo_referentes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proyecto_ruta TEXT NOT NULL,
+    url TEXT NOT NULL,
+    titulo TEXT NOT NULL DEFAULT '',
+    categoria TEXT NOT NULL DEFAULT 'general',
+    notas TEXT NOT NULL DEFAULT '',
+    etiquetas_json TEXT NOT NULL DEFAULT '[]',
+    confianza TEXT NOT NULL DEFAULT 'externo',
+    creado_en TEXT NOT NULL DEFAULT (datetime('now')),
+    actualizado_en TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (proyecto_ruta, url)
+);
+
+CREATE INDEX IF NOT EXISTS idx_mundo_referentes_proyecto
+    ON mundo_referentes (proyecto_ruta);
+
+CREATE TABLE IF NOT EXISTS mundo_documentos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proyecto_ruta TEXT NOT NULL,
+    referente_id INTEGER DEFAULT NULL,
+    titulo TEXT NOT NULL,
+    fuente_url TEXT NOT NULL DEFAULT '',
+    contenido_md TEXT NOT NULL DEFAULT '',
+    etiquetas_json TEXT NOT NULL DEFAULT '[]',
+    confianza TEXT NOT NULL DEFAULT 'externo',
+    creado_en TEXT NOT NULL DEFAULT (datetime('now')),
+    actualizado_en TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (referente_id) REFERENCES mundo_referentes(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_mundo_documentos_proyecto
+    ON mundo_documentos (proyecto_ruta);
+
+CREATE TABLE IF NOT EXISTS mundo_hallazgos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proyecto_ruta TEXT NOT NULL,
+    titulo TEXT NOT NULL,
+    descripcion TEXT NOT NULL DEFAULT '',
+    severidad TEXT NOT NULL DEFAULT 'media',
+    estado TEXT NOT NULL DEFAULT 'abierto',
+    archivo_relacionado TEXT NOT NULL DEFAULT '',
+    etiquetas_json TEXT NOT NULL DEFAULT '[]',
+    creado_en TEXT NOT NULL DEFAULT (datetime('now')),
+    actualizado_en TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_mundo_hallazgos_proyecto_estado
+    ON mundo_hallazgos (proyecto_ruta, estado);
+
+CREATE TABLE IF NOT EXISTS mundo_decisiones (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proyecto_ruta TEXT NOT NULL,
+    titulo TEXT NOT NULL,
+    contexto TEXT NOT NULL DEFAULT '',
+    decision TEXT NOT NULL,
+    alternativas TEXT NOT NULL DEFAULT '',
+    consecuencias TEXT NOT NULL DEFAULT '',
+    estado TEXT NOT NULL DEFAULT 'aceptada',
+    creado_en TEXT NOT NULL DEFAULT (datetime('now')),
+    actualizado_en TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_mundo_decisiones_proyecto
+    ON mundo_decisiones (proyecto_ruta);
+
+CREATE TABLE IF NOT EXISTS mundo_propuestas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proyecto_ruta TEXT NOT NULL,
+    titulo TEXT NOT NULL,
+    resumen TEXT NOT NULL DEFAULT '',
+    html_saneado TEXT NOT NULL DEFAULT '',
+    estado TEXT NOT NULL DEFAULT 'borrador',
+    creado_en TEXT NOT NULL DEFAULT (datetime('now')),
+    actualizado_en TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_mundo_propuestas_proyecto
+    ON mundo_propuestas (proyecto_ruta);
+
+CREATE TABLE IF NOT EXISTS mundo_instantaneas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proyecto_ruta TEXT NOT NULL,
+    nombre TEXT NOT NULL DEFAULT '',
+    resumen_json TEXT NOT NULL DEFAULT '{}',
+    creado_en TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_mundo_instantaneas_proyecto
+    ON mundo_instantaneas (proyecto_ruta);

@@ -5,6 +5,7 @@ import {
   Code2,
   Compass,
   ExternalLink,
+  Globe,
   Map,
   Palette,
   RefreshCw,
@@ -37,6 +38,7 @@ import { EntornoBackend } from "./Modulos/Codigo/EntornoBackend";
 import { ReferentesArquitectura } from "./Modulos/Codigo/ReferentesArquitectura";
 import { Documentacion } from "./Modulos/Documentacion/Documentacion";
 import { MapaVisual } from "./Modulos/Mapa/MapaVisual";
+import { Mundo } from "./Modulos/Mundo/Mundo";
 import { Referentes } from "./Modulos/Referentes/Referentes";
 
 const ELEMENTOS_NAV: Array<{
@@ -75,6 +77,12 @@ const ELEMENTOS_NAV: Array<{
     subtitulo: "Diagnóstico unificado: Scorecard 0–100, Examen PISA, seguridad y propuestas de Frontend.",
     icono: Activity,
   },
+  {
+    id: "mundo",
+    etiqueta: "Mundo",
+    subtitulo: "Memoria persistente del proyecto: referentes, documentos, hallazgos, decisiones y propuestas.",
+    icono: Globe,
+  },
 ];
 
 const TEMAS_ESTUDIO: Array<{
@@ -102,6 +110,7 @@ export function App() {
     clientes: [],
   });
   const [tema, setTema] = useState<TemaEstudio>(() => leerTemaEstudio());
+  const [rutaApp] = useState("");
   const [referentes, setReferentes] = useState<ReferenteWeb[]>([]);
   const [cargandoInicial, setCargandoInicial] = useState(true);
   const [errorReferentes, setErrorReferentes] = useState<string | null>(null);
@@ -382,6 +391,10 @@ export function App() {
 
           <div hidden={vista !== "analisis"}>
             <Analisis estadoIa={estadoIa} />
+          </div>
+
+          <div hidden={vista !== "mundo"}>
+            <Mundo rutaApp={rutaApp} estadoIa={estadoIa} />
           </div>
         </section>
       </main>

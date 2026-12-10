@@ -1,0 +1,90 @@
+"""Gestion de propuestas HTML saneadas asociadas al mundo de un proyecto."""
+
+from __future__ import annotations
+
+import sqlite3
+from typing import Any
+
+from Backend import base_datos
+from Modulos.Mundo.saneado import (
+    limpiar_texto_invisible,
+    normalizar_proyecto_ruta,
+    sanear_html_o_markdown,
+)
+
+
+def _fila_a_dict(fila: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": fila["id"],
+        "proyecto_ruta": fila["proyecto_ruta"],
+        "titulo": fila["titulo"],
+        "resumen": fila["resumen"],
+        "html_saneado": fila["html_saneado"],
+        "estado": fila["estado"],
+        "creado_en": fila["creado_en"],
+        "actualizado_en": fila["actualizado_en"],
+    }
+
+
+def guardar_propuesta(
+    proyecto_ruta: str,
+    titulo: str,
+    html: str,
+    resumen: str = "",
+    estado: str = "borrador",
+) -> dict[str, Any]:
+    """Guarda una propuesta HTML saneada con bloqueo de recursos remotos."""
+    ruta = normalizar_proyecto_ruta(proyecto_ruta)
+    titulo_limpio = limpiar_texto_invisible(titulo).strip()
+    if not titulo_limpio:
+        raise ValueError("El titulo de la propuesta no puede estar vacio.")
+
+    resumen_limpio = sanear_html_o_markdown(resumen, max_bytes=32768)
+    html_limpio = sanear_html_o_markdown(html, max_bytes=204800, bloquear_remotos=True)
+    estado_limpio = limpiar_texto_invisible(estado).strip().lower() or "borrador"
+
+    with base_datos.obtener_conexion() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO mundo_propuestas (
+                proyecto_ruta, titulo, resumen, html_saneado, estado
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (ruta, titulo_limpio, resumen_limpio, html_limpio, estado_limpio),
+        )
+        fila = conn.execute(
+            "SELECT * FROM mundo_propuestas WHERE id = ?",
+            (cur.lastrowid,),
+        ).fetchone()
+    assert fila is not None
+    return _fila_a_dict(fila)
+
+
+def listar_propuestas(proyecto_ruta: str, limite: int = 50) -> list[dict[str, Any]]:
+    """Lista propuestas de un proyecto ordenadas por actualizacion descendente."""
+    ruta = normalizar_proyecto_ruta(proyecto_ruta)
+    tope = max(1, min(int(limite), 500))
+
+    with base_datos.obtener_conexion() as conn:
+        filas = conn.execute(
+            """
+            SELECT * FROM mundo_propuestas
+            WHERE proyecto_ruta = ?
+            ORDER BY actualizado_en DESC, id DESC
+            LIMIT ?
+            """,
+            (ruta, tope),
+        ).fetchall()
+    return [_fila_a_dict(f) for f in filas]
+
+
+def eliminar_propuesta(proyecto_ruta: str, propuesta_id: int) -> bool:
+    """Elimina una propuesta por id dentro del proyecto indicado."""
+    ruta = normalizar_proyecto_ruta(proyecto_ruta)
+    with base_datos.obtener_conexion() as conn:
+        cur = conn.execute(
+            "DELETE FROM mundo_propuestas WHERE proyecto_ruta = ? AND id = ?",
+            (ruta, int(propuesta_id)),
+        )
+    return cur.rowcount > 0
