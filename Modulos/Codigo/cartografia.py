@@ -28,7 +28,7 @@ MAX_ARCHIVOS = 5000
 _RE_IMPORT_JS = re.compile(
     r"""(?:import\s+(?:[^'"]*?\s+from\s+)?|require\s*\(\s*)['"]((?:\.\.?/|@/)[^'"]+)['"]"""
 )
-_RE_LLAMADA_API = re.compile(r"""(/api/[a-zA-Z0-9_./${}-]+)""")
+_RE_LLAMADA_API = re.compile(r"""(/api/[a-zA-Z0-9_./${}()-]+)""")
 
 _RE_FASTAPI_RUTA = re.compile(
     r"""^\s*@\w+\.(get|post|put|patch|delete)\(\s*['"]([^'"]+)['"]""",
@@ -90,7 +90,9 @@ def _calcular_hash_proyecto(archivos: list[tuple[str, Path, float]]) -> str:
 def _normalizar_ruta_api(ruta: str) -> str:
     """Normaliza una ruta /api/... para cruzar Front y Back."""
     limpia = ruta.split("?", 1)[0].strip()
+    limpia = re.sub(r"(?<!/)\$\{[^}]+\}$", "", limpia)
     limpia = re.sub(r"\$\{[^}]+\}", "{param}", limpia)
+    limpia = re.sub(r"/\$\{[^}]*$", "/{param}", limpia)
     limpia = re.sub(r"\{[^}]+\}", "{param}", limpia)
     if len(limpia) > 1 and limpia.endswith("/"):
         limpia = limpia.rstrip("/")
