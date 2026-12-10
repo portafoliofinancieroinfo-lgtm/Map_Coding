@@ -19,6 +19,7 @@ CARPETAS_IGNORADAS = {
     "__pycache__",
     ".pytest_cache",
     "Datos",
+    "Datos_local",  # datos y perfiles del navegador de la app, no su codigo
 }
 
 EXTENSIONES_RELEVANTES = {".py", ".ts", ".tsx", ".jsx", ".vue", ".svelte", ".html", ".sql", ".go"}
@@ -50,6 +51,13 @@ _RE_GO_HANDLEFUNC = re.compile(
 _RE_GO_ROUTER = re.compile(
     r"""\b\w+\.(Get|Post|Put|Patch|Delete)\(\s*['"]([^'"]+)['"]\s*,\s*([a-zA-Z0-9_.]+)?"""
 )
+
+# Rutas declaradas como tabla Go: "nombre": {"GET", ..., Fn: funcion}  ->  /api/nombre
+_RE_GO_TABLA = re.compile(r"""^\s*"([A-Za-z_]\w*)"\s*:\s*\{(.*)$""")
+_RE_GO_TABLA_METODO = re.compile(r"""["'](GET|POST|PUT|PATCH|DELETE)["']""")
+_RE_GO_TABLA_FN = re.compile(r"""\bFn:\s*([\w.]+)|,\s*([A-Za-z_][\w.]*)\s*\}""")
+# Front que llama por nombre: api("nombre") / api<T>("nombre")  ->  /api/nombre
+_RE_LLAMADA_NOMBRE = re.compile(r"""\bapi\w*\s*(?:<[^>()]*>)?\s*\(\s*['"]([\w-]+)['"]""")
 
 _RE_CREATE_TABLE = re.compile(
     r"""CREATE\s+(?:TEMP(?:ORARY)?\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["`\[]?([a-zA-Z0-9_.]+)["`\]]?""",
@@ -107,7 +115,13 @@ def _analizar_front(rel: str, texto: str) -> dict[str, Any]:
     """Extrae imports locales y llamadas /api/... de un archivo frontend."""
     imports = sorted(set(_RE_IMPORT_JS.findall(texto)))
     llamadas_raw = _RE_LLAMADA_API.findall(texto)
-    llamadas = sorted({_normalizar_ruta_api(ruta) for ruta in llamadas_raw if ruta.startswith("/api/")})
+    llamadas = {
+        _normalizar_ruta_api(ruta)
+        for ruta in llamadas_raw
+        if ruta.startswith("/api/") and "..." not in ruta
+    }
+    llamadas |= {"/api/" + nombre for nombre in _RE_LLAMADA_NOMBRE.findall(texto)}
+    llamadas = sorted(llamadas)
     return {
         "archivo": rel,
         "imports": imports,
@@ -159,6 +173,19 @@ def _analizar_go_back(rel: str, lineas: list[str]) -> list[dict[str, Any]]:
     """Detecta handlers HTTP en archivos Go (net/http, chi, gorilla/mux)."""
     endpoints: list[dict[str, Any]] = []
     for idx, linea in enumerate(lineas):
+        m_tabla = _RE_GO_TABLA.match(linea)
+        metodo_tabla = m_tabla and _RE_GO_TABLA_METODO.search(m_tabla.group(2).split("//")[0])
+        if metodo_tabla:
+            fn = _RE_GO_TABLA_FN.search(m_tabla.group(2))
+            nombre_fn = (fn.group(1) or fn.group(2)) if fn else None
+            endpoints.append({
+                "archivo": rel,
+                "linea": idx + 1,
+                "metodo": metodo_tabla.group(1),
+                "ruta": "/api/" + m_tabla.group(1),
+                "funcion": nombre_fn if nombre_fn not in (None, "true", "false", "nil", "func") else "anonima",
+            })
+            continue
         m_handle = _RE_GO_HANDLEFUNC.search(linea)
         if m_handle:
             endpoints.append({
@@ -178,6 +205,47 @@ def _analizar_go_back(rel: str, lineas: list[str]) -> list[dict[str, Any]]:
                 "ruta": m_router.group(2),
                 "funcion": m_router.group(3) or "anonima",
             })
+    return endpoints
+
+
+def _analizar_js_back(rel: str, lineas: list[str]) -> list[dict[str, Any]]:
+    """Detecta rutas Express/Fastify o comparaciones Node http (url === '/api/...') en JS/TS."""
+    endpoints: list[dict[str, Any]] = []
+    re_express = re.compile(
+        r"""\b(?:app|router|server)\.(get|post|put|patch|delete|all)\(\s*["'](/api/[^"']+)["']""",
+        re.IGNORECASE,
+    )
+    re_node_url = re.compile(
+        r"""\b(?:url|pathname|req\.url)\s*===\s*["'](/api/[^"']+)["']"""
+    )
+    vistos: set[tuple[str, str]] = set()
+    for idx, linea in enumerate(lineas):
+        m_exp = re_express.search(linea)
+        if m_exp:
+            metodo = m_exp.group(1).upper()
+            ruta = m_exp.group(2)
+            if (metodo, ruta) not in vistos:
+                vistos.add((metodo, ruta))
+                endpoints.append({
+                    "archivo": rel,
+                    "linea": idx + 1,
+                    "metodo": metodo,
+                    "ruta": ruta,
+                    "funcion": "handler_js",
+                })
+            continue
+        m_node = re_node_url.search(linea)
+        if m_node:
+            ruta = m_node.group(1)
+            if ("ANY", ruta) not in vistos:
+                vistos.add(("ANY", ruta))
+                endpoints.append({
+                    "archivo": rel,
+                    "linea": idx + 1,
+                    "metodo": "ANY",
+                    "ruta": ruta,
+                    "funcion": "handler_node",
+                })
     return endpoints
 
 
@@ -370,6 +438,8 @@ def generar_mapa_proyecto(
             continue
         if ext in EXTENSIONES_FRONT and not rel.lower().endswith(".d.ts"):
             front.append(_analizar_front(rel, texto))
+            if ext in (".js", ".ts"):
+                endpoints_back.extend(_analizar_js_back(rel, texto.splitlines()))
         elif ext == ".py":
             endpoints_back.extend(_analizar_python_back(rel, texto.splitlines()))
         elif ext == ".go":

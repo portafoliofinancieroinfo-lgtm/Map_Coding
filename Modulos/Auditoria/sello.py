@@ -25,6 +25,7 @@ _CARPETAS_IGNORADAS = {
     ".turbo",
     "fixtures",
     "__fixtures__",
+    "Datos_local",
 }
 _EXT_CSS = {".css", ".scss"}
 _EXT_JSX = {".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte"}
@@ -345,7 +346,12 @@ def _detectar_p01(archivos_css: list[tuple[str, str]], archivos_jsx: list[tuple[
     for rel, texto in archivos_jsx:
         if _es_archivo_tokens(rel):
             continue
-        for idx, linea in enumerate(texto.splitlines(), start=1):
+        contenido_scan = (
+            _limpiar_bloques_tema_css(texto)
+            if rel.lower().endswith((".html", ".htm"))
+            else texto
+        )
+        for idx, linea in enumerate(contenido_scan.splitlines(), start=1):
             if _RE_COLOR_LITERAL.search(linea):
                 evidencia.append(f"{rel}:{idx}")
     return evidencia
@@ -567,7 +573,10 @@ def _detectar_r08(archivos_jsx: list[tuple[str, str]]) -> list[str]:
     for rel, texto in archivos_jsx:
         tiene_form = bool(re.search(r"<form\b", texto, re.I) and re.search(r"onSubmit|preventDefault", texto))
         tiene_exito = bool(re.search(r"(?:gracias|enviado|thank you|submitted|setEnviado|setSent)", texto, re.I))
-        tiene_red = bool(re.search(r"\b(?:fetch|axios|XMLHttpRequest|useMutation)\b", texto))
+        tiene_red = bool(
+            re.search(r"\b(?:fetch|axios|XMLHttpRequest|useMutation)\b", texto)
+            or re.search(r"\bawait\s+[a-zA-Z_$][a-zA-Z0-9_$.]*\(", texto)
+        )
         if tiene_form and tiene_exito and not tiene_red:
             evidencia.append(f"{rel}: formulario simulado sin llamada de red")
     return evidencia
