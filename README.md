@@ -50,7 +50,7 @@ cd Ui && npm ci
 
 Sin instalar Map_editor en el proyecto analizado:
 `python -m Modulos.Mapa RAIZ {indice|usos|capas|disco|paridad|paridad-back|duplicados|css-muerto|bd|verificar} [argumento] [--solo-back]`.
-`Modulos/Mapa/motor.py` es copia adaptada de `Map_editor/motor/mapa.py`; no incluye `actualizar`, `validar`, `cambios`, `auditar` ni `proporciones`, que dependen de un mapa instalado.
+`Modulos/Mapa/motor.py` es copia adaptada de `mapa.py` de Map_editor. Suma `auditar` y `proporciones --url`; `actualizar`, `validar`, `cambios` y `revisado` los reemplaza el Catalogo vivo de la UI (sincronizado por hash).
 
 ## Verificacion y pruebas
 
