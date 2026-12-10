@@ -43,6 +43,12 @@ cd Ui && npm ci
   ```
 - **MCP por stdio**: `.venv\Scripts\python.exe -m Api.mcp_stdio` (19 herramientas registradas para Antigravity, Claude o Gemini CLI; activa el indicador `"IA conectada"` en el visor).
 
+## Analisis de proyectos (Mapa)
+
+Sin instalar Map_editor en el proyecto analizado:
+`python -m Modulos.Mapa RAIZ {indice|usos|capas|disco|paridad|paridad-back|duplicados|css-muerto|bd|verificar} [argumento] [--solo-back]`.
+`Modulos/Mapa/motor.py` es copia adaptada de `Map_editor/motor/mapa.py`; no incluye `actualizar`, `validar`, `cambios`, `auditar` ni `proporciones`, que dependen de un mapa instalado.
+
 ## Verificacion y pruebas
 
 ```
@@ -57,7 +63,7 @@ cd Ui && npm run lint && npm run typecheck && npm run build
 ```
 Api/            Servidor HTTP (libreria estandar), rutas HTTP y MCP stdio
 Backend/        Nucleo: rutas, SQLite, configuracion
-Modulos/        Auditoria (incl. Sello), Codigo, Mcp, Mundo, Referentes
+Modulos/        Auditoria (incl. Sello), Codigo, Mapa, Mcp, Mundo, Referentes
 Documentacion/  Documentacion del programa
 Tests/          Pruebas y validacion de arquitectura
 Ui/             React + TypeScript + Vite (Documentacion, Front, Back)
