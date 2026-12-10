@@ -1,6 +1,7 @@
 import type {
   ArchivoDocumentacion,
   ArquetipoApp,
+  EstadoIa,
   EstandarDocumentacion,
   FrameworkExportacion,
   HerramientaMcp,
@@ -126,6 +127,21 @@ export async function obtenerSalud(): Promise<SaludServidor> {
     estado: "offline",
     servicio: "Map_Studio",
     modo_offline: true,
+  };
+}
+
+export async function obtenerEstadoIa(): Promise<EstadoIa> {
+  const resultado = await llamarApi<EstadoIa>("/api/ia/estado");
+  if (resultado.ok) {
+    return {
+      conectada: Boolean(resultado.datos.conectada),
+      clientes: Array.isArray(resultado.datos.clientes) ? resultado.datos.clientes : [],
+      config_mcp: resultado.datos.config_mcp,
+    };
+  }
+  return {
+    conectada: false,
+    clientes: [],
   };
 }
 

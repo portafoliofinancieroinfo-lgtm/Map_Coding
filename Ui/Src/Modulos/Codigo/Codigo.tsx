@@ -25,11 +25,13 @@ import {
   leerArchivoProyectoCodigo,
   obtenerArquetiposApp,
 } from "../../Base/api";
+import { BloqueoModoIa } from "../../Base/BloqueoModoIa";
 import { Avanzado, Aviso, Ayuda, Paso } from "../../Base/componentes";
 import type {
   ArquetipoApp,
   EntradaArbolProyecto,
   EstadoConexionMapa,
+  EstadoIa,
   RespuestaAutoAnalisis,
   RespuestaGenerarApp,
   RespuestaLeerArchivo,
@@ -60,7 +62,11 @@ function claseImpacto(impacto: string): string {
   return "";
 }
 
-export function Codigo() {
+export function Codigo({
+  estadoIa = { conectada: false, clientes: [] },
+}: {
+  estadoIa?: EstadoIa;
+}) {
   const [subPestana, setSubPestana] = useState<SubPestanaCodigo>("motores");
   const [avisoCopiado, setAvisoCopiado] = useState<string | null>(null);
 
@@ -315,7 +321,7 @@ export function Codigo() {
       </div>
 
       {subPestana === "motores" && (
-        <>
+        <BloqueoModoIa estado={estadoIa}>
           <Paso
             numero={1}
             titulo="Generador de Apps Estructuradas"
@@ -444,7 +450,7 @@ export function Codigo() {
               </div>
             )}
           </Paso>
-        </>
+        </BloqueoModoIa>
       )}
 
       {subPestana === "automatico" && (

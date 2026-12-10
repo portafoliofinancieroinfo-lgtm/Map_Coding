@@ -11,6 +11,19 @@ export interface SaludServidor {
   modo_offline?: boolean;
 }
 
+export interface ClienteIa {
+  cliente: string;
+  version?: string;
+  desde?: string;
+  ultimo_latido?: string;
+}
+
+export interface EstadoIa {
+  conectada: boolean;
+  clientes: ClienteIa[];
+  config_mcp?: Record<string, unknown>;
+}
+
 export type ClaveColorPieza = "fondo" | "texto" | "primario" | "acento";
 export type ColoresPieza = Partial<Record<ClaveColorPieza, string>>;
 

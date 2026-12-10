@@ -193,6 +193,37 @@ textarea {
   border: 1px solid color-mix(in srgb, var(--color-acento-creativo) 40%, transparent);
 }
 
+.indicador-ia {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--color-texto-frio);
+}
+
+.indicador-ia-punto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.indicador-ia-punto.ok {
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
+}
+
+.indicador-ia-punto.neutro {
+  background: color-mix(in srgb, var(--color-texto-frio) 45%, transparent);
+}
+
+.indicador-ia-texto {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Area principal */
 .zona-contenido {
   display: flex;
@@ -1183,4 +1214,67 @@ textarea {
 .nav-enlace-externo {
   text-decoration: none;
   font-size: 13px;
+}
+
+.bloqueo-modo-ia {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: var(--radio-panel);
+  border: var(--borde-oscuro);
+  background: color-mix(in srgb, var(--color-fondo-elevado) 68%, transparent);
+}
+
+.bloqueo-modo-ia-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-superficie-clara);
+}
+
+.bloqueo-modo-ia-titulo {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bloqueo-modo-ia-codigo {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radio-control);
+  border: var(--borde-oscuro);
+  background: color-mix(in srgb, var(--color-fondo-profundo) 85%, transparent);
+  color: var(--color-texto-frio);
+  font-family: var(--fuente-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+.bloqueo-modo-ia-instruccion {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-texto-frio);
+}
+
+.bloqueo-modo-ia-instruccion code {
+  font-family: var(--fuente-mono);
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-fondo-profundo) 80%, transparent);
+}
+
+.bloqueo-modo-ia-acciones {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.bloqueo-modo-ia-error {
+  font-size: 12px;
+  color: #fca5a5;
 }

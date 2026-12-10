@@ -976,6 +976,15 @@ def actualizar_motor_mcp_endpoint(motor_id: str, datos: dict[str, Any]) -> dict[
     return {"motor": servidor_mcp.actualizar_motor_mcp(motor_id, entrada["activo"])}
 
 
+@enrutador.ruta("GET", "/api/ia/estado")
+def obtener_estado_ia_endpoint() -> dict[str, Any]:
+    """Devuelve el estado de conexion de clientes MCP y los snippets de configuracion."""
+    return {
+        **servidor_mcp.obtener_estado_ia(),
+        "config_mcp": servidor_mcp.obtener_snippets_mcp(),
+    }
+
+
 def _registrar_herramientas_mcp_estudio() -> None:
     """Conecta los ejecutores reales de Map_Coding al registro MCP."""
     servidor_mcp.registrar_ejecutores_mcp(

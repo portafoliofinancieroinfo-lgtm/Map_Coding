@@ -1,6 +1,8 @@
 """Registro de herramientas MCP y despachador JSON-RPC stdio ligero para Map_Coding."""
 
 import json
+import os
+import sqlite3
 import sys
 import time
 from typing import Any, Callable
@@ -10,6 +12,7 @@ from Backend.validacion import validar_argumentos_esquema
 
 EjecutorMcp = Callable[[dict[str, Any]], dict[str, Any]]
 _EJECUTORES_REGISTRADOS: dict[str, EjecutorMcp] = {}
+_SESION_IA_ACTUAL: int | None = None
 
 _CATALOGO_HERRAMIENTAS_MCP: list[dict[str, Any]] = [
     {
@@ -335,6 +338,87 @@ def listar_auditoria_herramientas(limite: int = 50) -> list[dict[str, Any]]:
     return salida
 
 
+def registrar_sesion_ia(
+    cliente: str,
+    version_cliente: str = "",
+    protocolo: str = "",
+    proceso_id: int | None = None,
+) -> int | None:
+    """Registra una sesion MCP activa en SQLite y devuelve su id."""
+    pid = int(os.getpid() if proceso_id is None else proceso_id)
+    nombre_cliente = str(cliente or "").strip() or "desconocido"
+    try:
+        with base_datos.obtener_conexion() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO sesiones_ia (cliente, version_cliente, protocolo, proceso_id)
+                VALUES (?, ?, ?, ?)
+                """,
+                (nombre_cliente, str(version_cliente or ""), str(protocolo or ""), pid),
+            )
+            return int(cursor.lastrowid) if cursor.lastrowid is not None else None
+    except sqlite3.Error:
+        return None
+
+
+def actualizar_latido_sesion_ia(sesion_id: int | None = None) -> None:
+    """Actualiza el ultimo latido de la sesion MCP activa."""
+    objetivo = _SESION_IA_ACTUAL if sesion_id is None else sesion_id
+    if objetivo is None:
+        return
+    try:
+        with base_datos.obtener_conexion() as conn:
+            conn.execute(
+                "UPDATE sesiones_ia SET ultimo_latido = datetime('now') WHERE id = ?",
+                (int(objetivo),),
+            )
+    except sqlite3.Error:
+        pass
+
+
+def cerrar_sesion_ia(sesion_id: int | None = None) -> None:
+    """Elimina la sesion MCP de SQLite y resetea el puntero de sesion actual."""
+    global _SESION_IA_ACTUAL
+    objetivo = _SESION_IA_ACTUAL if sesion_id is None else sesion_id
+    if objetivo is not None:
+        try:
+            with base_datos.obtener_conexion() as conn:
+                conn.execute("DELETE FROM sesiones_ia WHERE id = ?", (int(objetivo),))
+        except sqlite3.Error:
+            pass
+    if sesion_id is None or sesion_id == _SESION_IA_ACTUAL:
+        _SESION_IA_ACTUAL = None
+
+
+def obtener_estado_ia(ventana_segundos: int = 120) -> dict[str, Any]:
+    """Consulta las sesiones MCP recientes y devuelve el estado de conexion de la IA."""
+    desplazamiento = f"-{max(0, int(ventana_segundos))} seconds"
+    try:
+        with base_datos.obtener_conexion() as conn:
+            filas = conn.execute(
+                """
+                SELECT cliente, version_cliente, iniciada_en, ultimo_latido
+                FROM sesiones_ia
+                WHERE ultimo_latido >= datetime('now', ?)
+                ORDER BY ultimo_latido DESC, id DESC
+                """,
+                (desplazamiento,),
+            ).fetchall()
+    except sqlite3.Error:
+        return {"conectada": False, "clientes": []}
+
+    clientes = [
+        {
+            "cliente": fila["cliente"],
+            "version": fila["version_cliente"],
+            "desde": fila["iniciada_en"],
+            "ultimo_latido": fila["ultimo_latido"],
+        }
+        for fila in filas
+    ]
+    return {"conectada": bool(clientes), "clientes": clientes}
+
+
 def obtener_snippets_mcp() -> dict[str, Any]:
     """Devuelve snippets de configuracion MCP para clientes externos."""
     entrada = {
@@ -426,6 +510,7 @@ def manejar_mensaje_mcp(
     ejecutores: dict[str, EjecutorMcp] | None = None,
 ) -> dict[str, Any] | None:
     """Despachador JSON-RPC 2.0 ligero para servidor MCP por stdio; None si es una notificacion."""
+    global _SESION_IA_ACTUAL
     if not isinstance(mensaje, dict):
         return {
             "jsonrpc": "2.0",
@@ -438,6 +523,13 @@ def manejar_mensaje_mcp(
     params = mensaje.get("params") or {}
 
     if metodo == "initialize":
+        info_cliente = params.get("clientInfo") if isinstance(params, dict) else None
+        if not isinstance(info_cliente, dict):
+            info_cliente = {}
+        cliente = str(info_cliente.get("name") or "desconocido")
+        version_cliente = str(info_cliente.get("version") or "")
+        protocolo = str(params.get("protocolVersion") or "") if isinstance(params, dict) else ""
+        _SESION_IA_ACTUAL = registrar_sesion_ia(cliente, version_cliente, protocolo)
         return {
             "jsonrpc": "2.0",
             "id": req_id,
@@ -447,6 +539,9 @@ def manejar_mensaje_mcp(
                 "serverInfo": {"name": "map_coding_mcp", "version": "0.1.0"},
             },
         }
+
+    if _SESION_IA_ACTUAL is not None:
+        actualizar_latido_sesion_ia()
 
     if "id" not in mensaje:
         return None  # las notificaciones JSON-RPC no llevan respuesta
@@ -495,21 +590,24 @@ def manejar_mensaje_mcp(
 
 def ejecutar_stdio_mcp() -> None:
     """Bucle principal JSON-RPC sobre stdin/stdout para clientes MCP locales."""
-    for linea in sys.stdin:
-        texto = linea.strip()
-        if not texto:
-            continue
-        try:
-            mensaje = json.loads(texto)
-            respuesta = manejar_mensaje_mcp(mensaje)
-            if respuesta is None:
+    try:
+        for linea in sys.stdin:
+            texto = linea.strip()
+            if not texto:
                 continue
-        except json.JSONDecodeError as exc:
-            respuesta = {
-                "jsonrpc": "2.0",
-                "id": None,
-                "error": {"code": -32700, "message": f"JSON invalido: {exc}"},
-            }
-        sys.stdout.write(json.dumps(respuesta, ensure_ascii=False) + "\n")
-        sys.stdout.flush()
+            try:
+                mensaje = json.loads(texto)
+                respuesta = manejar_mensaje_mcp(mensaje)
+                if respuesta is None:
+                    continue
+            except json.JSONDecodeError as exc:
+                respuesta = {
+                    "jsonrpc": "2.0",
+                    "id": None,
+                    "error": {"code": -32700, "message": f"JSON invalido: {exc}"},
+                }
+            sys.stdout.write(json.dumps(respuesta, ensure_ascii=False) + "\n")
+            sys.stdout.flush()
+    finally:
+        cerrar_sesion_ia()
 

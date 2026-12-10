@@ -93,3 +93,13 @@ CREATE TABLE IF NOT EXISTS catalogo_piezas_proyecto (
 
 CREATE INDEX IF NOT EXISTS idx_catalogo_piezas_ruta_app
     ON catalogo_piezas_proyecto (ruta_app);
+
+CREATE TABLE IF NOT EXISTS sesiones_ia (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cliente TEXT NOT NULL DEFAULT 'desconocido',
+    version_cliente TEXT NOT NULL DEFAULT '',
+    protocolo TEXT NOT NULL DEFAULT '',
+    proceso_id INTEGER NOT NULL DEFAULT 0,
+    iniciada_en TEXT NOT NULL DEFAULT (datetime('now')),
+    ultimo_latido TEXT NOT NULL DEFAULT (datetime('now'))
+);

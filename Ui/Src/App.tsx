@@ -15,15 +15,18 @@ import {
   analizarReferente,
   crearReferente,
   eliminarReferente,
+  obtenerEstadoIa,
   obtenerReferentes,
   obtenerSalud,
 } from "./Base/api";
+import { IndicadorIa } from "./Base/IndicadorIa";
 import {
   aplicarTemaEstudio,
   leerTemaEstudio,
   type TemaEstudio,
 } from "./Base/preferencias";
 import type {
+  EstadoIa,
   ReferenteWeb,
   SaludServidor,
   TipoReferente,
@@ -94,6 +97,10 @@ export function App() {
     servicio: "Map_Coding",
     modo_offline: true,
   });
+  const [estadoIa, setEstadoIa] = useState<EstadoIa>({
+    conectada: false,
+    clientes: [],
+  });
   const [tema, setTema] = useState<TemaEstudio>(() => leerTemaEstudio());
   const [referentes, setReferentes] = useState<ReferenteWeb[]>([]);
   const [cargandoInicial, setCargandoInicial] = useState(true);
@@ -120,6 +127,24 @@ export function App() {
 
   useEffect(() => {
     void cargarDatosEstudio();
+  }, []);
+
+  useEffect(() => {
+    let activo = true;
+    const consultarEstadoIa = async () => {
+      const estado = await obtenerEstadoIa();
+      if (activo) {
+        setEstadoIa(estado);
+      }
+    };
+    void consultarEstadoIa();
+    const intervalo = window.setInterval(() => {
+      void consultarEstadoIa();
+    }, 10000);
+    return () => {
+      activo = false;
+      window.clearInterval(intervalo);
+    };
   }, []);
 
   async function manejarAgregarReferente(entrada: {
@@ -259,6 +284,8 @@ export function App() {
             </span>
           </div>
 
+          <IndicadorIa estado={estadoIa} />
+
           <div className="estado-divisor" />
 
           <div className="selector-tema-fila">
@@ -354,7 +381,7 @@ export function App() {
           </div>
 
           <div hidden={vista !== "analisis"}>
-            <Analisis />
+            <Analisis estadoIa={estadoIa} />
           </div>
         </section>
       </main>

@@ -17,6 +17,7 @@ import { Avanzado, Aviso } from "../../Base/componentes";
 import type {
   ContextoAppDiseno,
   EjeAlcanceProyecto,
+  EstadoIa,
   RespuestaProponerFrontends,
   RespuestaPuntajeProyecto,
 } from "../../Base/tipos";
@@ -50,7 +51,11 @@ const EJES_DISPONIBLES: Array<{ id: EjeAlcanceProyecto; etiqueta: string }> = [
   { id: "back", etiqueta: "Back" },
 ];
 
-export function Analisis() {
+export function Analisis({
+  estadoIa = { conectada: false, clientes: [] },
+}: {
+  estadoIa?: EstadoIa;
+}) {
   const [rutaApp, setRutaApp] = useState("");
   const [patronObjetivo, setPatronObjetivo] = useState("monolito_modular");
   const [contextoApp, setContextoApp] = useState<ContextoAppDiseno>("herramienta_dev");
@@ -878,7 +883,7 @@ export function Analisis() {
       <Avanzado resumen="Herramientas detalladas (Auditoría UI Playwright, Explorador de archivos y Generador)">
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <Auditoria />
-          <Codigo />
+          <Codigo estadoIa={estadoIa} />
         </div>
       </Avanzado>
     </div>

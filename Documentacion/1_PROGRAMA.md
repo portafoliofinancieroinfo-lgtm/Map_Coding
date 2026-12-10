@@ -32,7 +32,7 @@ Consolidados en exactamente **3 espacios principales** en `ELEMENTOS_NAV` (vigil
 - **Barra lateral (`Ui/Src/App.tsx`):**
   - Navegacion principal: `Documentación`, `Front`, `Back`.
   - Enlaces externos (`Familia Maps`): `Map_Marketing` (`http://127.0.0.1:8766`).
-  - Pie lateral: estado del servidor (`Conectado` / `Sin conexión`) y selector de tema (`Grafito`, `Negro`, `Esmeralda`, `Púrpura`).
+  - Pie lateral: estado del servidor (`Conectado` / `Sin conexión`), indicador de estado IA (`IA conectada: <cliente>` / `Sin IA, modo visor`) y selector de tema (`Grafito`, `Negro`, `Esmeralda`, `Púrpura`).
   - Cabecera superior: boton `Actualizar`.
 - **1. Documentación (`Ui/Src/Modulos/Documentacion/Documentacion.tsx` + `Auditoria.tsx`):**
   - Sub-pestanas: `Manual del programa`, `Auto-Auditoría`, `Referencias`.
@@ -45,7 +45,7 @@ Consolidados en exactamente **3 espacios principales** en `ELEMENTOS_NAV` (vigil
   - En `Componentes UI`: `Playground`, `Inspector en vivo` (`Iniciar sesión`, `Copiar CAMBIOS MAPA para IA`), `Catálogo vivo` (`Sincronizar`, `Validar`, `Editar snapshot`, `Copiar contexto para IA`).
 - **3. Back (`Ui/Src/Modulos/Codigo/`):**
   - Sub-pestanas: `Proyectos y Código`, `Referencias externas · Arquitecturas`, `Entorno y Base de Datos`.
-  - En `Proyectos y Código`: `Generar app`, `Auto-analizar` (`Copiar alcance /swarm para IA`), `Explorar`, `Generar Mapa` (`Copiar contexto para IA`), `Diagnosticar estructura` (`POST /api/codigo/diagnosticar-estructura`) y `Scorecard` (`POST /api/codigo/puntaje-proyecto` con ejes `back`, `front`, `documentacion_y_estructura`).
+  - En `Proyectos y Código`: `Generar app` (con bloqueo en modo visor y boton `Copiar configuracion MCP` si no hay IA conectada), `Auto-analizar` (`Copiar alcance /swarm para IA`), `Explorar`, `Generar Mapa` (`Copiar contexto para IA`), `Diagnosticar estructura` (`POST /api/codigo/diagnosticar-estructura`) y `Scorecard` (`POST /api/codigo/puntaje-proyecto` con ejes `back`, `front`, `documentacion_y_estructura`).
   - En `Referencias externas · Arquitecturas`: listar, filtrar, comparar escenarios y registrar referentes.
   - En `Entorno y Base de Datos`: inspeccionar tablas SQLite, variables de entorno y probar endpoints locales.
 
