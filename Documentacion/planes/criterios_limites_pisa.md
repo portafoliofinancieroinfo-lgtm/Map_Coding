@@ -60,3 +60,12 @@ Implementado: chunk JS de hasta 750 KB en proyectos `interno` (`MAX_CHUNK_JS_INT
 
 ### `SELECT *` (aplicado al cerrar P-003)
 Sin norma en SQLite, PostgreSQL ni MySQL; heuristica. El examen solo marca `SELECT *` en **listados** (varias filas): el dano real es traer columnas anchas y acoplarse al esquema. Leer una fila (por id, `LIMIT 1` o `fetchone`) para serializarla entera esta exento. Map_Coding tenia unos 40; 15 eran listados y ahora usan columnas explicitas (mismo resultado).
+
+### Limites del Sello (`sello.py`), cerrado P-005
+Se busco fuente y no se encontro para ninguno; son **heuristicas propias** del detector de "plantilla generica", no normas. Se conservan como advertencia de diseno, nunca como criterio de accesibilidad:
+| Limite | Valor | Razon | Fuente |
+|---|---|---|---|
+| Hero (R09) | > 800 px de alto a 1280x800 | Un hero mayor que la ventana oculta el contenido bajo el pliegue | Sin fuente |
+| Texto en primera pantalla (R10) | > 80 palabras | Mucho texto sin jerarquia es sintoma de plantilla; se tolera mas en documentacion | Sin fuente |
+| Escala tipografica (A01) | < 3 tamanos distintos | Menos de tres niveles no marcan jerarquia (titulo, cuerpo, apoyo) | Sin fuente; no confundir con WCAG 1.4.12 (espaciado ajustable, que no fija cantidades de tamanos) |
+Regla: estos tres no pueden usarse para suspender por accesibilidad ni para justificar un cambio de perfil.
