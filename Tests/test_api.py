@@ -178,3 +178,17 @@ def test_api_metricas_cuenta_peticiones() -> None:
     assert datos["peticiones"] >= 2
     assert datos["errores_5xx"] >= 1
     assert datos["tiempo_medio_ms"] > 0
+
+
+def test_registro_json_de_peticion_sin_query(caplog) -> None:
+    import json
+    import logging
+
+    from Api import servidor
+
+    formato = servidor._FormatoJson()
+    registro = logging.LogRecord("map_coding", logging.INFO, __file__, 1, "peticion", None, None)
+    registro.campos = {"metodo": "GET", "ruta": "/api/salud", "estado": 200, "ms": 1.5}
+    evento = json.loads(formato.format(registro))
+    assert evento["mensaje"] == "peticion" and evento["estado"] == 200 and evento["nivel"] == "INFO"
+    assert "token" not in json.dumps(evento)

@@ -2,6 +2,8 @@
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import logging
+import sys
 import threading
 import time
 from typing import Any
@@ -31,6 +33,30 @@ __all__ = [
 
 enrutador = Enrutador()
 enrutador.incluir_estaticos(rutas.RAIZ / "Ui" / "dist")
+
+
+registro = logging.getLogger("map_coding")
+
+
+class _FormatoJson(logging.Formatter):
+    """Una linea JSON por evento (OWASP Logging); solo campos explicitos, nunca cabeceras ni cuerpos."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        evento = {"ts": self.formatTime(record, "%Y-%m-%dT%H:%M:%S"), "nivel": record.levelname, "mensaje": record.getMessage()}
+        evento.update(getattr(record, "campos", {}))
+        if record.exc_info:
+            evento["excepcion"] = self.formatException(record.exc_info)
+        return json.dumps(evento, ensure_ascii=False)
+
+
+def _configurar_logs() -> None:
+    if registro.handlers:
+        return
+    manejador = logging.StreamHandler(sys.stderr)
+    manejador.setFormatter(_FormatoJson())
+    registro.addHandler(manejador)
+    registro.setLevel(logging.INFO)
+    registro.propagate = False
 
 
 _METRICAS: dict[str, float] = {"peticiones": 0, "errores_5xx": 0, "tiempo_total_ms": 0.0}
@@ -100,7 +126,13 @@ class ManejadorHttp(BaseHTTPRequestHandler):
         )
         inicio = time.perf_counter()
         respuesta = enrutador.despachar(peticion)
-        _registrar_metrica(respuesta.estado, (time.perf_counter() - inicio) * 1000)
+        duracion_ms = (time.perf_counter() - inicio) * 1000
+        _registrar_metrica(respuesta.estado, duracion_ms)
+        registro.log(
+            logging.ERROR if respuesta.estado >= 500 else logging.INFO,
+            "peticion",
+            extra={"campos": {"metodo": self.command, "ruta": partes.path, "estado": respuesta.estado, "ms": round(duracion_ms, 1)}},
+        )
 
         if isinstance(respuesta.cuerpo, bytes):
             payload = respuesta.cuerpo
@@ -121,6 +153,9 @@ class ManejadorHttp(BaseHTTPRequestHandler):
 
         if self.command != "HEAD" and payload:
             self.wfile.write(payload)
+
+    def log_message(self, format: str, *args: Any) -> None:
+        """Silencia el log de texto plano de http.server: las peticiones se registran en JSON arriba."""
 
     def do_GET(self) -> None:
         """Atiende peticiones GET."""
@@ -155,8 +190,10 @@ def iniciar_servidor(host: str = "127.0.0.1", puerto: int = 8765) -> None:
     """Inicializa la base de datos y arranca el servidor HTTP multi-hilo solo en loopback."""
     if host not in {"127.0.0.1", "localhost", "::1"}:
         raise ValueError(f"Host de escucha no permitido (solo loopback local): {host}")
+    _configurar_logs()
     base_datos.inicializar_bd()
     servidor = ThreadingHTTPServer((host, puerto), ManejadorHttp)
+    registro.info("arranque", extra={"campos": {"host": host, "puerto": puerto}})
     try:
         servidor.serve_forever()
     finally:
