@@ -8,7 +8,7 @@ Los chequeos son sobre todo de presencia (regex o existencia de archivos), no de
 
 | Tema | Que habria que revisar |
 |---|---|
-| Licencias de dependencias | Compatibilidad de licencias y existencia de un `LICENSE` propio (decision del dueno del proyecto) |
+| Licencias de dependencias | Compatibilidad de las licencias de las dependencias con la del proyecto (el `LICENSE` propietario ya existe) |
 
 ## Parcial (se revisa algo, falta profundidad)
 
