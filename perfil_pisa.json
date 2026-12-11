@@ -1,0 +1,326 @@
+{
+  "version_esquema": 1,
+  "estado": "aprobado",
+  "generado_en": "2026-12-11",
+  "fuentes": {
+    "AGENTS.md": "sha256:196064342aef70dd2aa31671755841b7e50aa8619b7f6328331ff8ce7e156c64",
+    "README.md": "sha256:3cc4c51f0c9f0733b6b249dfc9cb3def1b0d210f371c503f81395e1275ece47b",
+    "Documentacion/1_PROGRAMA.md": "sha256:9c0d7a77ac340ce846dff00252983430fa25351fb335763279541b3b95251963"
+  },
+  "lineas_base": {
+    "estilos_inline": 458
+  },
+  "pila": {
+    "lenguajes": [
+      "javascript",
+      "python",
+      "typescript"
+    ],
+    "frameworks": [
+      "react",
+      "vite"
+    ],
+    "servidores": [
+      "http.server"
+    ],
+    "bases_de_datos": [
+      "sqlite"
+    ]
+  },
+  "contexto": {
+    "valor": "interno",
+    "criterio": {
+      "tipo": "heuristica propia",
+      "fuente": "Documentacion/planes/criterios_limites_pisa.md",
+      "razon": "publico: usuarios en movil y red lenta, reglas estrictas. interno: localhost, panel o escritorio; los limites de red y http.server dejan de ser errores."
+    },
+    "justificacion": "Map_Coding es una herramienta local: el servidor escucha solo en 127.0.0.1:8765 y usa http.server de la libreria estandar por decision del ADR-0002 (Documentacion/adr/0002-visor-y-mundo-con-ia.md).",
+    "explicacion_simple": "Hace: marca Map_Coding como herramienta de uso local, no como sitio publico. Deberia: dejar de tratar http.server como error de produccion y no aplicar reglas pensadas para internet; la seguridad sigue exigiendose igual."
+  },
+  "variables": {
+    "limite_inline_max": {
+      "valor": 8,
+      "criterio": {
+        "tipo": "heuristica propia",
+        "fuente": "https://content-security-policy.com/examples/allow-inline-style",
+        "razon": "Los estilos inline estaticos debilitan la CSP y no se pueden tematizar; solo cuentan los estaticos. El numero no tiene norma."
+      }
+    },
+    "limite_asset_kb": {
+      "valor": 500,
+      "criterio": {
+        "tipo": "referencia de herramienta",
+        "fuente": "https://v4.vite.dev/config/build-options",
+        "razon": "Aviso por defecto de Vite: 500 kB sin comprimir por chunk, ligado al tiempo de ejecucion."
+      }
+    },
+    "limite_archivos_recorrido": {
+      "valor": 800,
+      "criterio": {
+        "tipo": "operativo",
+        "fuente": "",
+        "razon": "Tope de seguridad del escaner para no recorrer arboles enormes; no mide calidad ni puntua."
+      }
+    }
+  },
+  "preguntas": {
+    "doc_readme": {
+      "aplica": true,
+      "peso": 4,
+      "eje": "documentacion"
+    },
+    "doc_agents": {
+      "aplica": true,
+      "peso": 5,
+      "eje": "documentacion"
+    },
+    "doc_carpeta": {
+      "aplica": true,
+      "peso": 4,
+      "eje": "documentacion"
+    },
+    "doc_adr": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "documentacion"
+    },
+    "doc_env_example": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "documentacion"
+    },
+    "doc_contratos": {
+      "aplica": true,
+      "peso": 4,
+      "eje": "documentacion"
+    },
+    "doc_contrato_api_coherente": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "documentacion"
+    },
+    "doc_sin_temporales": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "documentacion"
+    },
+    "front_tokens_css": {
+      "aplica": true,
+      "peso": 4,
+      "eje": "front"
+    },
+    "front_sin_inline_excesivo": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "front"
+    },
+    "front_accesibilidad": {
+      "aplica": true,
+      "peso": 4,
+      "eje": "front"
+    },
+    "front_tooling": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "front"
+    },
+    "front_componentes_compartidos": {
+      "aplica": true,
+      "peso": 4,
+      "eje": "front"
+    },
+    "front_manejo_errores": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "front"
+    },
+    "front_responsive": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "front"
+    },
+    "front_carga_diferida": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "front"
+    },
+    "front_optimizacion_assets_y_imports": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "front"
+    },
+    "front_seo_metadatos": {
+      "aplica": true,
+      "peso": 2,
+      "eje": "front"
+    },
+    "front_estado_y_routing": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "front"
+    },
+    "front_i18n": {
+      "aplica": true,
+      "peso": 2,
+      "eje": "front"
+    },
+    "front_pruebas_ui": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "front"
+    },
+    "back_tests": {
+      "aplica": true,
+      "peso": 5,
+      "eje": "back"
+    },
+    "back_manifiesto": {
+      "aplica": true,
+      "peso": 4,
+      "eje": "back"
+    },
+    "back_sin_carpetas_prohibidas": {
+      "aplica": true,
+      "peso": 4,
+      "eje": "back"
+    },
+    "back_validacion_esquemas": {
+      "aplica": true,
+      "peso": 4,
+      "eje": "back"
+    },
+    "back_manejo_errores": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "back"
+    },
+    "back_separacion_capas": {
+      "aplica": true,
+      "peso": 4,
+      "eje": "back"
+    },
+    "back_lint_o_tipos": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "back"
+    },
+    "back_consultas_sin_select_asterisco": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "back"
+    },
+    "back_indices_o_paginacion": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "back"
+    },
+    "back_migraciones": {
+      "aplica": true,
+      "peso": 2,
+      "eje": "back"
+    },
+    "back_respaldos": {
+      "aplica": true,
+      "peso": 2,
+      "eje": "back"
+    },
+    "back_auditoria_dependencias": {
+      "aplica": true,
+      "peso": 2,
+      "eje": "back"
+    },
+    "back_dependencias_fijadas": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "back"
+    },
+    "back_observabilidad_logs": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "back"
+    },
+    "back_metricas_trazas": {
+      "aplica": true,
+      "peso": 2,
+      "eje": "back"
+    },
+    "back_http_server_produccion": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "back"
+    },
+    "back_mysql_innodb": {
+      "aplica": true,
+      "peso": 2,
+      "eje": "back"
+    },
+    "back_cicd_despliegue": {
+      "aplica": true,
+      "peso": 2,
+      "eje": "back"
+    },
+    "seg_doc_gitignore": {
+      "aplica": true,
+      "peso": 5,
+      "eje": "seguridad"
+    },
+    "seg_doc_sin_secretos_repo": {
+      "aplica": true,
+      "peso": 6,
+      "eje": "seguridad"
+    },
+    "seg_doc_sin_env_expuesto": {
+      "aplica": true,
+      "peso": 4,
+      "eje": "seguridad"
+    },
+    "seg_front_sin_xss": {
+      "aplica": true,
+      "peso": 6,
+      "eje": "seguridad"
+    },
+    "seg_front_enlaces_seguros": {
+      "aplica": true,
+      "peso": 4,
+      "eje": "seguridad"
+    },
+    "seg_front_sin_document_write": {
+      "aplica": true,
+      "peso": 3,
+      "eje": "seguridad"
+    },
+    "seg_back_sin_ejecucion_insegura": {
+      "aplica": true,
+      "peso": 6,
+      "eje": "seguridad"
+    },
+    "seg_back_sql_parametrizado": {
+      "aplica": true,
+      "peso": 6,
+      "eje": "seguridad"
+    },
+    "seg_back_cors_y_rutas": {
+      "aplica": true,
+      "peso": 5,
+      "eje": "seguridad"
+    },
+    "seg_back_autenticacion_y_roles": {
+      "aplica": true,
+      "peso": 4,
+      "eje": "seguridad"
+    }
+  },
+  "suelo": [
+    "seg_back_autenticacion_y_roles",
+    "seg_back_cors_y_rutas",
+    "seg_back_sin_ejecucion_insegura",
+    "seg_back_sql_parametrizado",
+    "seg_doc_gitignore",
+    "seg_doc_sin_env_expuesto",
+    "seg_doc_sin_secretos_repo",
+    "seg_front_enlaces_seguros",
+    "seg_front_sin_document_write",
+    "seg_front_sin_xss"
+  ],
+  "aprobado_en": "2026-12-11"
+}
