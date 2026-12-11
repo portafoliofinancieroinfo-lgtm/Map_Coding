@@ -14,6 +14,7 @@ Catalogo de skills reutilizables (`SKILL.md`) para agentes de IA (Antigravity, C
 - `map-coding-bootstrap/` (`skills/map-coding-bootstrap/SKILL.md`) — **Map_Coding Bootstrap Skill (EGM Peanuts & Hay)**: flujo para crear y mantener `README.md` por directorio respetando las fronteras de `AGENTS.md` y el contrato protegido de `Documentacion/1_PROGRAMA.md`.
 - `map-coding-drift/` (`skills/map-coding-drift/SKILL.md`) — **Map_Coding Drift Report Skill (EGM)**: deteccion de deriva (`drift`) entre `README.md`, `Documentacion/` (`1_PROGRAMA.md`, `adr/`, `planes/`) y la implementacion real en `Api/`, `Backend/`, `Modulos/*` y `Ui/`.
 - `map-coding-egm-review/` (`skills/map-coding-egm-review/SKILL.md`) — **Map_Coding EGM Review & Resolve Skill**: auditoria multi-perspectiva Goldfish (diseño/arquitectura, detalles de codigo y comprension) sobre documentacion y planes, con resolucion controlada (Elephant) y registro opcional en `Mundo`.
+- `map-coding-pisa-perfil/` (`skills/map-coding-pisa-perfil/SKILL.md`) — **Map_Coding PISA Perfil Skill**: propone el `perfil_pisa.json` de un proyecto (umbrales, pesos y preguntas que aplican) con `pisa_perfil_borrador` y `pisa_perfil_proponer`, explica cada cambio en lenguaje simple y aplica con `pisa_propuestas_aplicar` solo las decisiones que el usuario pega desde `Mundo > Propuestas PISA`; nunca aprueba por su cuenta ni relaja el suelo de seguridad.
 
 ## Notas operativas
 
