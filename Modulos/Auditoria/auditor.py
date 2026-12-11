@@ -209,9 +209,29 @@ def _auditar_externo(
 
     if (ruta_destino / "Tests").exists() or (ruta_destino / "tests").exists() or (ruta_destino / "pytest.ini").exists():
         def _chk_pytest_ext() -> tuple[bool, str]:
-            ok, sal = _correr([sys.executable, "-m", "pytest", "-q"], ruta_destino, TIMEOUT_PYTEST)
+            candidatos = (
+                [
+                    ruta_destino / ".venv" / "Scripts" / "python.exe",
+                    ruta_destino / "venv" / "Scripts" / "python.exe",
+                ]
+                if os.name == "nt"
+                else [
+                    ruta_destino / ".venv" / "bin" / "python",
+                    ruta_destino / "venv" / "bin" / "python",
+                ]
+            )
+            python_ext = next((p for p in candidatos if p.is_file()), None)
+            comando_py = str(python_ext) if python_ext else sys.executable
+            ok, sal = _correr([comando_py, "-m", "pytest", "-q"], ruta_destino, TIMEOUT_PYTEST)
             ultima = sal.strip().splitlines()[-1] if sal.strip() else "sin salida"
-            return ok, ultima if ok else f"{ultima}\n{sal}"
+            if ok:
+                return True, ultima
+            if python_ext is None and "ModuleNotFoundError" in sal:
+                return False, (
+                    "El proyecto no tiene .venv/venv propio y faltan dependencias en el entorno actual "
+                    f"(ModuleNotFoundError).\n{ultima}\n{sal}"
+                )
+            return False, f"{ultima}\n{sal}"
 
         checks.append(_medir("pytest_externo", _chk_pytest_ext))
 
@@ -219,7 +239,13 @@ def _auditar_externo(
         ui_dir = ruta_destino / "Ui" if (ruta_destino / "Ui" / "package.json").exists() else ruta_destino
         if (ui_dir / "package.json").exists():
             def _chk_ui_ext() -> tuple[bool, str]:
-                ok, sal = _correr("npm run build", ui_dir, TIMEOUT_UI, shell=True)
+                if not (ui_dir / "node_modules").is_dir():
+                    return False, (
+                        f"Faltan dependencias en {ui_dir.name}/node_modules "
+                        "(ejecuta 'npm ci' o 'npm install')."
+                    )
+                npm_bin = "npm.cmd" if os.name == "nt" else "npm"
+                ok, sal = _correr([npm_bin, "run", "build"], ui_dir, TIMEOUT_UI)
                 return ok, "Build UI OK." if ok else sal
 
             checks.append(_medir("ui_build_externo", _chk_ui_ext))

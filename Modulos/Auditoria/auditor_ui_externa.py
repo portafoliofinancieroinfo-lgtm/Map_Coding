@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 import difflib
+import fnmatch
 from pathlib import Path
 import re
 import time
@@ -10,12 +11,77 @@ from urllib.parse import urlparse
 
 from Backend import rutas
 
-_IGNORAR_DIRS = {".venv", "node_modules", "__pycache__", ".git", "dist", "build", ".pytest_cache", "fixtures"}
+_IGNORAR_DIRS = {
+    ".venv",
+    "venv",
+    "node_modules",
+    "__pycache__",
+    ".git",
+    "dist",
+    "build",
+    "galeria",
+    ".pytest_cache",
+    ".next",
+    ".turbo",
+    "fixtures",
+    "__fixtures__",
+    "Datos_local",
+}
 _EXT_FUENTES_UI = {".tsx", ".jsx", ".vue", ".svelte", ".html", ".ts", ".js"}
 _EXT_JSX = {".tsx", ".jsx"}
 _ETIQUETAS_GLOBALES = ("button", "input", "select", "textarea", "dialog", "table", "a", "body", "h1", "h2", "h3")
 _ETIQUETAS_CRUDAS = ("button", "input", "dialog", "select", "textarea")
 _VIEWPORTS = ((375, 812), (1280, 720))
+_EXPORTS_CONVENCION_FRAMEWORK = {
+    "loader",
+    "action",
+    "meta",
+    "links",
+    "headers",
+    "ErrorBoundary",
+    "HydrateFallback",
+    "metadata",
+    "generateMetadata",
+}
+_RE_MINIFICADO_O_HASH = re.compile(
+    r"(?:\.min\.(?:css|js|mjs)$|-[0-9a-f]{6,}\.(?:css|js|mjs)$|-(?=[^.]*[0-9])[A-Za-z0-9_-]{6,}\.(?:css|js|mjs)$|-(?=[^.]*[A-Z])(?=[^.]*[a-z])[A-Za-z0-9_-]{8,}\.(?:css|js|mjs)$)",
+    re.IGNORECASE,
+)
+
+
+def cargar_reglas_gitignore(raiz: Path) -> list[str]:
+    """Lee patrones basicos de exclusión desde .gitignore si existe en la raiz."""
+    gitignore = raiz / ".gitignore"
+    if not gitignore.is_file():
+        return []
+    reglas: list[str] = []
+    try:
+        lineas = gitignore.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    for linea in lineas:
+        limpia = linea.strip()
+        if not limpia or limpia.startswith("#") or limpia.startswith("!"):
+            continue
+        limpia = limpia.lstrip("/").rstrip("/")
+        if limpia:
+            reglas.append(limpia)
+    return reglas
+
+
+def es_artefacto_o_ignorado(rel_posix: str, nombre: str, reglas_gitignore: list[str]) -> bool:
+    """Indica si un archivo es minificado/hash compilado o coincide con .gitignore."""
+    if _RE_MINIFICADO_O_HASH.search(nombre):
+        return True
+    partes = rel_posix.split("/")
+    for patron in reglas_gitignore:
+        if "/" in patron:
+            if rel_posix == patron or rel_posix.startswith(f"{patron}/") or fnmatch.fnmatch(rel_posix, patron):
+                return True
+        else:
+            if patron in partes or fnmatch.fnmatch(nombre, patron) or fnmatch.fnmatch(rel_posix, patron):
+                return True
+    return False
 
 
 def validar_url_local(url_app: str | None) -> str | None:
@@ -42,11 +108,15 @@ def validar_url_local(url_app: str | None) -> str | None:
 def _listar_archivos(raiz: Path, extensiones: set[str]) -> list[Path]:
     if not raiz.is_dir():
         return []
+    reglas_gitignore = cargar_reglas_gitignore(raiz)
     salida: list[Path] = []
     for ruta in raiz.rglob("*"):
         if set(ruta.parts) & _IGNORAR_DIRS:
             continue
         if ruta.is_file() and ruta.suffix.lower() in extensiones:
+            rel = _rel(ruta, raiz)
+            if es_artefacto_o_ignorado(rel, ruta.name, reglas_gitignore):
+                continue
             salida.append(ruta)
     return sorted(salida)
 
@@ -128,9 +198,17 @@ def _analizar_duplicados_jsx(raiz: Path, archivos_jsx: list[Path]) -> dict[str, 
     for archivo in archivos_jsx:
         rel_ruta = _rel(archivo, raiz)
         texto = _leer_texto(archivo)
-        for nombre in re.findall(
-            r"\bexport\s+(?:default\s+)?(?:function|const)\s+([A-Z][A-Za-z0-9_]*)\b", texto
+        for match in re.finditer(
+            r"\bexport\s+(?:default\s+)?(?:(?:async\s+)?function|const)\s+([A-Za-z_][A-Za-z0-9_]*)\b([^\n;]*)",
+            texto,
         ):
+            nombre, resto = match.group(1), match.group(2)
+            if nombre in _EXPORTS_CONVENCION_FRAMEWORK:
+                continue
+            if nombre == "Route" and re.search(r"\bcreate(?:File|Root)Route\b", resto):
+                continue
+            if not nombre[0].isupper():
+                continue
             componentes_por_nombre.setdefault(nombre, []).append(rel_ruta)
         tags = re.findall(r"<([A-Za-z][A-Za-z0-9_.]*)\b", texto)
         if len(tags) >= 6:

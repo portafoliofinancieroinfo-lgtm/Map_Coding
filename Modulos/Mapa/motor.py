@@ -5,7 +5,6 @@
 Desde el repositorio:  python Plantilla/motor/mapa.py instalar RUTA_PROYECTO [--carpeta Map_editor]
 Ya instalado:          python Map_editor/motor/mapa.py [actualizar|validar|cambios|revisado|indice|auditar|abrir]
 """
-import argparse
 import base64
 import contextlib
 import fnmatch
@@ -20,27 +19,14 @@ import shutil
 import socket
 import struct
 import subprocess
-import sys
 import tempfile
 import time
 import urllib.error
 import urllib.request
-import webbrowser
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, quote, urlparse
 
-MOTOR_DIR = Path(__file__).resolve().parent
-AQUI = MOTOR_DIR.parent  # solo para instalar/abrir; Map_Coding usa el mapa virtual RAIZ/.agentes
-MOTOR = ("motor/lienzo.js", "motor/lienzo.css", "motor/mapa.py", "motor/AGENTES.md", "Abrir mapa.exe")  # se sobrescriben al reinstalar
-PROPIOS = ("motor/index.html", "motor/tokens.css", "motor/estilos.css", "objetos/objetos.css")
-EJEMPLOS = (
-    "objetos/01-ejemplo.js",
-    "pantallas/00-app.js",
-    "pantallas/01-plantas.js",
-    "pantallas/02-riego.js",
-    "pantallas/03-ajustes.js",
-)  # solo en instalación nueva
 COMPONENTES = (".jsx", ".tsx", ".vue", ".svelte", ".html")
 OMITIR = {"node_modules", "dist", "build", "out", "vendor", "__pycache__", "venv", "env", "site-packages"}
 
@@ -1644,37 +1630,6 @@ def validar(mapa):
     return 1 if errores else 0
 
 
-def cambios(mapa):
-    ahora = foto(archivos_interfaz(mapa, leer_config(mapa)))
-    antes = {}
-    estado = mapa / "motor" / "estado.json"
-    if estado.exists():
-        try:
-            antes = dict(json.loads(leer(estado))["archivos"])
-        except (ValueError, KeyError, TypeError):
-            raise Fallo("motor/estado.json dañado; regenéralo con: revisado")
-    _, _, objetos = revisar_modulos(mapa, modulos(mapa))
-    _, _, regs_pan = revisar_pantallas(mapa, pantallas(mapa))
-    total = 0
-    for rel in sorted(set(antes) | set(ahora)):
-        if antes.get(rel) == ahora.get(rel):
-            continue
-        total += 1
-        tipo = "nuevo" if rel not in antes else "borrado" if rel not in ahora else "modificado"
-        ids = [o["id"] for _, o in objetos if origen_de(o) == rel]
-        ids += [p["id"] for _, t, p in regs_pan if t == "pantalla" and origen_de(p) == rel]
-        print("%s: %s -> %s" % (tipo, rel, ", ".join(ids) or "(sin objetos)"))
-    print("cambios: %d archivos" % total)
-    return 1 if total else 0
-
-
-def revisado(mapa):
-    archivos = archivos_interfaz(mapa, leer_config(mapa))
-    escribir(mapa / "motor" / "estado.json", a_json({"archivos": foto(archivos)}))
-    print("revisado: foto de %d archivos guardada" % len(archivos))
-    return 0
-
-
 def indice(mapa, filtro=None):
     """Consulta rápida de rutas de front, backend Go, dependencias y esquemas SQL sin escanear el repositorio."""
     if es_virtual(mapa):
@@ -2511,12 +2466,6 @@ def auditar(mapa, estricto=False):
     return 0
 
 
-def abrir(mapa):
-    leer_config(mapa)
-    webbrowser.open((mapa / "motor" / "index.html").as_uri())
-    return 0
-
-
 _RESOLUCIONES_DEFECTO = (
     (375, 812),
     (768, 1024),
@@ -2956,109 +2905,3 @@ def proporciones(mapa, ruta="/", url=None, resoluciones=None, como_json=False, e
         texto, _ = _formatear_proporciones(reportes, destino)
         print(texto)
     return 1 if (estricto and hay_alerta) else 0
-
-
-def instalar(proyecto, carpeta):
-    if (AQUI / "motor" / "mapa.json").exists():
-        raise Fallo("instalar se ejecuta desde el repositorio (Plantilla/motor/mapa.py), no desde un mapa instalado")
-    raiz = Path(proyecto).resolve()
-    if not raiz.is_dir():
-        raise Fallo("No existe la carpeta del proyecto: %s" % raiz)
-    destino = (raiz / carpeta).resolve()
-    if raiz not in destino.parents:
-        raise Fallo("--carpeta debe quedar dentro del proyecto: %s" % carpeta)
-    if destino.exists() and not destino.is_dir():
-        raise Fallo("%s existe y no es una carpeta" % destino)
-    nuevo = not (destino / "motor" / "mapa.json").exists()
-    if nuevo and destino.exists() and any(destino.iterdir()):
-        raise Fallo("%s no está vacía y no es un mapa (sin motor/mapa.json); no se toca nada" % destino)
-    if not nuevo:
-        leer_config(destino)
-
-    copias = []
-    for rel in MOTOR + PROPIOS + (EJEMPLOS if nuevo else ()):
-        origen, final = AQUI / rel, destino / rel
-        if not origen.is_file():
-            raise Fallo("Plantilla incompleta: falta %s" % origen)
-        if destino not in final.resolve().parents:
-            raise Fallo("%s es un enlace que sale del mapa; no se toca nada" % final)
-        if rel in MOTOR or not os.path.lexists(str(final)):
-            copias.append((final, origen.read_bytes()))
-
-    destino.mkdir(parents=True, exist_ok=True)
-    if nuevo:  # primero: si algo falla a medias, reinstalar sigue reconociendo el mapa
-        config = {"proyecto": raiz.name, "raiz": Path(os.path.relpath(str(raiz), str(destino))).as_posix(),
-                  "tokens": None, "ignorar": [], "solo_lectura": True}
-        escribir(destino / "motor" / "mapa.json", a_json(config))
-    for final, datos in copias:
-        if final.is_file() and final.read_bytes() == datos:
-            continue
-        final.parent.mkdir(parents=True, exist_ok=True)
-        final.write_bytes(datos)
-    print("%s en %s" % ("Instalado" if nuevo else "Motor actualizado", destino))
-    return actualizar(destino)
-
-
-def main(argv=None):
-    for salida in (sys.stdout, sys.stderr):
-        if hasattr(salida, "reconfigure"):
-            salida.reconfigure(errors="replace")
-    parser = argparse.ArgumentParser(description="Mapa visual: instalación y mantenimiento")
-    sub = parser.add_subparsers(dest="cmd")
-    p = sub.add_parser("instalar", help="instala o actualiza el motor en un proyecto")
-    p.add_argument("ruta")
-    p.add_argument("--carpeta", default="Map_editor")
-    comandos = {"actualizar": actualizar, "validar": validar, "cambios": cambios,
-                "revisado": revisado, "abrir": abrir, "bd": bd,
-                "paridad": paridad, "paridad-back": paridad_back,
-                "duplicados": duplicados, "css-muerto": css_muerto,
-                "disco": disco, "capas": capas}
-    for nombre in comandos:
-        sub.add_parser(nombre)
-    p_ver = sub.add_parser("verificar", help="ejecuta builds de front, go test (incl. replace), actualizar y validar")
-    p_ver.add_argument("--solo-back", action="store_true", help="omite npm run build del front")
-    p_ind = sub.add_parser("indice", help="consulta rutas de front, back y esquemas SQL")
-    p_ind.add_argument("filtro", nargs="?", default=None, help="texto para filtrar rutas, archivos o funciones")
-    p_usos = sub.add_parser("usos", help="muestra dónde se importa un componente compartido o tag crudo")
-    p_usos.add_argument("componente", help="nombre o parte de la ruta del componente (ej. dialog, label)")
-    p_aud = sub.add_parser("auditar", help="audita Markdown, estructura, secretos y referencias obsoletas")
-    p_aud.add_argument("--estricto", action="store_true", help="falla con código 1 si hay avisos además de errores")
-    p_prop = sub.add_parser("proporciones", help="audita proporciones de zonas y desbordes responsive en varias resoluciones")
-    p_prop.add_argument("ruta", nargs="?", default="/", help="ruta relativa sobre url_app (ej. /siigo/)")
-    p_prop.add_argument("--url", default=None, help="URL completa a auditar en lugar de url_app")
-    p_prop.add_argument("--resoluciones", default=None, help="lista ANCHOxALTO separada por comas (ej. 375x812,1280x720)")
-    p_prop.add_argument("--espera", type=float, default=1.2, help="segundos de espera tras cargar la página")
-    p_prop.add_argument("--json", action="store_true", dest="como_json", help="imprime salida en JSON")
-    p_prop.add_argument("--estricto", action="store_true", help="falla con código 1 si detecta overflowX o desbordes")
-    args = parser.parse_args(argv)
-    try:
-        if args.cmd == "instalar":
-            return instalar(args.ruta, args.carpeta)
-        if args.cmd == "verificar":
-            return verificar(AQUI, solo_back=args.solo_back)
-        if args.cmd == "indice":
-            return indice(AQUI, args.filtro)
-        if args.cmd == "usos":
-            return usos(AQUI, args.componente)
-        if args.cmd == "auditar":
-            return auditar(AQUI, estricto=args.estricto)
-        if args.cmd == "proporciones":
-            return proporciones(
-                AQUI,
-                ruta=args.ruta,
-                url=args.url,
-                resoluciones=args.resoluciones,
-                como_json=args.como_json,
-                estricto=args.estricto,
-                espera=args.espera,
-            )
-        if args.cmd:
-            return comandos[args.cmd](AQUI)
-        return max([actualizar(AQUI), validar(AQUI), cambios(AQUI)])
-    except (Fallo, OSError) as e:
-        print("ERROR: %s" % e, file=sys.stderr)
-        return 2
-
-
-if __name__ == "__main__":
-    sys.exit(main())

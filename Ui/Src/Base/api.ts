@@ -7,6 +7,7 @@ import type {
   HerramientaMcp,
   MarcadorInspectorVivo,
   MotorMcp,
+  MundoDecision,
   MundoResumen,
   ReferenteArquitectura,
   ReferenteWeb,
@@ -798,5 +799,23 @@ export function eliminarRegistroMundo(
   return llamarApi<{ ok: boolean; id?: number }>(
     `/api/mundo/${encodeURIComponent(tipo)}/${id}${consultaProyecto(proyecto)}`,
     { method: "DELETE" }
+  );
+}
+
+export function registrarDecisionMundo(entrada: {
+  proyecto?: string;
+  regla_id?: string;
+  titulo?: string;
+  decision: string;
+}): Promise<ResultadoApi<{ ok: boolean; decision: MundoDecision }>> {
+  return enviarJson<{ ok: boolean; decision: MundoDecision }>(
+    "/api/mundo/decisiones",
+    {
+      ...(entrada.proyecto ? { proyecto: entrada.proyecto } : {}),
+      ...(entrada.regla_id ? { regla_id: entrada.regla_id } : {}),
+      ...(entrada.titulo ? { titulo: entrada.titulo } : {}),
+      decision: entrada.decision,
+    },
+    "POST"
   );
 }

@@ -99,11 +99,6 @@
   border-color: color-mix(in srgb, var(--color-azul-lavanda) 40%, transparent);
 }
 
-.aviso-exito {
-  background: color-mix(in srgb, var(--color-ok-menta) 12%, transparent);
-  border-color: color-mix(in srgb, var(--color-ok-menta) 45%, transparent);
-}
-
 .aviso-alerta {
   background: color-mix(in srgb, var(--color-aviso-dorado) 14%, transparent);
   border-color: color-mix(in srgb, var(--color-aviso-dorado) 55%, transparent);

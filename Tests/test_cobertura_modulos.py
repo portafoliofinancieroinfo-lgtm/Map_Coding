@@ -249,6 +249,24 @@ def test_auditor_ui_externa_prefijos_dinamicos_y_css_muerto(tmp_path: Path) -> N
     assert "pieza-c-acento" not in detalle
     assert "aviso-exito" not in detalle
 
+
+def test_auditor_ui_externa_ignora_route_tanstack_router(tmp_path: Path) -> None:
+    """Verifica que export const Route = createFileRoute/createRootRoute no cuente como componente duplicado."""
+    (tmp_path / "__root.tsx").write_text(
+        "export const Route = createRootRoute({ component: Raiz })\nfunction Raiz() { return <div /> }\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "a.tsx").write_text(
+        "export const Route = createFileRoute('/a')({ component: A })\nfunction A() { return <div /> }\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "b.tsx").write_text(
+        "export const Route = createFileRoute('/b')({ component: B })\nfunction B() { return <div /> }\n",
+        encoding="utf-8",
+    )
+    checks = {c["nombre"]: c for c in auditor_ui_externa.auditar_ui_proyecto(tmp_path)}
+    assert checks["ui_duplicados_jsx"]["ok"] is True
+
 def test_servidor_mcp_despacho_y_stdio(monkeypatch, tmp_path: Path) -> None:
     """Cubre despacho JSON-RPC, ejecutores locales, errores y bucle stdio MCP."""
     db_tmp = tmp_path / "mcp.db"

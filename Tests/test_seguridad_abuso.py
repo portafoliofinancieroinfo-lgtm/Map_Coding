@@ -578,3 +578,24 @@ def test_http_traversal_estaticos_ui_dist_y_loopback_servidor(tmp_path: Path) ->
 
     # Verificar que base_datos sigue funcionando aislada sin tocar Datos/
     assert base_datos.obtener_conexion is not None
+
+
+def test_enrutador_rechaza_host_ajeno_con_400() -> None:
+    """Prueba directa: Enrutador rechaza cabeceras Host ajenas a loopback con HTTP 400."""
+    r = Enrutador()
+
+    @r.ruta("GET", "/ping")
+    def _ping() -> dict[str, bool]:
+        return {"ok": True}
+
+    assert r.despachar(Peticion("GET", "/ping", cabeceras={"Host": "127.0.0.1:8765"})).estado == 200
+
+    for host_ajeno in (
+        "ajeno.example",
+        "atacante.local:8765",
+        "10.0.0.5:8765",
+        "127.0.0.1:8765@ajeno.example",
+    ):
+        resp = r.despachar(Peticion("GET", "/ping", cabeceras={"Host": host_ajeno}))
+        assert resp.estado == 400
+        assert resp.cabeceras["X-Content-Type-Options"] == "nosniff"

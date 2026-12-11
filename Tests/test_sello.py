@@ -368,3 +368,77 @@ def test_exoneracion_de_piso_exige_motivo_explicito(tmp_path: Path) -> None:
     assert "A04" not in _ids_hallazgos(largo)
     assert {e["id"]: e["motivo_exoneracion"] for e in largo["exonerados"]}["P01"] == motivo
     assert largo["puntaje"] > base["puntaje"]
+
+
+def test_papel_a4_no_se_interpreta_como_regla_sello() -> None:
+    from Modulos.Auditoria.sello import extraer_exoneraciones_desde_decisiones, extraer_reglas_sello_texto
+
+    assert extraer_reglas_sello_texto("Impresion en Papel A4 para reportes") == []
+    assert extraer_reglas_sello_texto("Exonerar P99 por regla inexistente") == []
+    assert extraer_reglas_sello_texto("Exonerar A04 y P01 en Papel A4") == ["A04", "P01"]
+
+    mapa = extraer_exoneraciones_desde_decisiones(
+        [
+            {"titulo": "Soporte de Papel A4", "decision": "Usar formato A4"},
+            {"titulo": "Exonerar A04 en tabla densa", "decision": "Tabla compacta"},
+        ]
+    )
+    assert list(mapa.keys()) == ["A04"]
+
+
+def test_post_decision_mundo_valida_motivo_piso(tmp_path: Path, monkeypatch) -> None:
+    import pytest
+
+    from Api import servidor
+    from Api.enrutador import ErrorHttp
+
+    db_temporal = tmp_path / "test_decisiones.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    monkeypatch.setattr(rutas, "DATOS", tmp_path / "Datos")
+    base_datos.inicializar_bd(db_temporal)
+
+    with pytest.raises(ErrorHttp) as exc:
+        servidor.registrar_decision_mundo_endpoint(
+            {
+                "proyecto": str(tmp_path),
+                "regla_id": "P01",
+                "decision": "Corto",
+            }
+        )
+    assert exc.value.estado == 400
+
+    res = servidor.registrar_decision_mundo_endpoint(
+        {
+            "proyecto": str(tmp_path),
+            "regla_id": "P01",
+            "decision": "Paleta heredada de cliente corporativo sin cambios posibles",
+        }
+    )
+    assert res["ok"] is True
+    assert res["decision"]["titulo"] == "Exonerar P01"
+
+    sello_res = servidor.ejecutar_auditoria_sello({"ruta_app": str(tmp_path)})
+    assert "exonerados" in sello_res
+
+
+def test_catalogo_incluye_catalogo_docs_y_app_ligera(tmp_path: Path, monkeypatch) -> None:
+    from Modulos.Codigo import referentes_arquitectura
+
+    db_temporal = tmp_path / "test_cat.db"
+    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
+    monkeypatch.setattr(rutas, "DATOS", tmp_path / "Datos")
+    base_datos.inicializar_bd(db_temporal)
+
+    lista = referentes_arquitectura.listar_referentes_arquitectura()
+    patrones = {item["patron"] for item in lista}
+    assert "catalogo_docs" in patrones
+    assert "app_ligera" in patrones
+
+    diag_docs = referentes_arquitectura.diagnosticar_estructura_proyecto(
+        str(tmp_path), patron_objetivo="catalogo_docs"
+    )
+    assert diag_docs["patron_objetivo"] == "catalogo_docs"
+    diag_ligera = referentes_arquitectura.diagnosticar_estructura_proyecto(
+        str(tmp_path), patron_objetivo="app_ligera"
+    )
+    assert diag_ligera["patron_objetivo"] == "app_ligera"

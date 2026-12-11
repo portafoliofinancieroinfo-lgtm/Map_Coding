@@ -20,6 +20,7 @@ _CARPETAS_IGNORADAS = {
     "__pycache__",
     "dist",
     "build",
+    "galeria",
     ".pytest_cache",
     ".next",
     ".turbo",
@@ -272,14 +273,28 @@ _VIEWPORTS_RENDER = ((375, 812), (768, 1024), (1280, 800), (1920, 1080))
 
 
 def _iterar_archivos_proyecto(raiz: Path) -> list[tuple[Path, str]]:
+    reglas_gitignore = auditor_ui_externa.cargar_reglas_gitignore(raiz)
     archivos: list[tuple[Path, str]] = []
     for carpeta, subcarpetas, nombres in os.walk(raiz):
-        subcarpetas[:] = sorted(d for d in subcarpetas if d not in _CARPETAS_IGNORADAS)
+        sub_filtradas: list[str] = []
+        for d in sorted(subcarpetas):
+            if d in _CARPETAS_IGNORADAS:
+                continue
+            try:
+                rel_dir = (Path(carpeta) / d).relative_to(raiz).as_posix()
+            except ValueError:
+                continue
+            if auditor_ui_externa.es_artefacto_o_ignorado(rel_dir, d, reglas_gitignore):
+                continue
+            sub_filtradas.append(d)
+        subcarpetas[:] = sub_filtradas
         for nombre in sorted(nombres):
             ruta = Path(carpeta) / nombre
             try:
                 rel = ruta.relative_to(raiz).as_posix()
             except ValueError:
+                continue
+            if auditor_ui_externa.es_artefacto_o_ignorado(rel, nombre, reglas_gitignore):
                 continue
             archivos.append((ruta, rel))
     return archivos
@@ -321,6 +336,8 @@ def _hallazgo(regla_id: str, ocurrencias: int, evidencia: list[str]) -> dict[str
     regla = _REGLAS_POR_ID[regla_id]
     return {
         "id": regla_id,
+        "regla_id": regla_id,
+        "titulo": regla["descripcion"],
         "nivel": regla["nivel"],
         "peso": regla["peso"],
         "modo": regla["modo"],
@@ -642,6 +659,39 @@ def _detectar_a04(archivos_css: list[tuple[str, str]]) -> list[str]:
 
 
 MOTIVO_MIN_PISO = 20  # caracteres: una regla de piso solo se exonera con una razon real, no con "ok"
+_RE_REGLA_SELLO = re.compile(r"\b([PRA]\d{2})\b")
+
+
+def extraer_reglas_sello_texto(texto: str) -> list[str]:
+    """Extrae codigos de regla validos (P01..P09, R01..R11, A01..A04) evitando falsos positivos como 'Papel A4'."""
+    encontradas: list[str] = []
+    vistas: set[str] = set()
+    for codigo in _RE_REGLA_SELLO.findall((texto or "").upper()):
+        if codigo in _REGLAS_POR_ID and codigo not in vistas:
+            vistas.add(codigo)
+            encontradas.append(codigo)
+    return encontradas
+
+
+def extraer_exoneraciones_desde_decisiones(items: list[dict[str, Any]]) -> dict[str, str]:
+    """Construye mapa {regla_id: motivo} validando contra el catalogo real de reglas del Sello."""
+    exoneradas: dict[str, str] = {}
+    for item in items:
+        titulo = str(item.get("titulo") or "")
+        motivo = str(item.get("decision") or titulo).strip()
+        for regla_id in extraer_reglas_sello_texto(titulo):
+            exoneradas.setdefault(regla_id, motivo)
+    return exoneradas
+
+
+def validar_motivo_exoneracion_reglas(titulo: str, motivo: str) -> None:
+    """Exige motivo >= MOTIVO_MIN_PISO si el titulo referencia alguna regla de nivel piso."""
+    reglas = extraer_reglas_sello_texto(titulo)
+    piso_ids = [rid for rid in reglas if _REGLAS_POR_ID[rid]["nivel"] == "piso"]
+    if piso_ids and len((motivo or "").strip()) < MOTIVO_MIN_PISO:
+        raise ValueError(
+            f"Exonerar regla(s) de piso ({', '.join(piso_ids)}) exige motivo de al menos {MOTIVO_MIN_PISO} caracteres."
+        )
 
 
 def _exonera(h: dict[str, Any], ex_map: dict[str, str]) -> bool:
@@ -706,19 +756,30 @@ def evaluar_sello(ruta_proyecto: str | Path, exoneradas: dict[str, str] | None =
     hallazgos = [_hallazgo(rid, len(ev), ev) for rid, ev in detectores.items() if ev]
     puntaje, activos, exonerados = _calcular_puntaje(hallazgos, exoneradas)
 
+    resumen_niveles = {
+        "piso": sum(1 for h in activos if h["nivel"] == "piso"),
+        "reflejo": sum(1 for h in activos if h["nivel"] == "reflejo"),
+        "acabado": sum(1 for h in activos if h["nivel"] == "acabado"),
+    }
+    if resumen_niveles["piso"] > 0:
+        nivel_global = "piso"
+    elif resumen_niveles["reflejo"] > 0:
+        nivel_global = "reflejo"
+    elif resumen_niveles["acabado"] > 0:
+        nivel_global = "acabado"
+    else:
+        nivel_global = "aprobado"
+
     return {
         "ok": puntaje >= 75 and not any(h["nivel"] == "piso" for h in activos),
+        "nivel": nivel_global,
         "ruta_proyecto": str(raiz),
         "puntaje": puntaje,
         "hallazgos": activos,
         "exonerados": exonerados,
         "pendientes_ia": [_REGLAS_POR_ID["P09"]],
         "pendientes_render": [_REGLAS_POR_ID["R09"], _REGLAS_POR_ID["R10"]],
-        "resumen_niveles": {
-            "piso": sum(1 for h in activos if h["nivel"] == "piso"),
-            "reflejo": sum(1 for h in activos if h["nivel"] == "reflejo"),
-            "acabado": sum(1 for h in activos if h["nivel"] == "acabado"),
-        },
+        "resumen_niveles": resumen_niveles,
     }
 
 

@@ -14,6 +14,7 @@ import {
   proponerFrontendsInteractivos,
 } from "../../Base/api";
 import { Avanzado, Aviso } from "../../Base/componentes";
+import { SelloExoneracion } from "../../Base/SelloExoneracion";
 import type {
   ContextoAppDiseno,
   EjeAlcanceProyecto,
@@ -34,6 +35,8 @@ const PATRONES_OBJETIVO: Array<{ id: string; etiqueta: string }> = [
   { id: "fsd", etiqueta: "Feature-Sliced Design (FSD)" },
   { id: "hexagonal", etiqueta: "Hexagonal / Ports & Adapters" },
   { id: "capas_clasicas", etiqueta: "Capas Clásicas" },
+  { id: "catalogo_docs", etiqueta: "Catálogo Documental (Docs-first)" },
+  { id: "app_ligera", etiqueta: "App Ligera" },
 ];
 
 const CONTEXTOS_DISENO: Array<{ id: ContextoAppDiseno; etiqueta: string }> = [
@@ -103,6 +106,18 @@ export function Analisis({
       }
     } finally {
       setEligiendoCarpeta(false);
+    }
+  }
+
+  async function recargarEvaluacion() {
+    const res = await obtenerPuntajeProyecto({
+      ruta_app: rutaApp.trim() || undefined,
+      patron_objetivo: patronObjetivo,
+      contexto_app: contextoApp,
+      alcance,
+    });
+    if (res.ok) {
+      setResultado(res.datos);
     }
   }
 
@@ -692,6 +707,11 @@ export function Analisis({
                           {h.como_arreglar && (
                             <p className="sello-arreglar">{h.como_arreglar}</p>
                           )}
+                          <SelloExoneracion
+                            hallazgo={h}
+                            proyecto={rutaApp.trim() || undefined}
+                            onExonerado={() => void recargarEvaluacion()}
+                          />
                         </div>
                       ))}
                     </div>
