@@ -89,7 +89,7 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
         return;
       }
       setCatalogoVivo(res.datos);
-      alCambiarProyecto?.(res.datos.ruta_app || "Map_Studio");
+      alCambiarProyecto?.(res.datos.ruta_app || "Map_Coding");
     } finally {
       setCargandoCatalogo(false);
     }
@@ -114,9 +114,9 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
         return;
       }
       setCatalogoVivo(res.datos);
-      alCambiarProyecto?.(res.datos.ruta_app || "Map_Studio");
+      alCambiarProyecto?.(res.datos.ruta_app || "Map_Coding");
       setAvisoCatalogo(
-        `Catalogo sincronizado (${res.datos.resumen.total} pieza(s) en ${res.datos.ruta_app || "Map_Studio"}).`
+        `Catalogo sincronizado (${res.datos.resumen.total} pieza(s) en ${res.datos.ruta_app || "Map_Coding"}).`
       );
     } finally {
       setSincronizandoCatalogo(false);
@@ -140,7 +140,7 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
         resumen: res.datos.resumen,
         piezas: res.datos.piezas,
       });
-      alCambiarProyecto?.(res.datos.ruta_app || "Map_Studio");
+      alCambiarProyecto?.(res.datos.ruta_app || "Map_Coding");
       const totalHallazgos = res.datos.errores.length + res.datos.avisos.length;
       setAvisoCatalogo(
         totalHallazgos === 0
@@ -275,13 +275,13 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
           }}
         >
           <label className="campo-grupo" style={{ flex: "1 1 260px", margin: 0 }}>
-            <span className="campo-etiqueta">ruta_app (opcional, vacio = Map_Studio)</span>
+            <span className="campo-etiqueta">ruta_app (opcional, vacio = Map_Coding)</span>
             <input
               type="text"
               className="campo-entrada"
               value={rutaAppCatalogo}
               onChange={(e) => setRutaAppCatalogo(e.target.value)}
-              placeholder="Vacio = Map_Studio (ej. C:\Proyectos\MiApp)"
+              placeholder="Vacio = Map_Coding (ej. C:\Proyectos\MiApp)"
             />
           </label>
 

@@ -15,7 +15,7 @@ from Modulos.Auditoria import auditor_ui_externa, deriva_egm
 
 CARPETAS_PROHIBIDAS = {"utils", "helpers", "common", "misc"}
 _IGNORAR = {".venv", "node_modules", "__pycache__", ".git", "dist", ".pytest_cache"}
-_ENV_ANIDADA = "MAP_STUDIO_AUDITORIA_ANIDADA"
+_ENV_ANIDADA = "MAP_CODING_AUDITORIA_ANIDADA"
 TIMEOUT_PYTEST = 60
 TIMEOUT_UI = 90
 MAX_VISTAS_NAV = 7
@@ -269,7 +269,7 @@ def ejecutar_auto_auditoria(
     incluir_ui_profunda: bool = False,
     url_app: str | None = None,
 ) -> dict[str, Any]:
-    """Ejecuta los checks sobre Map_Studio o sobre un proyecto externo y devuelve {ok, puntaje, checks, resumen_ia, timestamp}."""
+    """Ejecuta los checks sobre Map_Coding o sobre un proyecto externo y devuelve {ok, puntaje, checks, resumen_ia, timestamp}."""
     _ = analizar_con_ia
     ruta_limpia = (ruta_app or "").strip()
     if ruta_limpia:

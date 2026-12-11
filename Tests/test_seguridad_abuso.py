@@ -546,7 +546,7 @@ def test_http_traversal_estaticos_ui_dist_y_loopback_servidor(tmp_path: Path) ->
     dist.mkdir()
     (dist / "index.html").write_text("<html>OK</html>", encoding="utf-8")
     (dist / ".env").write_text("SECRET=1", encoding="utf-8")
-    (dist / "map_studio.db").write_text("sqlite", encoding="utf-8")
+    (dist / "map_coding.db").write_text("sqlite", encoding="utf-8")
     (tmp_path / "secreto.txt").write_text("CONFIDENCIAL", encoding="utf-8")
 
     r = Enrutador()
@@ -559,7 +559,7 @@ def test_http_traversal_estaticos_ui_dist_y_loopback_servidor(tmp_path: Path) ->
         "/sub/../../secreto.txt",
         "/.env",
         "/.git/config",
-        "/map_studio.db",
+        "/map_coding.db",
         "/index.html::$DATA",
         "/C:/Windows/win.ini",
     ):

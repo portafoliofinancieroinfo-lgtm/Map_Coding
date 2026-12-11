@@ -7,7 +7,7 @@ Guia paso a paso para verificar manualmente el modo **Visor sin IA**, la conexio
 ## Prerrequisitos
 
 - Entorno Python configurado en `.venv\` y dependencias UI instaladas en `Ui/`.
-- Un proyecto frontend/React local de prueba (por ejemplo el propio `c:\Proyectos\Map_Studio\Ui` o un proyecto externo) para evaluar el Sello y probar `Mundo`.
+- Un proyecto frontend/React local de prueba (por ejemplo el propio `c:\Proyectos\Map_Coding\Ui` o un proyecto externo) para evaluar el Sello y probar `Mundo`.
 
 ---
 
@@ -37,9 +37,9 @@ Guia paso a paso para verificar manualmente el modo **Visor sin IA**, la conexio
 ## Parte 2: Conexion MCP desde Claude / Antigravity
 
 1. Obtencion de configuracion (opcional): si necesitas el bloque JSON listo para tu cliente, el servidor MCP expone la herramienta `obtener_config_mcp_clientes` o puedes registrar manualmente:
-   - **Comando:** `c:\Proyectos\Map_Studio\.venv\Scripts\python.exe`
+   - **Comando:** `c:\Proyectos\Map_Coding\.venv\Scripts\python.exe`
    - **Argumentos:** `["-m", "Api.mcp_stdio"]`
-   - **Directorio de trabajo:** `c:\Proyectos\Map_Studio`
+   - **Directorio de trabajo:** `c:\Proyectos\Map_Coding`
 2. Conecta el cliente MCP (Claude Code, Claude Desktop o Antigravity) para que lance `.venv\Scripts\python.exe -m Api.mcp_stdio`.
 3. Verifica en la UI (sin reiniciar `Api.servidor`):
    - `GET /api/ia/estado` pasa a devolver `conectada: true` con el nombre del cliente registrado en `sesiones_ia`.

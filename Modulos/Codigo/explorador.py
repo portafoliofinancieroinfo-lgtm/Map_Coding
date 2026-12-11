@@ -73,7 +73,7 @@ def _validar_ruta_relativa(
     rel = (ruta_relativa or "").strip()
     if not rel:
         raise ValueError("Debes indicar una ruta relativa.")
-    if "\x00" in rel or rel.startswith(("/", "\\")):
+    if "\x00" in rel or rel.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", rel):
         raise ValueError("Ruta relativa no permitida.")
 
     ruta_rel = Path(rel)

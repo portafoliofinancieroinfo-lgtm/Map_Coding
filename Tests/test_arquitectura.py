@@ -1,4 +1,4 @@
-"""Pruebas de fronteras arquitectonicas y convenciones de Map_Studio."""
+"""Pruebas de fronteras arquitectonicas y convenciones de Map_Coding."""
 
 import ast
 from pathlib import Path

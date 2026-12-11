@@ -275,7 +275,7 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
       <Paso
         numero={1}
         titulo="Conectar app local en vivo"
-        ayuda="Abre tu app local a través del proxy de Map_Studio para inspeccionar elementos y previsualizar cambios en tiempo real."
+        ayuda="Abre tu app local a través del proxy de Map_Coding para inspeccionar elementos y previsualizar cambios en tiempo real."
       >
         <form
           onSubmit={(e) => void manejarConectarApp(e)}

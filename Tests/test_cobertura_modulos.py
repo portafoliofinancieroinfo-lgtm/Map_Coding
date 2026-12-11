@@ -176,11 +176,11 @@ def test_auditor_ramas_y_errores(monkeypatch, tmp_path: Path) -> None:
     ok_os, msg_os = auditor._correr(["cmd"], tmp_path, 5)
     assert ok_os is False and "No se pudo ejecutar" in msg_os
 
-    monkeypatch.setenv("MAP_STUDIO_AUDITORIA_ANIDADA", "1")
+    monkeypatch.setenv("MAP_CODING_AUDITORIA_ANIDADA", "1")
     ok_anid, msg_anid = auditor._check_pytest()
     assert ok_anid is True and "Omitido" in msg_anid
 
-    monkeypatch.delenv("MAP_STUDIO_AUDITORIA_ANIDADA", raising=False)
+    monkeypatch.delenv("MAP_CODING_AUDITORIA_ANIDADA", raising=False)
     monkeypatch.setattr(auditor, "_correr", lambda *a, **kw: (False, "linea 1\n1 failed"))
     ok_fail, msg_fail = auditor._check_pytest()
     assert ok_fail is False and "1 failed" in msg_fail
@@ -449,4 +449,31 @@ def test_ingestor_referentes_mockeado(monkeypatch, tmp_path: Path) -> None:
         ingestor.extraer_y_guardar_template("", db_path=db_tmp)
     with pytest.raises(ValueError):
         ingestor.extraer_y_guardar_template("ftp://mal.com", db_path=db_tmp)
+
+
+def test_migrar_bd_legado_con_wal(tmp_path: Path) -> None:
+    """Migra map_studio.db (y sus auxiliares WAL/SHM) a map_coding.db si no existe."""
+    import sqlite3
+    from Backend import base_datos
+
+    legado = tmp_path / "map_studio.db"
+    conn = sqlite3.connect(legado)
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("CREATE TABLE demo (id INTEGER PRIMARY KEY, valor TEXT);")
+    conn.execute("INSERT INTO demo (valor) VALUES ('persistido');")
+    conn.commit()
+    conn.close()
+    (tmp_path / "map_studio.db-wal").write_bytes(b"")
+    (tmp_path / "map_studio.db-shm").write_bytes(b"")
+
+    destino = tmp_path / "map_coding.db"
+    base_datos.inicializar_bd(destino)
+
+    assert destino.exists()
+    assert not legado.exists()
+    assert not (tmp_path / "map_studio.db-wal").exists()
+    assert not (tmp_path / "map_studio.db-shm").exists()
+    with base_datos.obtener_conexion(destino) as conn_nueva:
+        fila = conn_nueva.execute("SELECT valor FROM demo").fetchone()
+        assert fila is not None and fila["valor"] == "persistido"
 

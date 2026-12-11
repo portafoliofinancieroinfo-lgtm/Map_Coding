@@ -7,7 +7,7 @@ Capa base de infraestructura compartida de `Map_Coding`: conexión e inicializac
 - **Base del flujo unidireccional:** `Api/ -> Modulos/ -> Backend/`.
 - **Aislamiento estricto:** `Backend/` utiliza exclusivamente la librería estándar de Python; **nunca** importa desde `Modulos/`, `Api/` ni `Ui/`.
 - **Punto compartido sin acoplar dominios:** concentra las primitivas comunes (SQLite, rutas, colores, formatos y validación) para que los paquetes de `Modulos/*` mantengan cero imports cruzados entre sí.
-- **Confinamiento de datos:** toda base de datos (`Datos/map_studio.db`), caché y captura reside dentro de `Datos/`, nunca fuera de esa carpeta.
+- **Confinamiento de datos:** toda base de datos (`Datos/map_coding.db`), caché y captura reside dentro de `Datos/`, nunca fuera de esa carpeta.
 
 ## Inventario de archivos
 

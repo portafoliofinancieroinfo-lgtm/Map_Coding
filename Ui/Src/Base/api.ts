@@ -129,7 +129,7 @@ export async function obtenerSalud(): Promise<SaludServidor> {
   if (resultado.ok) return { ...resultado.datos, modo_offline: false };
   return {
     estado: "offline",
-    servicio: "Map_Studio",
+    servicio: "Map_Coding",
     modo_offline: true,
   };
 }

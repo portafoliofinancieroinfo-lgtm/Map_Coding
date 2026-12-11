@@ -4,7 +4,7 @@ Suite automatizada de pruebas unitarias, de integracion HTTP en proceso, de segu
 
 ## Fronteras y reglas (`AGENTS.md`)
 
-- **Aislamiento total de datos reales:** tal como establece `conftest.py`, ninguna prueba debe tocar `Datos/map_studio.db` ni lanzar subprocesos recursivos de `pytest`; el estado SQLite de cada test se aisla en rutas temporales (`tmp_path` + `monkeypatch`).
+- **Aislamiento total de datos reales:** tal como establece `conftest.py`, ninguna prueba debe tocar `Datos/map_coding.db` ni lanzar subprocesos recursivos de `pytest`; el estado SQLite de cada test se aisla en rutas temporales (`tmp_path` + `monkeypatch`).
 - **Guardian de fronteras:** `test_arquitectura.py` hace cumplir automaticamente el aislamiento de `Backend/`, cero imports cruzados entre `Modulos/*`, el desacoplamiento `Ui/Src/Base/` -> `Ui/Src/Modulos/`, la prohibicion de carpetas genericas (`utils`, `helpers`, `common`, `misc`) y los checks estaticos de UI.
 - **Convenciones:** archivos y funciones de prueba en espanol sin tildes (`test_*.py`), verificados tambien por `ruff`.
 
@@ -12,7 +12,7 @@ Suite automatizada de pruebas unitarias, de integracion HTTP en proceso, de segu
 
 ### Configuracion base
 - `__init__.py` — Marcador del paquete de pruebas automatizadas.
-- `conftest.py` — Fixtures compartidas y salvaguardas para aislar SQLite temporalmente sin modificar `Datos/map_studio.db`.
+- `conftest.py` — Fixtures compartidas y salvaguardas para aislar SQLite temporalmente sin modificar `Datos/map_coding.db`.
 
 ### Suites de prueba (`test_*.py`)
 - `test_api.py` — Pruebas integrales de los endpoints HTTP de `Api/servidor.py` ejecutadas en memoria sobre `Enrutador` (salud, referentes, templates, tokens, codigo, mapa, auditoria, `cohesion_y_poda`, Examen PISA y exportaciones).

@@ -1,4 +1,4 @@
-"""Fuente unica de rutas del proyecto Map_Studio."""
+"""Fuente unica de rutas del proyecto Map_Coding."""
 
 from pathlib import Path
 
@@ -7,7 +7,7 @@ DATOS = RAIZ / "Datos"
 EXPORTACIONES = DATOS / "Exportaciones"
 REFERENTES_CACHE = DATOS / "ReferentesCache"
 CAPTURAS_REFERENTES = DATOS / "CapturasReferentes"
-DB_PATH = DATOS / "map_studio.db"
+DB_PATH = DATOS / "map_coding.db"
 ESQUEMA_PATH = RAIZ / "Backend" / "esquema.sql"
 
 

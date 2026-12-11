@@ -1,5 +1,5 @@
-// Lanzador de Map_Studio. Compilar con:
-//   %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:"Abrir Map_Studio.exe" /reference:System.Windows.Forms.dll Abrir_Map_Studio.cs
+// Lanzador de Map_Coding. Compilar con:
+//   %WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:"Abrir Map_Coding.exe" /reference:System.Windows.Forms.dll Abrir_Map_Coding.cs
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -7,7 +7,7 @@ using System.Net;
 using System.Threading;
 using System.Windows.Forms;
 
-internal static class MapStudioLauncher
+internal static class MapCodingLauncher
 {
     private const string UrlBase = "http://127.0.0.1:8765";
     private const string UrlSalud = UrlBase + "/api/salud";
@@ -21,7 +21,7 @@ internal static class MapStudioLauncher
         string python = Path.Combine(raiz, ".venv", "Scripts", "python.exe");
         if (!File.Exists(python))
         {
-            MessageBox.Show("No se encontro el entorno Python en:\n" + python, "Map_Studio",
+            MessageBox.Show("No se encontro el entorno Python en:\n" + python, "Map_Coding",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
@@ -31,7 +31,7 @@ internal static class MapStudioLauncher
             Process.Start(new ProcessStartInfo
             {
                 FileName = python,
-                Arguments = "-m uvicorn Api.servidor:app --host 127.0.0.1 --port 8765",
+                Arguments = "-m Api.servidor",
                 WorkingDirectory = raiz,
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -39,8 +39,8 @@ internal static class MapStudioLauncher
             for (int i = 0; i < 60 && !EstaActivo(); i++) Thread.Sleep(500);
             if (!EstaActivo())
             {
-                MessageBox.Show("El servidor de Map_Studio tardo demasiado en iniciar en " + UrlBase,
-                    "Map_Studio", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("El servidor de Map_Coding tardo demasiado en iniciar en " + UrlBase,
+                    "Map_Coding", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
         }

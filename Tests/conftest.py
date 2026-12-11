@@ -1,4 +1,4 @@
-"""Fixtures comunes: las pruebas nunca deben tocar Datos/map_studio.db ni correr pytest recursivo."""
+"""Fixtures comunes: las pruebas nunca deben tocar Datos/map_coding.db ni correr pytest recursivo."""
 
 from pathlib import Path
 import pytest
@@ -6,7 +6,7 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _evitar_pytest_recursivo(monkeypatch):
-    monkeypatch.setenv("MAP_STUDIO_AUDITORIA_ANIDADA", "1")
+    monkeypatch.setenv("MAP_CODING_AUDITORIA_ANIDADA", "1")
 
 
 @pytest.fixture(autouse=True)

@@ -148,7 +148,7 @@ export function ExploradorCodigoPanel() {
       <Paso
         numero={1}
         titulo="Explorador de Proyecto (Solo Lectura)"
-        ayuda="Lista archivos de Map_Studio o de cualquier proyecto local y visualiza su código de forma segura."
+        ayuda="Lista archivos de Map_Coding o de cualquier proyecto local y visualiza su código de forma segura."
       >
         <div className="barra-acciones-linea">
           <input
@@ -156,7 +156,7 @@ export function ExploradorCodigoPanel() {
             style={{ flex: 1 }}
             value={rutaExplorar}
             onChange={(e) => setRutaExplorar(e.target.value)}
-            placeholder="Ruta del proyecto (vacío = Map_Studio)"
+            placeholder="Ruta del proyecto (vacío = Map_Coding)"
           />
           <button
             type="button"
@@ -219,7 +219,7 @@ export function ExploradorCodigoPanel() {
       <Paso
         numero={2}
         titulo="Mapa Front ↔ API ↔ Back ↔ SQL"
-        ayuda="Indexa el proyecto seleccionado arriba (o Map_Studio si está vacío) para cruzar llamadas del frontend, endpoints backend y tablas SQL."
+        ayuda="Indexa el proyecto seleccionado arriba (o Map_Coding si está vacío) para cruzar llamadas del frontend, endpoints backend y tablas SQL."
       >
         <form
           className="barra-acciones-linea"

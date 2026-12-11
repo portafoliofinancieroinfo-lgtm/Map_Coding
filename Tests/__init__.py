@@ -1,1 +1,1 @@
-"""Pruebas automatizadas de Map_Studio."""
+"""Pruebas automatizadas de Map_Coding."""

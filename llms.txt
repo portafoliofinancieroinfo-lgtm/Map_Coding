@@ -3,7 +3,7 @@
 > Estudio local autocontenido de documentacion viva, cartografia Front-API-Back-SQL, inspector visual en vivo, catalogo vivo, auditoria UI y evaluacion tipo Examen PISA con seguridad OWASP ASVS.
 
 ## Identidad y stack
-- Backend: Python 3.12 + servidor HTTP stdlib (`Api/servidor.py`, `Api/enrutador.py`) + SQLite WAL (`Datos/map_studio.db`, puerto `127.0.0.1:8765`).
+- Backend: Python 3.12 + servidor HTTP stdlib (`Api/servidor.py`, `Api/enrutador.py`) + SQLite WAL (`Datos/map_coding.db`, puerto `127.0.0.1:8765`).
 - Frontend: React 19 + TypeScript + Vite (`Ui/`).
 - Servidor MCP (stdio): `.venv\Scripts\python.exe -m Api.mcp_stdio` (19 herramientas; cero llamadas a modelos ni claves de API en el backend).
 

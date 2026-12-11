@@ -12,7 +12,7 @@ def test_auditoria_ejecutar_y_mcp(monkeypatch) -> None:
     """Valida /api/auditoria/ejecutar con subprocess mockeado y las herramientas MCP nuevas."""
     from Modulos.Auditoria import auditor
 
-    monkeypatch.delenv("MAP_STUDIO_AUDITORIA_ANIDADA", raising=False)
+    monkeypatch.delenv("MAP_CODING_AUDITORIA_ANIDADA", raising=False)
     llamadas: list[object] = []
 
     def _falso_correr(comando, cwd, timeout, shell=False):

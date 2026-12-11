@@ -102,7 +102,7 @@ _CATALOGO_HERRAMIENTAS_MCP: list[dict[str, Any]] = [
         "nombre": "explorar_proyecto",
         "modulo": "codigo",
         "escritura": False,
-        "descripcion": "Lista carpetas y archivos del proyecto objetivo (o Map_Studio) en solo lectura.",
+        "descripcion": "Lista carpetas y archivos del proyecto objetivo (o Map_Coding) en solo lectura.",
         "parametros": {"ruta_app": "string (opcional)", "profundidad": "integer (1-5)"},
         "inputSchema": {
             "type": "object",
@@ -503,7 +503,7 @@ def actualizar_motor_mcp(motor_id: str, activo: bool) -> dict[str, Any]:
 
 
 def listar_herramientas_mcp() -> list[dict[str, Any]]:
-    """Describe el catalogo de herramientas MCP expuestas por Map_Studio."""
+    """Describe el catalogo de herramientas MCP expuestas por Map_Coding."""
     return [dict(item) for item in _CATALOGO_HERRAMIENTAS_MCP]
 
 

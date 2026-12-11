@@ -164,7 +164,7 @@ def generar_estructura_app(
         raise ValueError("La ruta del proyecto escapa de ruta_destino.")
     if proyecto.exists() and any(proyecto.iterdir()):
         raise ValueError(f"La carpeta ya existe y no esta vacia: {proyecto}")
-    descripcion = (descripcion or "").strip() or "Aplicacion generada con Map_Studio."
+    descripcion = (descripcion or "").strip() or "Aplicacion generada con Map_Coding."
 
     guia = _plantilla_guia(nombre, arquetipo, descripcion)
     modulo = _plantilla_modulo(nombre)

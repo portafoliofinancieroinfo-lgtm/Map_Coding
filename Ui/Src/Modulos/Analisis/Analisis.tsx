@@ -211,7 +211,7 @@ export function Analisis({
                   id="analisis-ruta-app"
                   className="campo-entrada"
                   style={{ flex: 1, minWidth: 240 }}
-                  placeholder="C:\Proyectos\MiAplicacion (vacío = Map_Studio)"
+                  placeholder="C:\Proyectos\MiAplicacion (vacío = Map_Coding)"
                   value={rutaApp}
                   onChange={(e) => setRutaApp(e.target.value)}
                 />

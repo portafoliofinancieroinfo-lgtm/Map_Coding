@@ -233,7 +233,7 @@ def test_referentes_tarjetas_y_templates_multi_framework(tmp_path: Path, monkeyp
         assert r_patch.json()["referente"]["guardado"] is True
         assert r_patch.json()["referente"]["etiquetas"] == ["saas", "bento"]
 
-        assert cliente.get("/api/referentes/capturas/..%2Fmap_studio.db").status_code in (400, 404)
+        assert cliente.get("/api/referentes/capturas/..%2Fmap_coding.db").status_code in (400, 404)
 
         r_ext = cliente.post(
             "/api/templates-extraidos/extraer",

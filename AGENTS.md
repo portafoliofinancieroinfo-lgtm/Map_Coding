@@ -4,7 +4,7 @@ Contrato operativo para agentes de codigo en `Map_Coding` (`c:\Proyectos\Map_Cod
 
 ## Proposito del repositorio
 Pilar de **Documentacion, Front y Back** de la familia Maps (`Map_Coding` + `Map_Chat` + `Map_Marketing`).
-- Backend local: servidor HTTP stdlib + SQLite WAL (`Api/servidor.py`, `Api/enrutador.py`, `Datos/map_studio.db`, puerto `8765`).
+- Backend local: servidor HTTP stdlib + SQLite WAL (`Api/servidor.py`, `Api/enrutador.py`, `Datos/map_coding.db`, puerto `8765`).
 - Servidor MCP por stdio: `.venv\Scripts\python.exe -m Api.mcp_stdio`.
 - Interfaz web: React 19 + TypeScript + Vite en `Ui/`.
 

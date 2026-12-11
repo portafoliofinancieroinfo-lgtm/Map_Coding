@@ -64,19 +64,19 @@ export function AutoAnalisisPanel() {
     <Paso
       numero={1}
       titulo="Modo Automático: Diagnóstico y Alcance de Aplicación"
-      ayuda="Inspecciona este Map_Studio o cualquier repositorio local para detectar su stack, qué piezas faltan, posibles mejoras y un alcance por fases listo para /swarm."
+      ayuda="Inspecciona este Map_Coding o cualquier repositorio local para detectar su stack, qué piezas faltan, posibles mejoras y un alcance por fases listo para /swarm."
     >
       <form className="paso-cuerpo" onSubmit={(e) => void manejarAutoAnalizar(e)}>
         <div className="campo-grupo">
           <label className="campo-etiqueta" htmlFor="auto-ruta">
-            Ruta del proyecto (vacío = analiza este Map_Studio)
+            Ruta del proyecto (vacío = analiza este Map_Coding)
           </label>
           <input
             id="auto-ruta"
             className="campo-entrada"
             value={rutaAuto}
             onChange={(e) => setRutaAuto(e.target.value)}
-            placeholder="Ej. C:\Proyectos\MiApp (dejar vacío para Map_Studio)"
+            placeholder="Ej. C:\Proyectos\MiApp (dejar vacío para Map_Coding)"
           />
         </div>
 

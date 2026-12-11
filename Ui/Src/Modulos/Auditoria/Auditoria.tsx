@@ -110,7 +110,7 @@ export function Auditoria() {
           <div className="auditoria-campos-grid">
             <div className="campo-grupo">
               <label className="campo-etiqueta" htmlFor="audit-ruta-app">
-                Ruta de proyecto (opcional, vacío = Map_Studio)
+                Ruta de proyecto (opcional, vacío = Map_Coding)
               </label>
               <input
                 id="audit-ruta-app"
@@ -280,7 +280,7 @@ export function Auditoria() {
         <Paso
           numero={resultado ? 3 : 2}
           titulo="Auditoría Técnica de UI en Detalle"
-          ayuda={`Proyecto: ${resultadoUi.ruta_app || "Map_Studio"}${resultadoUi.url_app ? ` · URL: ${resultadoUi.url_app}` : ""}${resultadoUi.timestamp ? ` · ${resultadoUi.timestamp}` : ""}`}
+          ayuda={`Proyecto: ${resultadoUi.ruta_app || "Map_Coding"}${resultadoUi.url_app ? ` · URL: ${resultadoUi.url_app}` : ""}${resultadoUi.timestamp ? ` · ${resultadoUi.timestamp}` : ""}`}
         >
           <div className="mapa-resumen-grid">
             <div

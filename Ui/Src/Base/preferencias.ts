@@ -1,7 +1,7 @@
 export type TemaEstudio = "grafito" | "negro" | "esmeralda" | "purpura";
 
-export const CLAVE_TEMA_ESTUDIO = "map_studio_tema";
-export const CLAVE_RUTA_PROYECTO = "map_studio_ruta_proyecto";
+export const CLAVE_TEMA_ESTUDIO = "map_coding_tema";
+export const CLAVE_RUTA_PROYECTO = "map_coding_ruta_proyecto";
 
 const TEMAS_VALIDOS: TemaEstudio[] = ["grafito", "negro", "esmeralda", "purpura"];
 
@@ -48,7 +48,7 @@ export function guardarRutaProyecto(ruta: string): void {
 }
 
 export type ModoRedIA = "local" | "online";
-export const CLAVE_MODO_RED = "map_studio_modo_red";
+export const CLAVE_MODO_RED = "map_coding_modo_red";
 
 export function leerModoRed(): ModoRedIA {
   try {

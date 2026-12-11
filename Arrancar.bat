@@ -17,18 +17,18 @@ set "PY_CMD=.venv\Scripts\python.exe"
 if not exist "%PY_CMD%" set "PY_CMD=python"
 
 echo Iniciando Backend Map_Coding en http://127.0.0.1:8765 ...
-start "Map_Studio_Api" cmd /k ""%PY_CMD%" -m Api.servidor"
+start "Map_Coding_Api" cmd /k ""%PY_CMD%" -m Api.servidor"
 
 if exist "Ui\package.json" if not exist "Ui\node_modules" (
     echo Instalando dependencias de Ui\ ...
     pushd Ui
-    call npm ci
+    call npm.cmd ci
     popd
 )
 
 if exist "Ui\package.json" (
     echo Iniciando Frontend Vite en Ui\ ...
-    start "Map_Studio_Ui" cmd /k "cd /d "%~dp0Ui" && npm run dev"
+    start "Map_Coding_Ui" cmd /k "cd /d "%~dp0Ui" && npm.cmd run dev"
 ) else (
     echo Aviso: No se encontro Ui\package.json. Solo se inicio el backend.
 )
