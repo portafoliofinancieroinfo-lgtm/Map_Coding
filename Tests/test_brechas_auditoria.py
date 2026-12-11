@@ -195,3 +195,33 @@ def test_nuevas_reglas_api_y_auth_en_map_coding() -> None:
 
     assert doc_p["aprobado"] is True
     assert seg_p["aprobado"] is True
+
+
+def test_back_observabilidad_logs_sin_y_con_logger(tmp_path: Path) -> None:
+    srv = tmp_path / "srv.py"
+    srv.write_text("def saludar():\n    print('hola')\n", encoding="utf-8")
+
+    sin_obs = _buscar_pregunta(tmp_path, "back_observabilidad_logs", alcance=["back"])
+    assert sin_obs["aprobado"] is False
+
+    srv.write_text(
+        "import logging\nlogger = logging.getLogger(__name__)\ndef saludar():\n    logger.info('hola')\n",
+        encoding="utf-8",
+    )
+    con_obs = _buscar_pregunta(tmp_path, "back_observabilidad_logs", alcance=["back"])
+    assert con_obs["aprobado"] is True
+
+
+def test_back_cicd_despliegue_sin_y_con_workflow(tmp_path: Path) -> None:
+    (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
+
+    sin_ci = _buscar_pregunta(tmp_path, "back_cicd_despliegue", alcance=["back"])
+    assert sin_ci["aprobado"] is False
+
+    wf_dir = tmp_path / ".github" / "workflows"
+    wf_dir.mkdir(parents=True)
+    (wf_dir / "ci.yml").write_text("name: CI\non: [push]\n", encoding="utf-8")
+
+    con_ci = _buscar_pregunta(tmp_path, "back_cicd_despliegue", alcance=["back"])
+    assert con_ci["aprobado"] is True
+    assert ".github/workflows/ci.yml" in con_ci["evidencia"]

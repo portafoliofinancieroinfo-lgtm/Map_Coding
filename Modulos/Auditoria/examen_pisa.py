@@ -76,6 +76,19 @@ _LOCKFILES_DEPENDENCIAS = {
     "Cargo.lock",
 }
 _RE_ESPECIFICADOR_PIP = re.compile(r"(?:===|==|>=|<=|~=|!=|>|<|@)")
+_RE_OBSERVABILIDAD = re.compile(
+    r"""(?:\blogging\.(?:getLogger|basicConfig|info|warning|error|exception)\b|\bstructlog\b|\bpino\b|\bwinston\b|\blog/slog\b|\bzerolog\b|\bzap\.|tracing::|\bslog\.)"""
+)
+_ARCHIVOS_CICD = {
+    ".gitlab-ci.yml",
+    "Jenkinsfile",
+    "Dockerfile",
+    "docker-compose.yml",
+    "compose.yaml",
+    "Procfile",
+    "fly.toml",
+    "render.yaml",
+}
 
 _RE_SECRETO_HARDCODED = re.compile(
     r"""(?:sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)"""
@@ -678,6 +691,31 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
     )
     indices_ok = (not tiene_bd) or bool(indices_pag_ev)
     dep_ok, dep_msg_ok, dep_msg_fail, dep_ev = _evaluar_dependencias_fijadas(archivos, manifiestos)
+    tiene_back = any(r.suffix.lower() in _EXTENSIONES_BACK and not _es_archivo_test(rel) for r, rel in archivos)
+    obs_ev = (
+        _buscar_patron(
+            archivos,
+            _RE_OBSERVABILIDAD,
+            _EXTENSIONES_BACK | {".ts", ".js"},
+            excluir_tests=True,
+            ignorar_comentarios=True,
+        )
+        if tiene_back
+        else []
+    )
+    obs_ok = (not tiene_back) or bool(obs_ev)
+    cicd_ev = [
+        rel
+        for _, rel in archivos
+        if Path(rel).name in _ARCHIVOS_CICD or rel.startswith(".github/workflows/")
+    ]
+    workflows_dir = raiz / ".github" / "workflows"
+    if not cicd_ev and workflows_dir.is_dir():
+        cicd_ev = [
+            p.relative_to(raiz).as_posix()
+            for p in sorted(workflows_dir.iterdir())
+            if p.is_file() and p.suffix.lower() in {".yml", ".yaml"}
+        ]
 
     return [
         _pregunta(
@@ -759,6 +797,22 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
             dep_msg_ok,
             dep_msg_fail,
             3, dep_ev,
+        ),
+        _pregunta(
+            "back_observabilidad_logs", "back", "back",
+            "El backend usa logging estructurado o logger configurado?",
+            obs_ok,
+            "Logging configurado detectado en backend." if tiene_back else "Sin codigo backend para evaluar observabilidad.",
+            "No se detecto uso de logger configurado (logging, structlog, pino, winston, slog).",
+            3, obs_ev[:5] if tiene_back else [],
+        ),
+        _pregunta(
+            "back_cicd_despliegue", "back", "back",
+            "Existe pipeline CI/CD o configuracion reproducible de despliegue?",
+            bool(cicd_ev),
+            "Configuracion CI/CD o despliegue reproducible detectada.",
+            "Falta pipeline CI/CD (.github/workflows, .gitlab-ci.yml) o manifiesto de despliegue (Dockerfile/compose).",
+            2, cicd_ev[:4],
         ),
     ]
 
