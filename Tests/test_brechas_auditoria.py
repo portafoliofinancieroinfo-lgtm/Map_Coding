@@ -92,3 +92,106 @@ def test_back_dependencias_fijadas_en_map_coding() -> None:
     pregunta = _buscar_pregunta_back(raiz, "back_dependencias_fijadas")
 
     assert pregunta["aprobado"] is True
+
+
+def _buscar_pregunta(raiz: Path, id_pregunta: str, alcance: list[str] | None = None) -> dict:
+    pisa = examen_pisa.ejecutar_examen_pisa(raiz, alcance=alcance)
+    for item in pisa["preguntas"]:
+        if item["id"] == id_pregunta:
+            return item
+    raise AssertionError(f"No se encontro la pregunta {id_pregunta} en alcance={alcance}")
+
+
+def test_doc_contrato_api_coherente_sin_api(tmp_path: Path) -> None:
+    (tmp_path / "servicio.py").write_text("def sumar(a: int, b: int) -> int:\n    return a + b\n", encoding="utf-8")
+
+    pregunta = _buscar_pregunta(tmp_path, "doc_contrato_api_coherente", alcance=["documentacion"])
+
+    assert pregunta["aprobado"] is True
+    assert pregunta["peso"] == 3
+    assert "Sin rutas API ni contrato OpenAPI" in pregunta["que_si"]
+
+
+def test_doc_contrato_api_coherente_con_openapi_coherente(tmp_path: Path) -> None:
+    (tmp_path / "api.py").write_text(
+        "@app.get('/api/usuarios')\ndef listar_usuarios():\n    return []\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "openapi.json").write_text(
+        json.dumps(
+            {
+                "openapi": "3.1.0",
+                "info": {"title": "Demo", "version": "1.0.0"},
+                "paths": {"/api/usuarios": {"get": {"summary": "Listar"}}},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    pregunta = _buscar_pregunta(tmp_path, "doc_contrato_api_coherente", alcance=["documentacion"])
+
+    assert pregunta["aprobado"] is True
+    assert "openapi.json" in pregunta["evidencia"]
+
+
+def test_doc_contrato_api_coherente_desalineado_y_sin_contrato(tmp_path: Path) -> None:
+    (tmp_path / "api.py").write_text(
+        "@app.post('/api/pedidos')\ndef crear_pedido():\n    return {}\n",
+        encoding="utf-8",
+    )
+
+    sin_contrato = _buscar_pregunta(tmp_path, "doc_contrato_api_coherente", alcance=["documentacion"])
+    assert sin_contrato["aprobado"] is False
+
+    (tmp_path / "openapi.yaml").write_text(
+        "openapi: 3.0.3\ninfo:\n  title: Demo\npaths:\n  /api/otro:\n    get:\n      summary: Otro\n",
+        encoding="utf-8",
+    )
+
+    desalineado = _buscar_pregunta(tmp_path, "doc_contrato_api_coherente", alcance=["documentacion"])
+    assert desalineado["aprobado"] is False
+    assert "openapi.yaml" in desalineado["evidencia"]
+
+
+def test_seg_back_autenticacion_y_roles_sin_mutantes(tmp_path: Path) -> None:
+    (tmp_path / "api.py").write_text(
+        "@app.get('/api/salud')\ndef salud():\n    return {'ok': True}\n",
+        encoding="utf-8",
+    )
+
+    pregunta = _buscar_pregunta(tmp_path, "seg_back_autenticacion_y_roles", alcance=["back"])
+
+    assert pregunta["aprobado"] is True
+    assert pregunta["peso"] == 4
+    assert pregunta["pilar_asociado"] == "back"
+    assert "Sin endpoints mutantes" in pregunta["que_si"]
+
+
+def test_seg_back_autenticacion_y_roles_mutantes_sin_y_con_auth(tmp_path: Path) -> None:
+    api_py = tmp_path / "api.py"
+    api_py.write_text(
+        "@app.post('/api/items')\ndef crear_item():\n    return {'ok': True}\n",
+        encoding="utf-8",
+    )
+
+    sin_auth = _buscar_pregunta(tmp_path, "seg_back_autenticacion_y_roles", alcance=["back"])
+    assert sin_auth["aprobado"] is False
+    assert "sin guardias" in sin_auth["que_no"].lower()
+
+    api_py.write_text(
+        "def verificar_bearer(token: str):\n    return token.startswith('Bearer ')\n\n"
+        "@app.post('/api/items')\ndef crear_item(usuario=Depends(verificar_bearer)):\n    return {'ok': True}\n",
+        encoding="utf-8",
+    )
+
+    con_auth = _buscar_pregunta(tmp_path, "seg_back_autenticacion_y_roles", alcance=["back"])
+    assert con_auth["aprobado"] is True
+
+
+def test_nuevas_reglas_api_y_auth_en_map_coding() -> None:
+    raiz = Path(__file__).resolve().parent.parent
+    doc_p = _buscar_pregunta(raiz, "doc_contrato_api_coherente", alcance=["documentacion"])
+    seg_p = _buscar_pregunta(raiz, "seg_back_autenticacion_y_roles", alcance=["back"])
+
+    assert doc_p["aprobado"] is True
+    assert seg_p["aprobado"] is True

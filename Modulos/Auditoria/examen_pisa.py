@@ -95,6 +95,20 @@ _RE_SQL_FSTRING = re.compile(
 _RE_CORS_WILDCARD = re.compile(r"""allow_origins\s*=\s*\[\s*["']\*["']\s*\]""")
 _RE_CORS_CREDS = re.compile(r"""allow_credentials\s*=\s*True""")
 _RE_PATH_RESOLVE = re.compile(r"""\.resolve\s*\(|is_relative_to\s*\(""")
+_RE_RUTA_API_BACK = re.compile(
+    r"""(?:@(?:app|router)\.(?:get|post|put|patch|delete)\s*\(|\b(?:app|router)\.(?:get|post|put|patch|delete)\s*\(|http\.HandleFunc\s*\(|["']/api/)"""
+)
+_RE_PATH_API = re.compile(r"""["'](/api/[a-zA-Z0-9_{}/.-]+|/[a-zA-Z0-9_{}/.-]+)["']""")
+_RE_VERSION_OPENAPI = re.compile(r"""(?:"version"\s*:|\bversion\s*:)""")
+_RE_DOC_ENDPOINTS = re.compile(r"""(?:/api/|\b(?:GET|POST|PUT|PATCH|DELETE)\s+/)""")
+_NOMBRES_OPENAPI = {"openapi.yaml", "openapi.yml", "openapi.json", "swagger.json", "swagger.yaml"}
+_RE_RUTA_MUTANTE_BACK = re.compile(
+    r"""(?:@(?:app|router)\.(?:post|put|patch|delete)\s*\(|\b(?:app|router)\.(?:post|put|patch|delete)\s*\(|\bdo_(?:POST|PUT|PATCH|DELETE)\b|["'](?:POST|PUT|PATCH|DELETE)["'])"""
+)
+_RE_GUARDIA_AUTH_O_ORIGEN = re.compile(
+    r"""\b(?:Depends|Bearer|Authorization|jwt|session|token|login_required|permission|role|Origin|localhost)\b|127\.0\.0\.1""",
+    re.IGNORECASE,
+)
 
 
 def _es_archivo_test(rel_path: str) -> bool:
@@ -188,6 +202,93 @@ def _pregunta(
     }
 
 
+def _evaluar_contrato_api(
+    raiz: Path,
+    archivos: list[tuple[Path, str]],
+) -> tuple[bool, str, str, list[str]]:
+    rutas_api_ev: list[str] = []
+    rutas_extraidas: list[str] = []
+    for ruta, rel in archivos:
+        if ruta.suffix.lower() not in _EXTENSIONES_BACK or _es_archivo_test(rel):
+            continue
+        if rel.endswith("Modulos/Auditoria/examen_pisa.py"):
+            continue
+        for idx, linea in enumerate(_leer_lineas_seguras(ruta), start=1):
+            if _RE_RUTA_API_BACK.search(linea):
+                if len(rutas_api_ev) < 8:
+                    rutas_api_ev.append(f"{rel}:{idx}")
+                for m in _RE_PATH_API.finditer(linea):
+                    ruta_str = m.group(1)
+                    if ruta_str not in rutas_extraidas:
+                        rutas_extraidas.append(ruta_str)
+
+    archivos_openapi = [
+        (ruta, rel)
+        for ruta, rel in archivos
+        if Path(rel).name.lower() in _NOMBRES_OPENAPI
+    ]
+
+    if not rutas_api_ev and not archivos_openapi:
+        return (
+            True,
+            "Sin rutas API ni contrato OpenAPI para contrastar.",
+            "",
+            [],
+        )
+
+    if archivos_openapi:
+        coherentes: list[str] = []
+        for ruta_oa, rel_oa in archivos_openapi:
+            texto_oa = "\n".join(_leer_lineas_seguras(ruta_oa))
+            tiene_version = bool(_RE_VERSION_OPENAPI.search(texto_oa))
+            if rutas_extraidas:
+                coincide_ruta = any(r in texto_oa for r in rutas_extraidas)
+            else:
+                coincide_ruta = ("/v1" in texto_oa) or ("/api/" in texto_oa) or ("paths" in texto_oa)
+            if tiene_version and coincide_ruta:
+                coherentes.append(rel_oa)
+        if coherentes:
+            return (
+                True,
+                "Contrato OpenAPI/Swagger versionado y coherente con rutas API.",
+                "",
+                coherentes[:5],
+            )
+        return (
+            False,
+            "",
+            "Contrato OpenAPI/Swagger sin versionado o desalineado con las rutas API detectadas.",
+            [rel for _, rel in archivos_openapi[:5]],
+        )
+
+    docs_objetivo = [
+        (raiz / "Documentacion" / "1_PROGRAMA.md", "Documentacion/1_PROGRAMA.md"),
+        (raiz / "README.md", "README.md"),
+    ]
+    ev_doc: list[str] = []
+    for ruta_doc, rel_doc in docs_objetivo:
+        if not ruta_doc.is_file():
+            continue
+        texto_doc = "\n".join(_leer_lineas_seguras(ruta_doc))
+        if _RE_DOC_ENDPOINTS.search(texto_doc) or any(r in texto_doc for r in rutas_extraidas):
+            ev_doc.append(rel_doc)
+
+    if ev_doc:
+        return (
+            True,
+            "Rutas API documentadas en Documentacion/1_PROGRAMA.md o README.md.",
+            "",
+            ev_doc,
+        )
+
+    return (
+        False,
+        "",
+        "Hay rutas API en backend sin contrato OpenAPI ni documentacion de endpoints en Documentacion/1_PROGRAMA.md o README.md.",
+        rutas_api_ev[:5],
+    )
+
+
 def _evaluar_documentacion(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str, Any]]:
     readme = raiz / "README.md"
     readme_ok = readme.is_file() and readme.stat().st_size > 50
@@ -221,6 +322,7 @@ def _evaluar_documentacion(raiz: Path, archivos: list[tuple[Path, str]]) -> list
         for _, rel in archivos
         if "/" not in rel and (Path(rel).suffix.lower() in sufijos_tmp or Path(rel).name.lower() in nombres_tmp)
     ]
+    contrato_ok, contrato_si, contrato_no, contrato_ev = _evaluar_contrato_api(raiz, archivos)
 
     return [
         _pregunta(
@@ -270,6 +372,14 @@ def _evaluar_documentacion(raiz: Path, archivos: list[tuple[Path, str]]) -> list
             "Contratos/esquemas versionados presentes.",
             "No se detectaron archivos .sql, OpenAPI o schema.",
             4, contratos[:5],
+        ),
+        _pregunta(
+            "doc_contrato_api_coherente", "documentacion", "documentacion",
+            "El contrato OpenAPI o la documentacion de endpoints coincide con las rutas API reales?",
+            contrato_ok,
+            contrato_si,
+            contrato_no,
+            3, contrato_ev,
         ),
         _pregunta(
             "doc_sin_temporales", "documentacion", "documentacion",
@@ -702,6 +812,14 @@ def _evaluar_seguridad(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dic
 
     rutas_ok = (not usa_rutas_archivo) or tiene_resolve
 
+    mutantes_ev = _buscar_patron(archivos, _RE_RUTA_MUTANTE_BACK, _EXTENSIONES_BACK, excluir_tests=True)
+    guardias_ev = (
+        _buscar_patron(archivos, _RE_GUARDIA_AUTH_O_ORIGEN, _EXTENSIONES_BACK, excluir_tests=True)
+        if mutantes_ev
+        else []
+    )
+    auth_ok = (not mutantes_ev) or bool(guardias_ev)
+
     return [
         _pregunta(
             "seg_doc_gitignore", "seguridad", "documentacion",
@@ -774,6 +892,14 @@ def _evaluar_seguridad(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dic
             "Configuracion CORS y validacion de rutas seguras.",
             "CORS wildcard con credenciales o manejo de rutas sin .resolve().",
             5, cors_inseguro[:4],
+        ),
+        _pregunta(
+            "seg_back_autenticacion_y_roles", "seguridad", "back",
+            "Los endpoints mutantes (POST/PUT/PATCH/DELETE) tienen guardias de autenticacion, roles o restriccion de origen?",
+            auth_ok,
+            "Sin endpoints mutantes detectados." if not mutantes_ev else "Endpoints mutantes con guardias de autenticacion, autorizacion o restriccion de origen.",
+            "Hay endpoints mutantes sin guardias de autenticacion/autorizacion ni restriccion de origen.",
+            4, guardias_ev[:5] if mutantes_ev else [],
         ),
     ]
 
