@@ -167,3 +167,14 @@ def test_endpoints_base(tmp_path: Path, monkeypatch) -> None:
         assert resp_auto.status_code == 200
         assert resp_auto.json()["ok"] is True
 
+
+
+def test_api_metricas_cuenta_peticiones() -> None:
+    from Api import servidor
+
+    servidor._registrar_metrica(200, 10.0)
+    servidor._registrar_metrica(500, 30.0)
+    datos = servidor.obtener_metricas()
+    assert datos["peticiones"] >= 2
+    assert datos["errores_5xx"] >= 1
+    assert datos["tiempo_medio_ms"] > 0

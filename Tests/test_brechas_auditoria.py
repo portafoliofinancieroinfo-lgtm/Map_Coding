@@ -321,3 +321,15 @@ def test_front_pruebas_ui_sin_y_con_spec(tmp_path: Path) -> None:
     (tmp_path / "App.test.tsx").write_text("test('ok', () => {});\n", encoding="utf-8")
     con_pruebas = _buscar_pregunta(tmp_path, "front_pruebas_ui", alcance=["front"])
     assert con_pruebas["aprobado"] is True
+
+
+def test_back_metricas_trazas_sin_y_con_endpoint(tmp_path: Path) -> None:
+    srv = tmp_path / "servidor.py"
+    srv.write_text("def saludar():\n    print('hola')\n", encoding="utf-8")
+
+    sin_metricas = _buscar_pregunta_back(tmp_path, "back_metricas_trazas")
+    assert sin_metricas["aprobado"] is False
+
+    srv.write_text("@app.get('/metrics')\ndef metricas():\n    return {}\n", encoding="utf-8")
+    con_metricas = _buscar_pregunta_back(tmp_path, "back_metricas_trazas")
+    assert con_metricas["aprobado"] is True

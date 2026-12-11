@@ -2,6 +2,8 @@
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import threading
+import time
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -29,6 +31,31 @@ __all__ = [
 
 enrutador = Enrutador()
 enrutador.incluir_estaticos(rutas.RAIZ / "Ui" / "dist")
+
+
+_METRICAS: dict[str, float] = {"peticiones": 0, "errores_5xx": 0, "tiempo_total_ms": 0.0}
+_BLOQUEO_METRICAS = threading.Lock()
+
+
+def _registrar_metrica(estado: int, duracion_ms: float) -> None:
+    with _BLOQUEO_METRICAS:
+        _METRICAS["peticiones"] += 1
+        _METRICAS["tiempo_total_ms"] += duracion_ms
+        if estado >= 500:
+            _METRICAS["errores_5xx"] += 1
+
+
+@enrutador.ruta("GET", "/api/metricas")
+def obtener_metricas() -> dict[str, Any]:
+    """Contadores de peticiones atendidas por el servidor HTTP desde que arranco."""
+    with _BLOQUEO_METRICAS:
+        copia = dict(_METRICAS)
+    peticiones = int(copia["peticiones"])
+    return {
+        "peticiones": peticiones,
+        "errores_5xx": int(copia["errores_5xx"]),
+        "tiempo_medio_ms": round(copia["tiempo_total_ms"] / peticiones, 2) if peticiones else 0.0,
+    }
 
 
 @enrutador.ruta("GET", "/api/salud")
@@ -71,7 +98,9 @@ class ManejadorHttp(BaseHTTPRequestHandler):
             cabeceras=dict(self.headers.items()),
             cuerpo_bytes=cuerpo_bytes,
         )
+        inicio = time.perf_counter()
         respuesta = enrutador.despachar(peticion)
+        _registrar_metrica(respuesta.estado, (time.perf_counter() - inicio) * 1000)
 
         if isinstance(respuesta.cuerpo, bytes):
             payload = respuesta.cuerpo

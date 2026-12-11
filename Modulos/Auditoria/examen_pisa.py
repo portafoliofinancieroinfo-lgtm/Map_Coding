@@ -44,6 +44,10 @@ _RE_I18N = re.compile(
     r"""(?:\bi18next\b|\breact-intl\b|\bvue-i18n\b|\b@lingui\b|\bformatjs\b|\buseTranslation\b|\bIntl\.\w+|\btoLocale\w*String\s*\(|<html\b[^>]*\blang\s*=)""",
     re.IGNORECASE,
 )
+_RE_METRICAS = re.compile(
+    r"""(?:\bprometheus_client\b|\bopentelemetry\b|\bstatsd\b|\bsentry_sdk\b|\bdatadog\b|["']/(?:api/)?metri(?:cs|cas)\b)""",
+    re.IGNORECASE,
+)
 _RE_PRUEBAS_UI = re.compile(
     r"""(?:\bvitest\b|\bjest\b|@playwright/test|\bcypress\b|@testing-library|\bmocha\b|\bkarma\b)""",
     re.IGNORECASE,
@@ -852,6 +856,14 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
         else []
     )
     obs_ok = (not tiene_back) or bool(obs_ev)
+    metricas_ev = (
+        _buscar_patron(
+            archivos, _RE_METRICAS, _EXTENSIONES_BACK | {".ts", ".js"}, excluir_tests=True, ignorar_comentarios=True
+        )
+        if tiene_back
+        else []
+    )
+    metricas_ok = (not tiene_back) or bool(metricas_ev)
     cicd_ev = [
         rel
         for _, rel in archivos
@@ -977,6 +989,14 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
             "Logging configurado detectado en backend." if tiene_back else "Sin codigo backend para evaluar observabilidad.",
             "No se detecto uso de logger configurado (logging, structlog, pino, winston, slog).",
             3, obs_ev[:5] if tiene_back else [],
+        ),
+        _pregunta(
+            "back_metricas_trazas", "back", "back",
+            "El backend expone metricas o trazas (endpoint /metrics, prometheus, opentelemetry, statsd, sentry)?",
+            metricas_ok,
+            "Metricas o trazas detectadas en backend." if tiene_back else "Sin codigo backend para evaluar metricas.",
+            "No se detectaron metricas ni trazas (endpoint /metrics, prometheus_client, opentelemetry, statsd, sentry_sdk).",
+            2, metricas_ev[:5] if tiene_back else [],
         ),
         _pregunta(
             "back_cicd_despliegue", "back", "back",
