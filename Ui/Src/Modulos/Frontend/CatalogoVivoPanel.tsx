@@ -259,7 +259,7 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
   });
 
   return (
-    <div style={{ display: "grid", gap: "16px" }}>
+    <div className="e-7e970f">
       <Paso
         numero={1}
         titulo="Catalogo vivo sincronizado con origen"
@@ -267,14 +267,9 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
       >
         <form
           onSubmit={(e) => void manejarSincronizarCatalogo(e)}
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "10px",
-            alignItems: "flex-end",
-          }}
+          className="e-e28814"
         >
-          <label className="campo-grupo" style={{ flex: "1 1 260px", margin: 0 }}>
+          <label className="campo-grupo e-766b48">
             <span className="campo-etiqueta">ruta_app (opcional, vacio = Map_Coding)</span>
             <input
               type="text"
@@ -339,24 +334,19 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
         </form>
 
         {errorCatalogo && (
-          <div style={{ marginTop: "10px" }}>
+          <div className="e-d2c171">
             <Aviso tipo="alerta">{errorCatalogo}</Aviso>
           </div>
         )}
         {avisoCatalogo && !errorCatalogo && (
-          <div style={{ marginTop: "10px" }}>
+          <div className="e-d2c171">
             <Aviso tipo="exito">{avisoCatalogo}</Aviso>
           </div>
         )}
 
         {catalogoVivo && (
           <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
-              gap: "10px",
-              marginTop: "14px",
-            }}
+            className="e-d33c40"
           >
             {[
               { etiqueta: "Total", valor: catalogoVivo.resumen.total, color: "var(--color-gris-claro)" },
@@ -389,16 +379,9 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
             ].map((metrica) => (
               <div
                 key={metrica.etiqueta}
-                style={{
-                  padding: "10px 12px",
-                  borderRadius: "10px",
-                  border: "1px solid color-mix(in srgb, var(--color-pizarra) 22%, transparent)",
-                  backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 45%, transparent)",
-                  display: "grid",
-                  gap: "2px",
-                }}
+                className="e-b290c1"
               >
-                <span style={{ fontSize: "11px", opacity: 0.74 }}>{metrica.etiqueta}</span>
+                <span className="e-17d2ca">{metrica.etiqueta}</span>
                 <strong style={{ fontSize: "20px", color: metrica.color }}>
                   {metrica.valor}
                 </strong>
@@ -411,32 +394,19 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
           (validacionCatalogo.errores.length > 0 ||
             validacionCatalogo.avisos.length > 0 ||
             validacionCatalogo.cambios.length > 0) && (
-            <div style={{ display: "grid", gap: "10px", marginTop: "14px" }}>
+            <div className="e-8982b1">
               {validacionCatalogo.errores.length > 0 && (
                 <div
                   role="alert"
-                  style={{
-                    padding: "12px",
-                    borderRadius: "10px",
-                    border: "1px solid color-mix(in srgb, var(--color-peligro) 45%, transparent)",
-                    backgroundColor: "color-mix(in srgb, var(--color-peligro) 12%, transparent)",
-                    display: "grid",
-                    gap: "6px",
-                  }}
+                  className="e-96b004"
                 >
                   <strong
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      fontSize: "13px",
-                      color: "var(--color-peligro-pastel)",
-                    }}
+                    className="e-fc4b46"
                   >
                     <AlertCircle size={15} />
                     Errores de validacion ({validacionCatalogo.errores.length})
                   </strong>
-                  <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px" }}>
+                  <ul className="e-b7adf6">
                     {validacionCatalogo.errores.map((err, idx) => (
                       <li key={`err-${idx}`}>{err}</li>
                     ))}
@@ -447,28 +417,15 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
               {validacionCatalogo.avisos.length > 0 && (
                 <div
                   role="status"
-                  style={{
-                    padding: "12px",
-                    borderRadius: "10px",
-                    border: "1px solid color-mix(in srgb, var(--color-aviso) 45%, transparent)",
-                    backgroundColor: "color-mix(in srgb, var(--color-aviso) 12%, transparent)",
-                    display: "grid",
-                    gap: "6px",
-                  }}
+                  className="e-0c888d"
                 >
                   <strong
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      fontSize: "13px",
-                      color: "var(--color-aviso-pastel)",
-                    }}
+                    className="e-457c4e"
                   >
                     <AlertTriangle size={15} />
                     Avisos de validacion ({validacionCatalogo.avisos.length})
                   </strong>
-                  <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px" }}>
+                  <ul className="e-b7adf6">
                     {validacionCatalogo.avisos.map((av, idx) => (
                       <li key={`av-${idx}`}>{av}</li>
                     ))}
@@ -478,33 +435,19 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
 
               {validacionCatalogo.cambios.length > 0 && (
                 <div
-                  style={{
-                    padding: "10px 12px",
-                    borderRadius: "10px",
-                    border: "1px solid color-mix(in srgb, var(--color-pizarra) 24%, transparent)",
-                    backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 45%, transparent)",
-                    display: "grid",
-                    gap: "6px",
-                    fontSize: "12px",
-                  }}
+                  className="e-5fba70"
                 >
                   <strong>Cambios detectados ({validacionCatalogo.cambios.length})</strong>
-                  <div style={{ display: "grid", gap: "4px" }}>
+                  <div className="e-fae00d">
                     {validacionCatalogo.cambios.map((cambio) => (
                       <div
                         key={`${cambio.id}-${cambio.estado}`}
-                        style={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: "8px",
-                        }}
+                        className="e-ee48c4"
                       >
                         <span>
                           <strong>{cambio.nombre}</strong> — <code>{cambio.archivo_origen}</code>
                         </span>
-                        <span style={{ opacity: 0.85 }}>{cambio.estado}</span>
+                        <span className="e-f6411e">{cambio.estado}</span>
                       </div>
                     ))}
                   </div>
@@ -520,14 +463,7 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
         ayuda="Filtra por tipo o texto, edita el html_snapshot para resincronizar o envia piezas modificadas/rotas al Chat."
       >
         <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "12px",
-            marginBottom: "14px",
-          }}
+          className="e-bc6797"
         >
           <div className="grupo-chips" role="group" aria-label="Filtrar piezas por tipo">
             {(
@@ -549,15 +485,10 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
           </div>
 
           <label
-            className="campo-grupo"
-            style={{
-              flex: "1 1 240px",
-              maxWidth: "360px",
-              margin: 0,
-              position: "relative",
-            }}
-          >
-            <span className="campo-etiqueta" style={{ display: "inline-flex", gap: "6px" }}>
+      className="campo-grupo e-514c20"
+      
+     >
+            <span className="campo-etiqueta e-6bf231">
               <Search size={13} />
               Buscar por nombre, grupo o archivo
             </span>
@@ -573,7 +504,7 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
 
         {cargandoCatalogo && !catalogoVivo ? (
           <Ayuda>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+            <span className="e-48a19c">
               <Loader2 size={15} className="icono-girando" />
               Cargando catalogo vivo…
             </span>
@@ -589,7 +520,7 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
             {textoFiltro ? ` · "${busquedaCatalogo.trim()}"` : ""}).
           </Ayuda>
         ) : (
-          <div style={{ display: "grid", gap: "12px" }}>
+          <div className="e-6788b4">
             {piezasFiltradas.map((pieza) => {
               const estiloEstado =
                 ESTILO_ESTADO_CATALOGO[pieza.estado] ?? ESTILO_ESTADO_CATALOGO.pendiente;
@@ -618,34 +549,14 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
                   }}
                 >
                   <div
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: "10px",
-                    }}
+                    className="e-713085"
                   >
                     <div
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        alignItems: "center",
-                        gap: "8px",
-                        minWidth: 0,
-                      }}
+                      className="e-3b1d95"
                     >
-                      <strong style={{ fontSize: "14px" }}>{pieza.nombre}</strong>
+                      <strong className="e-433de3">{pieza.nombre}</strong>
                       <span
-                        style={{
-                          padding: "2px 8px",
-                          borderRadius: "999px",
-                          fontSize: "11px",
-                          fontWeight: 600,
-                          textTransform: "uppercase",
-                          backgroundColor: "color-mix(in srgb, var(--color-pizarra) 16%, transparent)",
-                          color: "var(--color-texto-frio)",
-                        }}
+                        className="e-9f250a"
                       >
                         {pieza.tipo}
                       </span>
@@ -663,30 +574,30 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
                         {estiloEstado.etiqueta}
                       </span>
                       {pieza.grupo && (
-                        <span style={{ fontSize: "12px", opacity: 0.78 }}>
+                        <span className="e-13ee06">
                           Grupo: <strong>{pieza.grupo}</strong>
                         </span>
                       )}
                     </div>
 
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                    <div className="e-c21c70">
                       <button
-                        type="button"
-                        className="boton-secundario"
-                        onClick={() => alternarEditorSnapshot(pieza)}
-                        style={{ padding: "6px 10px", fontSize: "12px" }}
-                      >
+            type="button"
+            className="boton-secundario e-9d57d8"
+            onClick={() => alternarEditorSnapshot(pieza)}
+            
+           >
                         <Code2 size={14} />
                         <span>{estaEditando ? "Ocultar snapshot" : "Editar snapshot"}</span>
                       </button>
 
                       {requiereAtencion && (
                         <button
-                          type="button"
-                          className="boton-primario"
-                          onClick={() => void manejarCopiarPiezaParaIA(pieza)}
-                          style={{ padding: "6px 10px", fontSize: "12px" }}
-                        >
+             type="button"
+             className="boton-primario e-9d57d8"
+             onClick={() => void manejarCopiarPiezaParaIA(pieza)}
+             
+            >
                           <Copy size={14} />
                           <span>Copiar contexto para IA</span>
                         </button>
@@ -695,28 +606,15 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
                   </div>
 
                   <div
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: "8px",
-                      fontSize: "12px",
-                      opacity: 0.84,
-                    }}
+                    className="e-d87f61"
                   >
                     <code
-                      style={{
-                        wordBreak: "break-all",
-                        padding: "3px 7px",
-                        borderRadius: "6px",
-                        backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 65%, transparent)",
-                      }}
+                      className="e-a6492c"
                     >
                       {pieza.archivo_origen}
                     </code>
                     {pieza.actualizado_en && (
-                      <span style={{ fontSize: "11px", opacity: 0.72 }}>
+                      <span className="e-e12d8f">
                         Actualizado: {pieza.actualizado_en}
                       </span>
                     )}
@@ -724,41 +622,27 @@ export function CatalogoVivoPanel({ alCambiarProyecto }: PropsCatalogoVivoPanel)
 
                   {estaEditando && (
                     <div
-                      style={{
-                        display: "grid",
-                        gap: "10px",
-                        paddingTop: "8px",
-                        borderTop: "1px solid color-mix(in srgb, var(--color-pizarra) 18%, transparent)",
-                      }}
+                      className="e-51e531"
                     >
-                      <label className="campo-grupo" style={{ margin: 0 }}>
+                      <label className="campo-grupo e-116966">
                         <span className="campo-etiqueta">html_snapshot</span>
                         <textarea
-                          className="campo-entrada"
-                          rows={6}
-                          value={borradorActual}
-                          onChange={(e) =>
-                            setBorradoresSnapshot((prev) => ({
-                              ...prev,
-                              [pieza.id]: e.target.value,
-                            }))
-                          }
-                          placeholder="<div>Snapshot HTML de la pieza…</div>"
-                          style={{
-                            fontFamily: "monospace",
-                            fontSize: "12px",
-                            lineHeight: 1.45,
-                          }}
-                        />
+             className="campo-entrada e-d90b65"
+             rows={6}
+             value={borradorActual}
+             onChange={(e) =>
+              setBorradoresSnapshot((prev) => ({
+               ...prev,
+               [pieza.id]: e.target.value,
+              }))
+             }
+             placeholder="<div>Snapshot HTML de la pieza…</div>"
+             
+            />
                       </label>
 
                       <div
-                        style={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          justifyContent: "flex-end",
-                          gap: "8px",
-                        }}
+                        className="e-82e6b3"
                       >
                         <button
                           type="button"

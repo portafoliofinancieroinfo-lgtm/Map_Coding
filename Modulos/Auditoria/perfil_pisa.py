@@ -31,7 +31,7 @@ def _contar_estilos_inline(raiz: Path) -> int:
     archivos = examen_pisa._iterar_archivos(raiz)
     front = [(r, rel) for r, rel in archivos if r.suffix.lower() in examen_pisa._EXTENSIONES_FRONT]
     extensiones = {".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte"}
-    return len(examen_pisa._buscar_patron(front, examen_pisa._RE_INLINE_STYLE, extensiones, limite=100_000))
+    return len(examen_pisa._estilos_inline_estaticos(front, extensiones))
 
 
 def generar_borrador(ruta_proyecto: Path | str) -> dict[str, Any]:

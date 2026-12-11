@@ -18,6 +18,7 @@ Capa transversal de fundamentos de la interfaz web: cliente HTTP tipado, contrat
 - `BloqueoModoIa.tsx` — Componente `BloqueoModoIa` para informar y guiar al usuario cuando una accion requiere sesion activa de agente IA por MCP.
 - `preferencias.ts` — Lectura y escritura en `localStorage` del tema visual (`TemaEstudio`: `grafito`, `negro`, `esmeralda`, `purpura`), ruta de proyecto activa (`CLAVE_RUTA_PROYECTO`) y modo de red IA (`ModoRedIA`).
 - `VistaDiferida.tsx` — Envoltorio de cada espacio de `App.tsx`: monta el contenido (y descarga su chunk con `React.lazy`) la primera vez que se abre y despues lo mantiene oculto para conservar su estado.
+- `estilos-extraidos.css` — Clases `e-<hash>` generadas al migrar los estilos inline estaticos de la UI (P-001); cada una conserva el efecto exacto del estilo original. Ante un estilo nuevo, preferir una clase con nombre en `intuitivo.css`.
 - `colores.ts` — Utilidades tipadas de color para piezas UI (`CLAVES_COLOR`, `coloresPorDefecto`, `textoSobre`, `clasesColores`, `variablesColores`).
 - `paletas.ts` — Constantes de datos cromáticos (`MUESTRAS_TEMA`, `PALETA_PLAYGROUND_OSCURA`, `PALETA_PLAYGROUND_CLARA`, `PALETA_LANDING_INICIAL`, `TEXTO_BOTON_EXPORTADO`, `MUESTRA_WCAG`, `COLORES_CAMPO_DEFECTO`, `IFRAME_VISTA_PREVIA`).
 - `tokens.css` — Variables CSS raiz (`:root`) y definiciones de los 4 temas del estudio (`data-tema="grafito" | "negro" | "esmeralda" | "purpura"`).

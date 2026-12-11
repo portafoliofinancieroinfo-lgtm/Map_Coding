@@ -165,7 +165,7 @@ export function GeneradorAppPanel({ estadoIa }: { estadoIa: EstadoIa }) {
             {resultadoGenerador.archivos_creados.length > 0 && (
               <div className="campo-grupo">
                 <span className="campo-etiqueta">
-                  <FolderTree size={12} style={{ verticalAlign: "middle", marginRight: 6 }} />
+                  <FolderTree size={12} className="e-5568cf" />
                   Archivos creados ({resultadoGenerador.archivos_creados.length})
                 </span>
                 <ul className="lista-archivos">

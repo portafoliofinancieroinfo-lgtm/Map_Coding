@@ -89,7 +89,7 @@ export function MapaInspector({
       </div>
 
       <div>
-        <div className="campo-etiqueta" style={{ marginBottom: 6 }}>
+        <div className="campo-etiqueta e-4e420a">
           Marcadores ({marcadores.length})
         </div>
         {marcadores.length > 0 ? (
@@ -120,7 +120,7 @@ export function MapaInspector({
             ))}
           </div>
         ) : (
-          <p className="ayuda-campo" style={{ margin: 0 }}>
+          <p className="ayuda-campo e-116966">
             Activa <strong>Marcar #n</strong> y haz clic sobre la app en vivo para capturar elementos.
           </p>
         )}
@@ -193,7 +193,7 @@ export function MapaInspector({
       )}
 
       <div>
-        <div className="campo-etiqueta" style={{ marginBottom: 6 }}>
+        <div className="campo-etiqueta e-4e420a">
           API y Handlers Backend ({conexionesRelacionadas.length})
         </div>
         {conexionesRelacionadas.length > 0 ? (
@@ -210,7 +210,7 @@ export function MapaInspector({
             ))}
           </ul>
         ) : (
-          <p className="ayuda-campo" style={{ margin: 0 }}>
+          <p className="ayuda-campo e-116966">
             {mapa
               ? "No hay endpoints cruzados para el origen actual."
               : "Indexa el proyecto para cruzar rutas API y handlers archivo:linea."}
@@ -220,7 +220,7 @@ export function MapaInspector({
 
       <div className="sello-tarjeta-inspector">
         <div className="sello-cabecera">
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <div className="e-b88d18">
             <ShieldCheck size={14} />
             <strong>Sello de originalidad</strong>
           </div>
@@ -239,7 +239,7 @@ export function MapaInspector({
           <>
             <div className="sello-puntaje-fila">
               <strong className="sello-puntaje-valor">{sello.puntaje}/100</strong>
-              <span className="ayuda-campo" style={{ margin: 0 }}>
+              <span className="ayuda-campo e-116966">
                 {sello.total_hallazgos} hallazgo(s)
               </span>
             </div>
@@ -251,7 +251,7 @@ export function MapaInspector({
             </div>
 
             {sello.hallazgos.length === 0 ? (
-              <p className="ayuda-campo" style={{ margin: 0 }}>
+              <p className="ayuda-campo e-116966">
                 Sin hallazgos de originalidad.
               </p>
             ) : (
@@ -284,7 +284,7 @@ export function MapaInspector({
             )}
           </>
         ) : (
-          <p className="ayuda-campo" style={{ margin: 0 }}>
+          <p className="ayuda-campo e-116966">
             Pulsa <strong>Evaluar Sello</strong> o actualiza el mapa para medir originalidad sin IA.
           </p>
         )}
@@ -320,7 +320,7 @@ export function MapaInspector({
             ))}
           </div>
         ) : (
-          <p className="ayuda-campo" style={{ margin: 0 }}>
+          <p className="ayuda-campo e-116966">
             Sin propuestas guardadas en <code>mundo_propuestas</code>.
           </p>
         )}

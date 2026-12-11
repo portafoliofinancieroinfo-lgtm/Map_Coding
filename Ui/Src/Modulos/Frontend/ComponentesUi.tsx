@@ -14,15 +14,9 @@ export function ComponentesUi() {
   const [proyectoCatalogo, setProyectoCatalogo] = useState<string | null>(null);
 
   return (
-    <div style={{ display: "grid", gap: "20px" }}>
+    <div className="e-f0080e">
       <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "12px",
-        }}
+        className="e-7f0ce8"
       >
         <div className="grupo-chips" role="tablist" aria-label="Modo de Componentes UI">
           <button
@@ -32,7 +26,7 @@ export function ComponentesUi() {
             className={`chip-formato ${vistaModo === "playground" ? "activo" : ""}`}
             onClick={() => setVistaModo("playground")}
           >
-            <Layers size={14} style={{ marginRight: "6px", verticalAlign: "-2px" }} />
+            <Layers size={14} className="e-2cdf81" />
             Playground
           </button>
           <button
@@ -42,7 +36,7 @@ export function ComponentesUi() {
             className={`chip-formato ${vistaModo === "vivo" ? "activo" : ""}`}
             onClick={() => setVistaModo("vivo")}
           >
-            <Globe size={14} style={{ marginRight: "6px", verticalAlign: "-2px" }} />
+            <Globe size={14} className="e-2cdf81" />
             App en vivo
           </button>
           <button
@@ -52,18 +46,18 @@ export function ComponentesUi() {
             className={`chip-formato ${vistaModo === "catalogo" ? "activo" : ""}`}
             onClick={() => setVistaModo("catalogo")}
           >
-            <BookOpen size={14} style={{ marginRight: "6px", verticalAlign: "-2px" }} />
+            <BookOpen size={14} className="e-2cdf81" />
             Catalogo vivo
           </button>
         </div>
 
         {vistaModo === "vivo" && proxyActivoUrl && (
-          <span style={{ fontSize: "12px", opacity: 0.78 }}>
+          <span className="e-13ee06">
             Proxy activo: <code>{proxyActivoUrl}</code>
           </span>
         )}
         {vistaModo === "catalogo" && proyectoCatalogo && (
-          <span style={{ fontSize: "12px", opacity: 0.78 }}>
+          <span className="e-13ee06">
             Proyecto: <code>{proyectoCatalogo}</code>
           </span>
         )}

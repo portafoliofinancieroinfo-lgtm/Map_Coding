@@ -400,18 +400,14 @@ export function LandingsUi() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+    <div className="e-2cde2f">
       <Paso
         numero={1}
         titulo="Contenido y paleta de la landing"
         ayuda="Edita los textos principales, las 3 tarjetas de beneficios, la prueba social y los colores."
       >
         <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            gap: "12px",
-          }}
+          className="e-c1a2b8"
         >
           <label className="campo-grupo">
             <span className="campo-etiqueta">Marca</span>
@@ -461,25 +457,12 @@ export function LandingsUi() {
         <div className="campo-grupo">
           <span className="campo-etiqueta">3 Tarjetas de beneficios</span>
           <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-              gap: "12px",
-            }}
+            className="e-c1a2b8"
           >
             {([0, 1, 2] as const).map((idx) => (
               <div
                 key={idx}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "8px",
-                  padding: "12px",
-                  borderRadius: "var(--radio-control)",
-                  border: "var(--borde-oscuro)",
-                  background:
-                    "color-mix(in srgb, var(--color-fondo-profundo) 65%, transparent)",
-                }}
+                className="e-dafeb1"
               >
                 <input
                   type="text"
@@ -519,18 +502,14 @@ export function LandingsUi() {
 
         <div className="campo-grupo">
           <span
-            className="campo-etiqueta"
-            style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
-          >
+      className="campo-etiqueta e-915275"
+      
+     >
             <Palette size={13} aria-hidden="true" />
             Colores
           </span>
           <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
-              gap: "10px",
-            }}
+            className="e-e7f32c"
           >
             {(
               [
@@ -542,30 +521,14 @@ export function LandingsUi() {
             ).map(([clave, etiqueta]) => (
               <label
                 key={clave}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: "10px",
-                  padding: "8px 10px",
-                  borderRadius: "var(--radio-control)",
-                  border: "var(--borde-oscuro)",
-                  background:
-                    "color-mix(in srgb, var(--color-fondo-profundo) 70%, transparent)",
-                  fontSize: "13px",
-                  cursor: "pointer",
-                }}
+                className="e-104101"
               >
                 <span>{etiqueta}</span>
                 <span
-                  style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+                  className="e-915275"
                 >
                   <code
-                    style={{
-                      fontFamily: "var(--fuente-mono)",
-                      fontSize: "11px",
-                      color: "var(--color-texto-frio)",
-                    }}
+                    className="e-373cc2"
                   >
                     {estado.colores[clave]}
                   </code>
@@ -574,14 +537,7 @@ export function LandingsUi() {
                     aria-label={`Color ${etiqueta}`}
                     value={estado.colores[clave]}
                     onChange={(e) => actualizarColor(clave, e.target.value)}
-                    style={{
-                      width: "28px",
-                      height: "24px",
-                      padding: 0,
-                      border: "none",
-                      background: "transparent",
-                      cursor: "pointer",
-                    }}
+                    className="e-7a3500"
                   />
                 </span>
               </label>
@@ -589,7 +545,7 @@ export function LandingsUi() {
           </div>
         </div>
 
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <div className="e-b5c973">
           <button
             type="button"
             className="boton-secundario"
@@ -609,15 +565,9 @@ export function LandingsUi() {
         <div
           role="group"
           aria-label="Selector de viewport"
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "10px",
-          }}
+          className="e-713085"
         >
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+          <div className="e-c21c70">
             {VIEWPORTS.map((vp) => {
               const activo = vp.id === viewport;
               const Icono =
@@ -637,11 +587,7 @@ export function LandingsUi() {
                   <Icono size={15} aria-hidden="true" />
                   <span>{vp.etiqueta}</span>
                   <span
-                    style={{
-                      fontSize: "11px",
-                      opacity: 0.85,
-                      fontFamily: "var(--fuente-mono)",
-                    }}
+                    className="e-bacbe1"
                   >
                     {vp.anchoLabel}
                   </span>
@@ -655,14 +601,7 @@ export function LandingsUi() {
         </div>
 
         <div
-          style={{
-            overflowX: "auto",
-            padding: "16px",
-            borderRadius: "var(--radio-control)",
-            border: "var(--borde-oscuro)",
-            background:
-              "color-mix(in srgb, var(--color-fondo-profundo) 90%, transparent)",
-          }}
+          className="e-330223"
         >
           <div style={estiloMarco}>
             <header
@@ -776,12 +715,7 @@ export function LandingsUi() {
                       <span>{beneficio.titulo || `Beneficio ${indice + 1}`}</span>
                     </h4>
                     <p
-                      style={{
-                        margin: 0,
-                        fontSize: "13px",
-                        lineHeight: 1.5,
-                        opacity: 0.85,
-                      }}
+                      className="e-da1691"
                     >
                       {beneficio.descripcion}
                     </p>
@@ -822,7 +756,7 @@ export function LandingsUi() {
         titulo="Exportar landing autocontenida"
         ayuda="Genera un único archivo HTML con CSS responsive integrado listo para desplegar."
       >
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px" }}>
+        <div className="e-8ebe1c">
           <button
             type="button"
             className="boton-primario"

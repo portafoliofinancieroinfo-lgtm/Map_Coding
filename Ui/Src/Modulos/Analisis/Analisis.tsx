@@ -194,27 +194,27 @@ export function Analisis({
     null;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div className="e-c7da91">
       <div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div className="e-c7da91">
           <form
-            className="panel-oscuro"
-            style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}
-            onSubmit={manejarEvaluar}
-          >
+      className="panel-oscuro e-b12c27"
+      
+      onSubmit={manejarEvaluar}
+     >
             <div className="campo-grupo">
               <label className="campo-etiqueta" htmlFor="analisis-ruta-app">
                 Carpeta de la aplicación (vacío = proyecto actual)
               </label>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <div className="e-3de8f9">
                 <input
-                  id="analisis-ruta-app"
-                  className="campo-entrada"
-                  style={{ flex: 1, minWidth: 240 }}
-                  placeholder="C:\Proyectos\MiAplicacion (vacío = Map_Coding)"
-                  value={rutaApp}
-                  onChange={(e) => setRutaApp(e.target.value)}
-                />
+         id="analisis-ruta-app"
+         className="campo-entrada e-9405df"
+         
+         placeholder="C:\Proyectos\MiAplicacion (vacío = Map_Coding)"
+         value={rutaApp}
+         onChange={(e) => setRutaApp(e.target.value)}
+        />
                 <button
                   type="button"
                   className="boton-secundario"
@@ -232,11 +232,7 @@ export function Analisis({
             </div>
 
             <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-                gap: 10,
-              }}
+              className="e-ab45c8"
             >
               <div className="campo-grupo">
                 <label className="campo-etiqueta" htmlFor="analisis-patron">
@@ -278,31 +274,25 @@ export function Analisis({
             </div>
 
             <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: 12,
-                flexWrap: "wrap",
-              }}
+              className="e-a9c411"
             >
-              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                <span className="campo-etiqueta" style={{ margin: 0 }}>
+              <div className="e-bbc056">
+                <span className="campo-etiqueta e-116966">
                   Ejes a analizar:
                 </span>
                 {EJES_DISPONIBLES.map((eje) => {
                   const activo = alcance.includes(eje.id);
                   return (
                     <label
-                      key={eje.id}
-                      className={`chip-formato ${activo ? "activo" : ""}`}
-                      style={{ cursor: "pointer" }}
-                    >
+           key={eje.id}
+           className={`chip-formato ${activo ? "activo" : ""} e-3b6a3a`}
+           
+          >
                       <input
                         type="checkbox"
                         checked={activo}
                         onChange={() => alternarEje(eje.id)}
-                        style={{ marginRight: 6 }}
+                        className="e-db2f62"
                       />
                       <span>{eje.etiqueta}</span>
                     </label>
@@ -324,23 +314,17 @@ export function Analisis({
           {error && <Aviso tipo="alerta">{error}</Aviso>}
 
           {resultado && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div className="e-c7da91">
               <div
-                className="panel-oscuro"
-                style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}
-              >
+        className="panel-oscuro e-b12c27"
+        
+       >
                 <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 10,
-                    flexWrap: "wrap",
-                  }}
+                  className="e-7cac50"
                 >
                   <div>
-                    <strong style={{ fontSize: 16 }}>Scorecard 0–100</strong>
-                    <p className="ayuda-campo" style={{ margin: "2px 0 0", wordBreak: "break-all" }}>
+                    <strong className="e-1444c6">Scorecard 0–100</strong>
+                    <p className="ayuda-campo e-7d51d4">
                       {resultado.ruta_app} · Alcance: {resultado.alcance.join(", ")}
                     </p>
                   </div>
@@ -360,68 +344,64 @@ export function Analisis({
                 </div>
 
                 <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-                    gap: 10,
-                  }}
+                  className="e-487fc0"
                 >
-                  <div className="ref-tarjeta" style={{ padding: 12 }}>
-                    <span className="ayuda-campo" style={{ margin: 0 }}>
+                  <div className="ref-tarjeta e-cc781b">
+                    <span className="ayuda-campo e-116966">
                       Puntaje Global
                     </span>
-                    <strong style={{ fontSize: 26 }}>{resultado.puntaje_global}/100</strong>
+                    <strong className="e-7afcb6">{resultado.puntaje_global}/100</strong>
                   </div>
 
                   {resultado.puntaje_documentacion_y_estructura !== null && (
-                    <div className="ref-tarjeta" style={{ padding: 12 }}>
-                      <span className="ayuda-campo" style={{ margin: 0 }}>
+                    <div className="ref-tarjeta e-cc781b">
+                      <span className="ayuda-campo e-116966">
                         Documentación y Estructura
                       </span>
-                      <strong style={{ fontSize: 22 }}>
+                      <strong className="e-881f70">
                         {resultado.puntaje_documentacion_y_estructura}/100
                       </strong>
                     </div>
                   )}
 
                   {resultado.puntaje_front !== null && (
-                    <div className="ref-tarjeta" style={{ padding: 12 }}>
-                      <span className="ayuda-campo" style={{ margin: 0 }}>
+                    <div className="ref-tarjeta e-cc781b">
+                      <span className="ayuda-campo e-116966">
                         Front
                       </span>
-                      <strong style={{ fontSize: 22 }}>{resultado.puntaje_front}/100</strong>
+                      <strong className="e-881f70">{resultado.puntaje_front}/100</strong>
                     </div>
                   )}
 
                   {resultado.puntaje_back !== null && (
-                    <div className="ref-tarjeta" style={{ padding: 12 }}>
-                      <span className="ayuda-campo" style={{ margin: 0 }}>
+                    <div className="ref-tarjeta e-cc781b">
+                      <span className="ayuda-campo e-116966">
                         Back
                       </span>
-                      <strong style={{ fontSize: 22 }}>{resultado.puntaje_back}/100</strong>
+                      <strong className="e-881f70">{resultado.puntaje_back}/100</strong>
                     </div>
                   )}
 
-                  <div className="ref-tarjeta" style={{ padding: 12 }}>
-                    <span className="ayuda-campo" style={{ margin: 0 }}>
+                  <div className="ref-tarjeta e-cc781b">
+                    <span className="ayuda-campo e-116966">
                       Seguridad (OWASP)
                     </span>
-                    <strong style={{ fontSize: 22 }}>{resultado.puntaje_seguridad}/100</strong>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 11, opacity: 0.85 }}>
+                    <strong className="e-881f70">{resultado.puntaje_seguridad}/100</strong>
+                    <div className="e-4891b3">
                       <span>Docs: {resultado.seguridad_por_pilar.documentacion}</span>
                       <span>· Front: {resultado.seguridad_por_pilar.front}</span>
                       <span>· Back: {resultado.seguridad_por_pilar.back}</span>
                     </div>
                   </div>
 
-                  <div className="ref-tarjeta sello-tarjeta" style={{ padding: 12 }}>
-                    <span className="ayuda-campo" style={{ margin: 0 }}>
+                  <div className="ref-tarjeta sello-tarjeta e-cc781b">
+                    <span className="ayuda-campo e-116966">
                       Originalidad (Sello)
                     </span>
-                    <strong style={{ fontSize: 22 }}>
+                    <strong className="e-881f70">
                       {typeof puntajeOrig === "number" ? `${puntajeOrig}/100` : "--"}
                     </strong>
-                    <span className="ayuda-campo" style={{ margin: 0, fontSize: 11 }}>
+                    <span className="ayuda-campo e-cf4b20">
                       {origRes
                         ? `${origRes.total_hallazgos} hallazgo(s)`
                         : "Sin evaluar"}
@@ -430,29 +410,25 @@ export function Analisis({
                 </div>
 
                 <div>
-                  <strong style={{ fontSize: 14 }}>
+                  <strong className="e-433de3">
                     Mejoras priorizadas ({resultado.mejoras_priorizadas.length})
                   </strong>
                   {resultado.mejoras_priorizadas.length === 0 ? (
                     <p className="ayuda-campo">Sin hallazgos críticos en los ejes analizados.</p>
                   ) : (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+                    <div className="e-fce417">
                       {resultado.mejoras_priorizadas.map((m, idx) => (
                         <div
-                          key={`${m.eje}-${idx}`}
-                          className="aviso aviso-info"
-                          style={{
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                            gap: 10,
-                          }}
-                        >
+             key={`${m.eje}-${idx}`}
+             className="aviso aviso-info e-ff2285"
+             
+            >
                           <div>
-                            <span className="etiqueta-item" style={{ marginRight: 6 }}>
+                            <span className="etiqueta-item e-db2f62">
                               {m.eje}
                             </span>
                             <strong>{m.titulo}</strong>
-                            <p className="ayuda-campo" style={{ margin: "2px 0 0" }}>
+                            <p className="ayuda-campo e-595542">
                               {m.detalle}
                             </p>
                           </div>
@@ -466,9 +442,9 @@ export function Analisis({
 
               {docRes && (
                 <div
-                  className="panel-oscuro"
-                  style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}
-                >
+         className="panel-oscuro e-1cb5fe"
+         
+        >
                   <strong>
                     Eje Documentación y Estructura ({docRes.puntaje}/100 · {docRes.patron_objetivo})
                   </strong>
@@ -482,13 +458,13 @@ export function Analisis({
                   </div>
 
                   <div>
-                    <strong style={{ fontSize: 13 }}>
+                    <strong className="e-5e0faa">
                       Carpetas faltantes ({docRes.carpetas_faltantes.length})
                     </strong>
                     {docRes.carpetas_faltantes.length === 0 ? (
                       <p className="ayuda-campo">Ninguna carpeta faltante.</p>
                     ) : (
-                      <div className="etiqueta-lista" style={{ marginTop: 4 }}>
+                      <div className="etiqueta-lista e-96ad60">
                         {docRes.carpetas_faltantes.map((c) => (
                           <span key={c} className="etiqueta-item">
                             {c}
@@ -499,13 +475,13 @@ export function Analisis({
                   </div>
 
                   <div>
-                    <strong style={{ fontSize: 13 }}>
+                    <strong className="e-5e0faa">
                       Documentación faltante ({docRes.documentacion_faltante.length})
                     </strong>
                     {docRes.documentacion_faltante.length === 0 ? (
                       <p className="ayuda-campo">Ningún documento estándar faltante.</p>
                     ) : (
-                      <div className="etiqueta-lista" style={{ marginTop: 4 }}>
+                      <div className="etiqueta-lista e-96ad60">
                         {docRes.documentacion_faltante.map((d) => (
                           <span key={d} className="etiqueta-item">
                             {d}
@@ -516,13 +492,13 @@ export function Analisis({
                   </div>
 
                   <div>
-                    <strong style={{ fontSize: 13 }}>
+                    <strong className="e-5e0faa">
                       Movimientos sugeridos ({docRes.movimientos_sugeridos.length})
                     </strong>
                     {docRes.movimientos_sugeridos.length === 0 ? (
                       <p className="ayuda-campo">Sin movimientos sugeridos.</p>
                     ) : (
-                      <ul style={{ margin: "4px 0 0 18px", padding: 0, fontSize: 13 }}>
+                      <ul className="e-69449f">
                         {docRes.movimientos_sugeridos.map((m, idx) => (
                           <li key={idx}>{m}</li>
                         ))}
@@ -534,9 +510,9 @@ export function Analisis({
 
               {frontRes && (
                 <div
-                  className="panel-oscuro"
-                  style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}
-                >
+         className="panel-oscuro e-b12c27"
+         
+        >
                   <strong>Eje Front ({frontRes.puntaje}/100)</strong>
                   <div className="etiqueta-lista">
                     <span className="etiqueta-item">
@@ -562,8 +538,8 @@ export function Analisis({
 
                   {compRec && compRec.sugerencias.length > 0 && (
                     <div>
-                      <strong style={{ fontSize: 13 }}>Sugerencias de componentes</strong>
-                      <ul style={{ margin: "4px 0 0 18px", padding: 0, fontSize: 13 }}>
+                      <strong className="e-5e0faa">Sugerencias de componentes</strong>
+                      <ul className="e-69449f">
                         {compRec.sugerencias.map((sug, idx) => (
                           <li key={idx}>{sug}</li>
                         ))}
@@ -572,9 +548,9 @@ export function Analisis({
                   )}
 
                   {disenoRec && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                        <strong style={{ fontSize: 13 }}>Diseño interpolado con paleta WCAG</strong>
+                    <div className="e-be2653">
+                      <div className="e-36764d">
+                        <strong className="e-5e0faa">Diseño interpolado con paleta WCAG</strong>
                         <span className="etiqueta-item">
                           Referentes usados: {disenoRec.referentes_usados}
                         </span>
@@ -587,11 +563,7 @@ export function Analisis({
                       </div>
 
                       <div
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
-                          gap: 8,
-                        }}
+                        className="e-72f208"
                       >
                         {(
                           [
@@ -605,10 +577,10 @@ export function Analisis({
                           ] as const
                         ).map(([clave, hex]) => (
                           <div
-                            key={clave}
-                            className="ref-tarjeta"
-                            style={{ padding: 8, flexDirection: "row", alignItems: "center", gap: 8 }}
-                          >
+              key={clave}
+              className="ref-tarjeta e-7c8d08"
+              
+             >
                             <span
                               className="muestra-color"
                               style={{
@@ -620,7 +592,7 @@ export function Analisis({
                               }}
                               title={hex}
                             />
-                            <span style={{ fontSize: 12 }}>
+                            <span className="e-6cb285">
                               <strong>{clave}</strong>
                               <br />
                               <code className="celda-mono">{hex}</code>
@@ -635,9 +607,9 @@ export function Analisis({
 
               {backRes && (
                 <div
-                  className="panel-oscuro"
-                  style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10 }}
-                >
+         className="panel-oscuro e-1cb5fe"
+         
+        >
                   <strong>
                     Eje Back — Cartografía Front ↔ API ↔ Back ↔ SQL ({backRes.puntaje}/100)
                   </strong>
@@ -690,7 +662,7 @@ export function Analisis({
                   </div>
 
                   {origRes.hallazgos.length === 0 ? (
-                    <p className="ayuda-campo" style={{ margin: 0 }}>
+                    <p className="ayuda-campo e-116966">
                       Sin hallazgos de originalidad pendientes.
                     </p>
                   ) : (
@@ -721,21 +693,15 @@ export function Analisis({
 
               {examenPisa && (
                 <div
-                  className="panel-oscuro"
-                  style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}
-                >
+         className="panel-oscuro e-b12c27"
+         
+        >
                   <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: 10,
-                      flexWrap: "wrap",
-                    }}
+                    className="e-7cac50"
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <div className="e-36764d">
                       <ShieldAlert size={16} />
-                      <strong style={{ fontSize: 15 }}>
+                      <strong className="e-de0080">
                         Examen PISA ({examenPisa.aprobadas}/{examenPisa.total_preguntas} criterios aprobados ·{" "}
                         {examenPisa.puntaje_pisa}/100)
                       </strong>
@@ -745,7 +711,7 @@ export function Analisis({
                     </span>
                   </div>
 
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                  <div className="e-afe896">
                     <div className="grupo-chips" role="group" aria-label="Filtrar Examen PISA por eje">
                       {(
                         [
@@ -790,7 +756,7 @@ export function Analisis({
                   {preguntasPisaFiltradas.length === 0 ? (
                     <Aviso tipo="info">No hay criterios que coincidan con los filtros seleccionados.</Aviso>
                   ) : (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    <div className="e-be2653">
                       {preguntasPisaFiltradas.map((q) => (
                         <div
                           key={q.id}
@@ -801,8 +767,8 @@ export function Analisis({
                             borderColor: q.aprobado ? "color-mix(in srgb, var(--color-ok) 35%, transparent)" : "color-mix(in srgb, var(--color-rosado) 45%, transparent)",
                           }}
                         >
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                          <div className="e-24ce67">
+                            <div className="e-b3e343">
                               <span className="etiqueta-item">
                                 {q.aprobado ? "Aprobada" : "Reprobada"}
                               </span>
@@ -814,19 +780,19 @@ export function Analisis({
                             <span className="etiqueta-item">{q.peso} pts</span>
                           </div>
 
-                          <strong style={{ fontSize: 14 }}>{q.pregunta}</strong>
+                          <strong className="e-433de3">{q.pregunta}</strong>
 
-                          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8, fontSize: 12 }}>
-                            <p className="ayuda-campo" style={{ margin: 0 }}>
+                          <div className="e-9325fd">
+                            <p className="ayuda-campo e-116966">
                               <strong>Esto SÍ:</strong> {q.que_si}
                             </p>
-                            <p className="ayuda-campo" style={{ margin: 0 }}>
+                            <p className="ayuda-campo e-116966">
                               <strong>Esto NO:</strong> {q.que_no}
                             </p>
                           </div>
 
                           {q.evidencia.length > 0 && (
-                            <div className="etiqueta-lista" style={{ marginTop: 2 }}>
+                            <div className="etiqueta-lista e-7a21c6">
                               {q.evidencia.map((ev, idx) => (
                                 <code key={`${q.id}-ev-${idx}`} className="etiqueta-item">
                                   {ev}
@@ -844,16 +810,16 @@ export function Analisis({
           )}
 
           <div
-            className="panel-oscuro"
-            style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      className="panel-oscuro e-b12c27"
+      
+     >
+            <div className="e-7cac50">
               <div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div className="e-015a5e">
                   <Layout size={16} />
-                  <strong style={{ fontSize: 15 }}>Propuesta de Frontends Interactivos</strong>
+                  <strong className="e-de0080">Propuesta de Frontends Interactivos</strong>
                 </div>
-                <p className="ayuda-campo" style={{ margin: "2px 0 0" }}>
+                <p className="ayuda-campo e-595542">
                   Genera 3 propuestas visuales (Dark Pro, Editorial Claro y Bento Modular) basadas en tus referentes reales e inspecciónalas en vivo.
                 </p>
               </div>
@@ -875,7 +841,7 @@ export function Analisis({
             {errorFrontends && <Aviso tipo="alerta">{errorFrontends}</Aviso>}
 
             {propuestasFront && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div className="e-e12feb">
                 <div className="grupo-chips" role="tablist" aria-label="Propuestas de Frontend">
                   {propuestasFront.propuestas.map((prop) => (
                     <button
@@ -892,12 +858,12 @@ export function Analisis({
                 </div>
 
                 {propuestaActiva && (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                      <p className="ayuda-campo" style={{ margin: 0 }}>
+                  <div className="e-e12feb">
+                    <div className="e-7cac50">
+                      <p className="ayuda-campo e-116966">
                         {propuestaActiva.descripcion}
                       </p>
-                      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                      <div className="e-25b528">
                         {Object.entries(propuestaActiva.paleta).map(([clave, hex]) => (
                           <span
                             key={clave}
@@ -918,11 +884,11 @@ export function Analisis({
 
                     <div className="ref-grid">
                       {propuestaActiva.pantallas.map((pant, idx) => (
-                        <div key={`${pant.nombre}-${idx}`} className="ref-tarjeta" style={{ padding: 12, gap: 6 }}>
-                          <strong style={{ fontSize: 13 }}>{pant.nombre}</strong>
-                          <div style={{ fontSize: 12 }}>
+                        <div key={`${pant.nombre}-${idx}`} className="ref-tarjeta e-1cea03">
+                          <strong className="e-5e0faa">{pant.nombre}</strong>
+                          <div className="e-6cb285">
                             <span className="ayuda-campo">Botones:</span>{" "}
-                            <span className="etiqueta-lista" style={{ display: "inline-flex", marginLeft: 4 }}>
+                            <span className="etiqueta-lista e-078008">
                               {pant.botones.map((b) => (
                                 <span key={b} className="etiqueta-item">
                                   {b}
@@ -930,9 +896,9 @@ export function Analisis({
                               ))}
                             </span>
                           </div>
-                          <div style={{ fontSize: 12 }}>
+                          <div className="e-6cb285">
                             <span className="ayuda-campo">Componentes:</span>{" "}
-                            <span className="etiqueta-lista" style={{ display: "inline-flex", marginLeft: 4 }}>
+                            <span className="etiqueta-lista e-078008">
                               {pant.componentes.map((c) => (
                                 <span key={c} className="etiqueta-item">
                                   {c}
@@ -948,13 +914,7 @@ export function Analisis({
                       srcDoc={propuestaActiva.html_preview}
                       sandbox=""
                       title={`Vista previa de ${propuestaActiva.nombre}`}
-                      style={{
-                        width: "100%",
-                        height: 420,
-                        border: "1px solid color-mix(in srgb, var(--color-pizarra) 25%, transparent)",
-                        borderRadius: 10,
-                        backgroundColor: "var(--color-blanco)",
-                      }}
+                      className="e-07fc4d"
                     />
                   </div>
                 )}
@@ -965,7 +925,7 @@ export function Analisis({
       </div>
 
       <Avanzado resumen="Herramientas detalladas (Auditoría UI Playwright, Explorador de archivos y Generador)">
-        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+        <div className="e-2cde2f">
           <Auditoria />
           <Codigo estadoIa={estadoIa} />
         </div>

@@ -166,13 +166,13 @@ export function ReferentesArquitectura() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div className="e-2b1e4d">
       <Paso
         numero={1}
         titulo="Elige y compara la arquitectura ideal para tu proyecto"
         ayuda="Selecciona el tipo de aplicación y cómo va a crecer para recibir una recomendación clara y revisar si tus carpetas cumplen el estándar."
       >
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="e-a56c85">
           <div className="grupo-chips">
             <button
               type="button"
@@ -195,7 +195,7 @@ export function ReferentesArquitectura() {
             ))}
           </div>
 
-          <div className="campo-grupo" style={{ maxWidth: 320 }}>
+          <div className="campo-grupo e-3521b3">
             <label className="campo-etiqueta" htmlFor="arq-escenario">
               Escenario del proyecto
             </label>
@@ -222,20 +222,20 @@ export function ReferentesArquitectura() {
 
         {comparacion?.recomendada && (
           <div
-            className="ref-tarjeta"
-            style={{ borderColor: "var(--acento, var(--color-azul-vivo))", marginTop: 8 }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      className="ref-tarjeta e-1d4ae2"
+      
+     >
+            <div className="e-36764d">
               <Award size={16} color="var(--color-rosa)" />
               <strong>Recomendada para {etiquetaTipo(comparacion.tipo_proyecto)}:</strong>
               <span className="etiqueta-item">{comparacion.recomendada.nombre}</span>
             </div>
-            <p style={{ margin: 0 }}>{comparacion.motivo_recomendacion}</p>
+            <p className="e-116966">{comparacion.motivo_recomendacion}</p>
           </div>
         )}
 
-        <div className="barra-acciones-linea" style={{ marginTop: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-          <div className="campo-grupo" style={{ minWidth: 240, flex: 1 }}>
+        <div className="barra-acciones-linea e-ccec2f">
+          <div className="campo-grupo e-359a14">
             <label className="campo-etiqueta" htmlFor="arq-ruta-diag">
               Ruta del proyecto a diagnosticar (opcional)
             </label>
@@ -261,7 +261,7 @@ export function ReferentesArquitectura() {
         {errorDiagnostico && <Aviso tipo="alerta">{errorDiagnostico}</Aviso>}
 
         {diagnostico && (
-          <div className="panel-oscuro" style={{ padding: 12, marginTop: 8, display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="panel-oscuro e-1be778">
             <div className="etiqueta-lista">
               <span className="etiqueta-item">Patrón: {diagnostico.patron_objetivo}</span>
               <span className="etiqueta-item">
@@ -269,13 +269,13 @@ export function ReferentesArquitectura() {
               </span>
             </div>
             <div>
-              <strong style={{ fontSize: 13 }}>
+              <strong className="e-5e0faa">
                 Carpetas faltantes ({diagnostico.carpetas_faltantes.length})
               </strong>
               {diagnostico.carpetas_faltantes.length === 0 ? (
                 <p className="ayuda-campo">Todas las carpetas esperadas están presentes.</p>
               ) : (
-                <div className="etiqueta-lista" style={{ marginTop: 4 }}>
+                <div className="etiqueta-lista e-96ad60">
                   {diagnostico.carpetas_faltantes.map((c) => (
                     <span key={c} className="etiqueta-item">
                       {c}
@@ -285,10 +285,10 @@ export function ReferentesArquitectura() {
               )}
             </div>
             <div>
-              <strong style={{ fontSize: 13 }}>
+              <strong className="e-5e0faa">
                 Medición de carpetas ({diagnostico.medicion.archivos_total} archivos)
               </strong>
-              <div style={{ overflowX: "auto", marginTop: 4 }}>
+              <div className="e-790cd6">
                 <table className="tabla-swarm">
                   <thead>
                     <tr>
@@ -322,13 +322,13 @@ export function ReferentesArquitectura() {
               </p>
             </div>
             <div>
-              <strong style={{ fontSize: 13 }}>
+              <strong className="e-5e0faa">
                 Movimientos sugeridos ({diagnostico.movimientos_sugeridos.length})
               </strong>
               {diagnostico.movimientos_sugeridos.length === 0 ? (
                 <p className="ayuda-campo">No se sugieren movimientos estructurales.</p>
               ) : (
-                <ul style={{ margin: "4px 0 0 18px", padding: 0, fontSize: 13 }}>
+                <ul className="e-69449f">
                   {diagnostico.movimientos_sugeridos.map((m, idx) => (
                     <li key={idx}>{m}</li>
                   ))}
@@ -359,9 +359,9 @@ export function ReferentesArquitectura() {
                   className="ref-tarjeta"
                   style={{ borderColor: esRecomendada ? "var(--color-rosa)" : undefined }}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <div className="e-24ce67">
                     <span className="etiqueta-item">{etiquetaTipo(ref.tipo_proyecto)}</span>
-                    <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                    <div className="e-c87525">
                       {ref.scorecard && (
                         <span className="etiqueta-item">
                           Scorecard: {ref.scorecard.puntaje_base}/100
@@ -370,12 +370,12 @@ export function ReferentesArquitectura() {
                       {esRecomendada && <span className="etiqueta-item">Recomendada</span>}
                       {!ref.es_base && (
                         <button
-                          type="button"
-                          className="boton-secundario"
-                          style={{ padding: "4px 8px" }}
-                          aria-label={`Eliminar ${ref.nombre}`}
-                          onClick={() => void manejarEliminar(ref.id)}
-                        >
+             type="button"
+             className="boton-secundario e-f26165"
+             
+             aria-label={`Eliminar ${ref.nombre}`}
+             onClick={() => void manejarEliminar(ref.id)}
+            >
                           <Trash2 size={13} />
                         </button>
                       )}
@@ -383,8 +383,8 @@ export function ReferentesArquitectura() {
                   </div>
 
                   <div>
-                    <h3 style={{ margin: 0, fontSize: 16 }}>{ref.nombre}</h3>
-                    <span className="celda-mono" style={{ fontSize: 12 }}>
+                    <h3 className="e-449979">{ref.nombre}</h3>
+                    <span className="celda-mono e-6cb285">
                       Patrón: {ref.patron}
                     </span>
                   </div>
@@ -394,7 +394,7 @@ export function ReferentesArquitectura() {
                       <span className="campo-etiqueta">
                         <FolderTree size={12} /> Estructura de carpetas
                       </span>
-                      <pre className="bloque-codigo" style={{ marginTop: 6, fontSize: 12 }}>
+                      <pre className="bloque-codigo e-b2a9e0">
                         <code>{ref.estructura.join("\n")}</code>
                       </pre>
                     </div>
@@ -403,7 +403,7 @@ export function ReferentesArquitectura() {
                   {ref.capas.length > 0 && (
                     <div>
                       <span className="campo-etiqueta">Capas</span>
-                      <div className="etiqueta-lista" style={{ marginTop: 4 }}>
+                      <div className="etiqueta-lista e-96ad60">
                         {ref.capas.map((c) => (
                           <span key={c} className="etiqueta-item">
                             {c}
@@ -416,7 +416,7 @@ export function ReferentesArquitectura() {
                   {ref.patrones.length > 0 && (
                     <div>
                       <span className="campo-etiqueta">Patrones</span>
-                      <div className="etiqueta-lista" style={{ marginTop: 4 }}>
+                      <div className="etiqueta-lista e-96ad60">
                         {ref.patrones.map((p) => (
                           <span key={p} className="etiqueta-item">
                             {p}
@@ -429,7 +429,7 @@ export function ReferentesArquitectura() {
                   {ref.ventajas.length > 0 && (
                     <div>
                       <span className="campo-etiqueta">Ventajas</span>
-                      <ul style={{ margin: "4px 0 0 18px", padding: 0, fontSize: 13 }}>
+                      <ul className="e-69449f">
                         {ref.ventajas.map((v, i) => (
                           <li key={i}>{v}</li>
                         ))}
@@ -440,7 +440,7 @@ export function ReferentesArquitectura() {
                   {ref.desventajas.length > 0 && (
                     <div>
                       <span className="campo-etiqueta">Contras</span>
-                      <ul style={{ margin: "4px 0 0 18px", padding: 0, fontSize: 13 }}>
+                      <ul className="e-69449f">
                         {ref.desventajas.map((d, i) => (
                           <li key={i}>{d}</li>
                         ))}
@@ -451,7 +451,7 @@ export function ReferentesArquitectura() {
                   {ref.scorecard && ref.scorecard.criterios.length > 0 && (
                     <div>
                       <span className="campo-etiqueta">Scorecard ({ref.scorecard.puntaje_base}/100)</span>
-                      <ul style={{ margin: "4px 0 0 18px", padding: 0, fontSize: 12 }}>
+                      <ul className="e-0a07c9">
                         {ref.scorecard.criterios.map((c, i) => (
                           <li key={i}>{c}</li>
                         ))}
@@ -462,7 +462,7 @@ export function ReferentesArquitectura() {
                   {ref.seguridad && ref.seguridad.length > 0 && (
                     <div>
                       <span className="campo-etiqueta">Seguridad</span>
-                      <ul style={{ margin: "4px 0 0 18px", padding: 0, fontSize: 12 }}>
+                      <ul className="e-0a07c9">
                         {ref.seguridad.map((regla, i) => (
                           <li key={i}>{regla}</li>
                         ))}
@@ -473,19 +473,19 @@ export function ReferentesArquitectura() {
                   {ref.interconexiones && (
                     <div>
                       <span className="campo-etiqueta">Interconexiones Front / Back / Docs</span>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 3, marginTop: 4, fontSize: 12 }}>
+                      <div className="e-5dcd32">
                         {ref.interconexiones.front && (
-                          <span className="ayuda-campo" style={{ margin: 0 }}>
+                          <span className="ayuda-campo e-116966">
                             <strong>Front:</strong> {ref.interconexiones.front}
                           </span>
                         )}
                         {ref.interconexiones.back && (
-                          <span className="ayuda-campo" style={{ margin: 0 }}>
+                          <span className="ayuda-campo e-116966">
                             <strong>Back:</strong> {ref.interconexiones.back}
                           </span>
                         )}
                         {ref.interconexiones.documentacion && (
-                          <span className="ayuda-campo" style={{ margin: 0 }}>
+                          <span className="ayuda-campo e-116966">
                             <strong>Documentación:</strong> {ref.interconexiones.documentacion}
                           </span>
                         )}
@@ -494,7 +494,7 @@ export function ReferentesArquitectura() {
                   )}
 
                   {ref.cuando_usar && (
-                    <p className="ayuda-campo" style={{ marginTop: "auto" }}>
+                    <p className="ayuda-campo e-26d3d1">
                       <strong>Cuándo usar:</strong> {ref.cuando_usar}
                     </p>
                   )}
@@ -510,8 +510,8 @@ export function ReferentesArquitectura() {
         titulo="Registrar nueva arquitectura de referencia"
         ayuda="Guarda solo estructura de carpetas, capas, patrones y criterios (no pegues código fuente completo)."
       >
-        <form onSubmit={(e) => void manejarCrear(e)} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+        <form onSubmit={(e) => void manejarCrear(e)} className="e-a56c85">
+          <div className="e-f0a13b">
             <div className="campo-grupo">
               <label className="campo-etiqueta" htmlFor="arq-nombre">
                 Nombre
@@ -569,7 +569,7 @@ export function ReferentesArquitectura() {
             />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+          <div className="e-f0a13b">
             <div className="campo-grupo">
               <label className="campo-etiqueta" htmlFor="arq-capas">
                 Capas (separadas por coma)
@@ -596,7 +596,7 @@ export function ReferentesArquitectura() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+          <div className="e-f0a13b">
             <div className="campo-grupo">
               <label className="campo-etiqueta" htmlFor="arq-ventajas">
                 Ventajas (separadas por coma)

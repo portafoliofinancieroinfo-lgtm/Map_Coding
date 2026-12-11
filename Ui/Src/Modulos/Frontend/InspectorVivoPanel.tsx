@@ -271,7 +271,7 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
   }
 
   return (
-    <div style={{ display: "grid", gap: "16px" }}>
+    <div className="e-7e970f">
       <Paso
         numero={1}
         titulo="Conectar app local en vivo"
@@ -279,14 +279,9 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
       >
         <form
           onSubmit={(e) => void manejarConectarApp(e)}
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "10px",
-            alignItems: "flex-end",
-          }}
+          className="e-e28814"
         >
-          <label className="campo-grupo" style={{ flex: "1 1 280px", margin: 0 }}>
+          <label className="campo-grupo e-3d2809">
             <span className="campo-etiqueta">URL de la app local</span>
             <input
               type="url"
@@ -328,7 +323,7 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
                 <span>Modo inspección (#{marcadores.length + 1})</span>
               </button>
 
-              <div style={{ display: "flex", gap: "6px" }}>
+              <div className="e-49cd09">
                 <button
                   type="button"
                   className={
@@ -372,12 +367,12 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
         </form>
 
         {errorVivo && (
-          <div style={{ marginTop: "10px" }}>
+          <div className="e-d2c171">
             <Aviso tipo="alerta">{errorVivo}</Aviso>
           </div>
         )}
         {avisoVivo && !errorVivo && (
-          <div style={{ marginTop: "10px" }}>
+          <div className="e-d2c171">
             <Aviso tipo="exito">{avisoVivo}</Aviso>
           </div>
         )}
@@ -385,12 +380,7 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
 
       {sesionVivo && (
         <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "16px",
-            alignItems: "flex-start",
-          }}
+          className="e-66d950"
         >
           {/* Lienzo Iframe */}
           <div
@@ -407,14 +397,7 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
             }}
           >
             <div
-              style={{
-                width: "100%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                fontSize: "12px",
-                opacity: 0.8,
-              }}
+              className="e-385acd"
             >
               <span>
                 {modoInspeccion
@@ -442,36 +425,21 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
 
           {/* Panel lateral de marcadores */}
           <aside
-            style={{
-              flex: "0 1 380px",
-              width: "100%",
-              maxWidth: "420px",
-              display: "grid",
-              gap: "12px",
-              padding: "14px",
-              borderRadius: "12px",
-              border: "1px solid color-mix(in srgb, var(--color-pizarra) 24%, transparent)",
-              backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 35%, transparent)",
-            }}
+            className="e-f19536"
           >
             <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: "8px",
-              }}
+              className="e-60550a"
             >
-              <strong style={{ fontSize: "14px" }}>
+              <strong className="e-433de3">
                 Marcadores ({marcadores.length})
               </strong>
               {marcadores.length > 0 && (
                 <button
-                  type="button"
-                  className="boton-secundario"
-                  onClick={() => setMarcadores([])}
-                  style={{ padding: "4px 8px", fontSize: "12px" }}
-                >
+         type="button"
+         className="boton-secundario e-5f26fb"
+         onClick={() => setMarcadores([])}
+         
+        >
                   <RotateCcw size={13} />
                   <span>Limpiar</span>
                 </button>
@@ -485,65 +453,27 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
               </Ayuda>
             ) : (
               <div
-                style={{
-                  display: "grid",
-                  gap: "12px",
-                  maxHeight: "560px",
-                  overflowY: "auto",
-                  paddingRight: "2px",
-                }}
+                className="e-655aa5"
               >
                 {marcadores.map((m, idx) => (
                   <article
                     key={m.id}
-                    style={{
-                      display: "grid",
-                      gap: "10px",
-                      padding: "12px",
-                      borderRadius: "10px",
-                      border: "1px solid color-mix(in srgb, var(--color-pizarra) 24%, transparent)",
-                      backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 55%, transparent)",
-                    }}
+                    className="e-7c9d31"
                   >
                     <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: "8px",
-                      }}
+                      className="e-60550a"
                     >
                       <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "8px",
-                          minWidth: 0,
-                        }}
+                        className="e-272770"
                       >
                         <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            padding: "2px 8px",
-                            borderRadius: "999px",
-                            fontSize: "12px",
-                            fontWeight: 700,
-                            backgroundColor: "color-mix(in srgb, var(--color-acento-primario) 24%, transparent)",
-                            color: "var(--color-acento-suave)",
-                          }}
+                          className="e-44d8c0"
                         >
                           #{idx + 1}
                         </span>
                         {m.componente && (
                           <strong
-                            style={{
-                              fontSize: "13px",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
+                            className="e-51ca4d"
                             title={m.componente}
                           >
                             {m.componente}
@@ -551,35 +481,25 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
                         )}
                       </div>
                       <button
-                        type="button"
-                        className="boton-secundario"
-                        onClick={() => eliminarMarcador(m.id)}
-                        aria-label={`Eliminar marcador #${idx + 1}`}
-                        style={{ padding: "4px 6px" }}
-                      >
+            type="button"
+            className="boton-secundario e-b4369f"
+            onClick={() => eliminarMarcador(m.id)}
+            aria-label={`Eliminar marcador #${idx + 1}`}
+            
+           >
                         <Trash2 size={13} />
                       </button>
                     </div>
 
-                    <div style={{ display: "grid", gap: "4px", fontSize: "11px", opacity: 0.82 }}>
+                    <div className="e-efd683">
                       <code
-                        style={{
-                          wordBreak: "break-all",
-                          padding: "4px 6px",
-                          borderRadius: "6px",
-                          backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 65%, transparent)",
-                        }}
+                        className="e-f922a4"
                       >
                         {m.selector}
                       </code>
                       {(m.origen || m.dimensiones) && (
                         <div
-                          style={{
-                            display: "flex",
-                            flexWrap: "wrap",
-                            justifyContent: "space-between",
-                            gap: "6px",
-                          }}
+                          className="e-40fb6f"
                         >
                           {m.origen && <span title={m.origen}>{m.origen}</span>}
                           {m.dimensiones && (
@@ -592,7 +512,7 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
                       )}
                     </div>
 
-                    <label className="campo-grupo" style={{ margin: 0 }}>
+                    <label className="campo-grupo e-116966">
                       <span className="campo-etiqueta">Texto visible (en vivo)</span>
                       <input
                         type="text"
@@ -604,16 +524,12 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
                     </label>
 
                     <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                        gap: "8px",
-                      }}
+                      className="e-453fa1"
                     >
                       {CAMPOS_ESTILO_VIVO.map((campo) => (
-                        <label key={campo.clave} className="campo-grupo" style={{ margin: 0 }}>
+                        <label key={campo.clave} className="campo-grupo e-116966">
                           <span className="campo-etiqueta">{campo.etiqueta}</span>
-                          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                          <div className="e-b88d18">
                             {campo.esColor && (
                               <input
                                 type="color"
@@ -625,16 +541,7 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
                                   actualizarEstiloMarcador(m.id, campo.clave, e.target.value)
                                 }
                                 aria-label={`${campo.etiqueta} marcador #${idx + 1}`}
-                                style={{
-                                  width: "30px",
-                                  height: "30px",
-                                  padding: "1px",
-                                  border: "none",
-                                  borderRadius: "6px",
-                                  cursor: "pointer",
-                                  background: "transparent",
-                                  flexShrink: 0,
-                                }}
+                                className="e-238bf5"
                               />
                             )}
                             <input
@@ -651,7 +558,7 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
                       ))}
                     </div>
 
-                    <label className="campo-grupo" style={{ margin: 0 }}>
+                    <label className="campo-grupo e-116966">
                       <span className="campo-etiqueta">Qué cambiar</span>
                       <textarea
                         className="campo-entrada"
@@ -667,12 +574,12 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
             )}
 
             <button
-              type="button"
-              className="boton-primario"
-              disabled={marcadores.length === 0 || enviandoCambios}
-              onClick={() => void manejarEnviarCambiosAlChat()}
-              style={{ width: "100%", justifyContent: "center" }}
-            >
+       type="button"
+       className="boton-primario e-4a2700"
+       disabled={marcadores.length === 0 || enviandoCambios}
+       onClick={() => void manejarEnviarCambiosAlChat()}
+       
+      >
               {enviandoCambios ? (
                 <>
                   <Loader2 size={15} className="icono-girando" />
@@ -688,16 +595,7 @@ export function InspectorVivoPanel({ alCambiarProxy }: PropsInspectorVivoPanel) 
 
             {ultimoBloqueCambios && (
               <pre
-                style={{
-                  margin: 0,
-                  padding: "10px",
-                  fontSize: "11px",
-                  whiteSpace: "pre-wrap",
-                  borderRadius: "8px",
-                  backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 75%, transparent)",
-                  maxHeight: "180px",
-                  overflowY: "auto",
-                }}
+                className="e-3b6e62"
               >
                 {ultimoBloqueCambios}
               </pre>

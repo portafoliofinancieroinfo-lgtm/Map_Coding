@@ -615,14 +615,14 @@ export function MapaVisual() {
                   ))}
                 </div>
                 <input
-                  type="search"
-                  className="mapa-input"
-                  style={{ maxWidth: 260 }}
-                  value={busqueda}
-                  onChange={(ev) => setBusqueda(ev.target.value)}
-                  placeholder="Filtrar pieza u origen..."
-                  aria-label="Filtrar objetos visuales"
-                />
+         type="search"
+         className="mapa-input e-55585d"
+         
+         value={busqueda}
+         onChange={(ev) => setBusqueda(ev.target.value)}
+         placeholder="Filtrar pieza u origen..."
+         aria-label="Filtrar objetos visuales"
+        />
               </>
             )}
 
@@ -632,14 +632,14 @@ export function MapaVisual() {
                   {frontFiltrado.length} archivos frontend indexados
                 </span>
                 <input
-                  type="search"
-                  className="mapa-input"
-                  style={{ maxWidth: 280 }}
-                  value={busqueda}
-                  onChange={(ev) => setBusqueda(ev.target.value)}
-                  placeholder="Filtrar archivo o /api/..."
-                  aria-label="Filtrar relaciones de codigo"
-                />
+         type="search"
+         className="mapa-input e-2f3f7d"
+         
+         value={busqueda}
+         onChange={(ev) => setBusqueda(ev.target.value)}
+         placeholder="Filtrar archivo o /api/..."
+         aria-label="Filtrar relaciones de codigo"
+        />
               </>
             )}
           </div>

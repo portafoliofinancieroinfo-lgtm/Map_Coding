@@ -258,7 +258,7 @@ export function Referentes({
       : null;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+    <div className="e-2b1e4d">
       {referenteActivo ? (
         <ReferenteDetalle
           referenteActivo={referenteActivo}
@@ -289,14 +289,14 @@ export function Referentes({
 
           {avisoExtraccion && <Aviso tipo="info">{avisoExtraccion}</Aviso>}
 
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <div className="e-b5c973">
             <button
-              type="button"
-              className="boton-secundario"
-              style={{ padding: "5px 10px", fontSize: 12 }}
-              disabled={sembrandoBase || cargando}
-              onClick={() => void manejarSembrarBase()}
-            >
+       type="button"
+       className="boton-secundario e-b81254"
+       
+       disabled={sembrandoBase || cargando}
+       onClick={() => void manejarSembrarBase()}
+      >
               {sembrandoBase ? <Loader2 size={13} className="icono-girando" /> : <Sparkles size={13} />}
               <span>{sembrandoBase ? "Cargando base…" : "Cargar referentes base (6)"}</span>
             </button>
@@ -358,16 +358,10 @@ export function Referentes({
 
                     <div>
                       <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 8,
-                          flexWrap: "wrap",
-                        }}
+                        className="e-9211d4"
                       >
-                        <h3 style={{ margin: 0, fontSize: "16px" }}>{ref.nombre}</h3>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <h3 className="e-449979">{ref.nombre}</h3>
+                        <div className="e-b3e343">
                           {ref.scorecard && (
                             <span className="etiqueta-item">
                               {ref.scorecard.puntaje}/100
@@ -380,23 +374,18 @@ export function Referentes({
                       </div>
                       {esUrl ? (
                         <a
-                          href={ref.origen}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="ayuda-campo"
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 4,
-                            wordBreak: "break-all",
-                          }}
-                          onClick={(evento) => evento.stopPropagation()}
-                        >
+             href={ref.origen}
+             target="_blank"
+             rel="noreferrer"
+             className="ayuda-campo e-728d61"
+             
+             onClick={(evento) => evento.stopPropagation()}
+            >
                           <span>{ref.origen}</span>
                           <ExternalLink size={12} />
                         </a>
                       ) : (
-                        <p className="ayuda-campo" style={{ wordBreak: "break-all" }}>
+                        <p className="ayuda-campo e-752397">
                           {ref.origen}
                         </p>
                       )}
@@ -425,7 +414,7 @@ export function Referentes({
                     {analizado && (
                       <div onClick={(evento) => evento.stopPropagation()}>
                         <Avanzado resumen="Ver tokens y detalles">
-                          <div className="ref-muestras" style={{ marginBottom: 8 }}>
+                          <div className="ref-muestras e-fdf33f">
                             {colores.map((hex, indice) => (
                               <span key={`${indice}-${hex}`} className="ref-muestra">
                                 <span

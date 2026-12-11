@@ -4,4 +4,3 @@ Fuente unica de lo que queda por hacer (regla en `AGENTS.md`). Borrar cada pendi
 
 Formato: `P-NNN | estado | alta | que y por que | hecho cuando`
 
-- P-001 | abierto | 2026-12-11 | `front_sin_inline_excesivo` falla en Map_Coding: mas de 8 estilos inline (p. ej. `Ui/Src/App.tsx:312`, `Ui/Src/Base/SelloExoneracion.tsx:35`). Moverlos a clases CSS | La pregunta aprueba (8 o menos ocurrencias)

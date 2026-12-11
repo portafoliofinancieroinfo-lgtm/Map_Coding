@@ -81,7 +81,7 @@ function TarjetaCodigo({
   }
 
   return (
-    <div className="panel-resultado" style={{ marginTop: 8, marginBottom: 8 }}>
+    <div className="panel-resultado e-07827b">
       <div className="barra-acciones-linea">
         <span className="etiqueta-item">{lenguaje}</span>
         <button type="button" className="boton-secundario" onClick={() => void copiar()}>
@@ -98,7 +98,7 @@ export function MarkdownChat({ texto }: { texto: string }) {
   const segmentos = dividirBloquesCodigo(texto);
 
   return (
-    <div className="chat-texto" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <div className="chat-texto e-14b4b5">
       {segmentos.map((seg, idx) => {
         if (seg.tipo === "codigo") {
           return (
@@ -112,13 +112,13 @@ export function MarkdownChat({ texto }: { texto: string }) {
 
         const lineas = seg.contenido.split("\n");
         return (
-          <div key={`txt-${idx}`} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+          <div key={`txt-${idx}`} className="e-5db90c">
             {lineas.map((linea, i) => {
               const limpia = linea.trimEnd();
-              if (!limpia) return <div key={`sp-${i}`} style={{ height: 4 }} />;
+              if (!limpia) return <div key={`sp-${i}`} className="e-1d9069" />;
               if (limpia.startsWith("### ")) {
                 return (
-                  <strong key={`h3-${i}`} style={{ fontSize: "13.5px", marginTop: 4 }}>
+                  <strong key={`h3-${i}`} className="e-bb1af8">
                     {renderizarLineaInline(limpia.slice(4), `${idx}-${i}`)}
                   </strong>
                 );
@@ -126,19 +126,19 @@ export function MarkdownChat({ texto }: { texto: string }) {
               if (limpia.startsWith("## ") || limpia.startsWith("# ")) {
                 const contenido = limpia.replace(/^#{1,3}\s+/, "");
                 return (
-                  <strong key={`h2-${i}`} style={{ fontSize: "14.5px", marginTop: 4 }}>
+                  <strong key={`h2-${i}`} className="e-5a872e">
                     {renderizarLineaInline(contenido, `${idx}-${i}`)}
                   </strong>
                 );
               }
               if (/^[-*]\s+/.test(limpia)) {
                 return (
-                  <div key={`li-${i}`} style={{ paddingLeft: 12 }}>
+                  <div key={`li-${i}`} className="e-154255">
                     • {renderizarLineaInline(limpia.replace(/^[-*]\s+/, ""), `${idx}-${i}`)}
                   </div>
                 );
               }
-              return <p key={`p-${i}`} style={{ margin: 0 }}>{renderizarLineaInline(limpia, `${idx}-${i}`)}</p>;
+              return <p key={`p-${i}`} className="e-116966">{renderizarLineaInline(limpia, `${idx}-${i}`)}</p>;
             })}
           </div>
         );

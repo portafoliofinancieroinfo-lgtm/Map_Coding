@@ -90,7 +90,7 @@ export function Documentacion() {
   const docActual = archivos.find((a) => a.nombre === activo) ?? archivos[0] ?? null;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div className="e-c7da91">
       <div className="grupo-chips" role="tablist" aria-label="Secciones de Documentación">
         <button
           type="button"
@@ -114,8 +114,8 @@ export function Documentacion() {
 
       {tabDoc === "repositorio" ? (
         estandarActivo ? (
-          <div className="panel-oscuro" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <div className="panel-oscuro e-ea3a00">
+            <div className="e-7cac50">
               <button
                 type="button"
                 className="boton-secundario"
@@ -135,9 +135,9 @@ export function Documentacion() {
               </button>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <div className="e-bbc056">
               <FileText size={18} />
-              <h2 style={{ margin: 0, fontSize: 18 }}>{estandarActivo.nombre}</h2>
+              <h2 className="e-535157">{estandarActivo.nombre}</h2>
               <code className="etiqueta-item">{estandarActivo.ruta_esperada}</code>
               {estandarActivo.scorecard && (
                 <span className="etiqueta-item">
@@ -146,22 +146,22 @@ export function Documentacion() {
               )}
             </div>
 
-            <p className="ayuda-campo" style={{ margin: 0 }}>
+            <p className="ayuda-campo e-116966">
               {estandarActivo.proposito}
             </p>
 
             {estandarActivo.scorecard && (
-              <div className="ref-tarjeta" style={{ padding: 12, gap: 8 }}>
-                <strong style={{ fontSize: 13 }}>Criterios del Scorecard</strong>
+              <div className="ref-tarjeta e-1737b3">
+                <strong className="e-5e0faa">Criterios del Scorecard</strong>
                 {estandarActivo.scorecard.criterios.length > 0 && (
-                  <ul style={{ margin: "0 0 0 18px", padding: 0, fontSize: 13 }}>
+                  <ul className="e-2da6f3">
                     {estandarActivo.scorecard.criterios.map((c, idx) => (
                       <li key={idx}>{c}</li>
                     ))}
                   </ul>
                 )}
                 {estandarActivo.scorecard.impacto_si_falta && (
-                  <p className="ayuda-campo" style={{ margin: 0 }}>
+                  <p className="ayuda-campo e-116966">
                     <strong>Impacto si falta:</strong> {estandarActivo.scorecard.impacto_si_falta}
                   </p>
                 )}
@@ -169,9 +169,9 @@ export function Documentacion() {
             )}
 
             {estandarActivo.seguridad && estandarActivo.seguridad.length > 0 && (
-              <div className="ref-tarjeta" style={{ padding: 12, gap: 6 }}>
-                <strong style={{ fontSize: 13 }}>Seguridad</strong>
-                <ul style={{ margin: "0 0 0 18px", padding: 0, fontSize: 13 }}>
+              <div className="ref-tarjeta e-1cea03">
+                <strong className="e-5e0faa">Seguridad</strong>
+                <ul className="e-2da6f3">
                   {estandarActivo.seguridad.map((regla, idx) => (
                     <li key={idx}>{regla}</li>
                   ))}
@@ -180,20 +180,20 @@ export function Documentacion() {
             )}
 
             {estandarActivo.interconexiones && (
-              <div className="ref-tarjeta" style={{ padding: 12, gap: 6 }}>
-                <strong style={{ fontSize: 13 }}>Interconexiones Front / Back</strong>
+              <div className="ref-tarjeta e-1cea03">
+                <strong className="e-5e0faa">Interconexiones Front / Back</strong>
                 {estandarActivo.interconexiones.front && (
-                  <p className="ayuda-campo" style={{ margin: 0 }}>
+                  <p className="ayuda-campo e-116966">
                     <strong>Front:</strong> {estandarActivo.interconexiones.front}
                   </p>
                 )}
                 {estandarActivo.interconexiones.back && (
-                  <p className="ayuda-campo" style={{ margin: 0 }}>
+                  <p className="ayuda-campo e-116966">
                     <strong>Back:</strong> {estandarActivo.interconexiones.back}
                   </p>
                 )}
                 {estandarActivo.interconexiones.documentacion && (
-                  <p className="ayuda-campo" style={{ margin: 0 }}>
+                  <p className="ayuda-campo e-116966">
                     <strong>Documentación:</strong> {estandarActivo.interconexiones.documentacion}
                   </p>
                 )}
@@ -202,15 +202,15 @@ export function Documentacion() {
 
             <div className="campo-grupo">
               <span className="campo-etiqueta">Plantilla completa</span>
-              <pre className="bloque-codigo" style={{ margin: 0, maxHeight: "48vh", overflowY: "auto" }}>
+              <pre className="bloque-codigo e-0d3783">
                 <code>{estandarActivo.plantilla_base}</code>
               </pre>
             </div>
           </div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <p className="ayuda-campo" style={{ margin: 0 }}>
+          <div className="e-e12feb">
+            <div className="e-7cac50">
+              <p className="ayuda-campo e-116966">
                 Repositorio de estándares documentales y estructurales. Haz clic en cualquier tarjeta para ver su plantilla completa.
               </p>
               <button
@@ -246,7 +246,7 @@ export function Documentacion() {
                       }
                     }}
                   >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <div className="e-24ce67">
                       <code className="etiqueta-item">{est.ruta_esperada}</code>
                       {est.scorecard && (
                         <span className="etiqueta-item">
@@ -255,13 +255,13 @@ export function Documentacion() {
                       )}
                     </div>
 
-                    <h3 style={{ margin: 0, fontSize: 16 }}>{est.nombre}</h3>
-                    <p className="ayuda-campo" style={{ margin: 0 }}>{est.proposito}</p>
+                    <h3 className="e-449979">{est.nombre}</h3>
+                    <p className="ayuda-campo e-116966">{est.proposito}</p>
 
                     {est.scorecard && est.scorecard.criterios.length > 0 && (
                       <div className="campo-grupo">
                         <span className="campo-etiqueta">Criterios clave</span>
-                        <ul style={{ margin: "2px 0 0 18px", padding: 0, fontSize: 12 }}>
+                        <ul className="e-feb4b0">
                           {est.scorecard.criterios.slice(0, 3).map((c, idx) => (
                             <li key={idx}>{c}</li>
                           ))}
@@ -272,7 +272,7 @@ export function Documentacion() {
                     {est.seguridad && est.seguridad.length > 0 && (
                       <div className="campo-grupo">
                         <span className="campo-etiqueta">Seguridad</span>
-                        <ul style={{ margin: "2px 0 0 18px", padding: 0, fontSize: 12 }}>
+                        <ul className="e-feb4b0">
                           {est.seguridad.slice(0, 2).map((regla, idx) => (
                             <li key={idx}>{regla}</li>
                           ))}
@@ -281,16 +281,16 @@ export function Documentacion() {
                     )}
 
                     {est.interconexiones && (
-                      <div className="campo-grupo" style={{ marginTop: "auto" }}>
+                      <div className="campo-grupo e-26d3d1">
                         <span className="campo-etiqueta">Interconexiones</span>
-                        <div style={{ display: "flex", flexDirection: "column", gap: 3, fontSize: 12 }}>
+                        <div className="e-42f7fa">
                           {est.interconexiones.front && (
-                            <span className="ayuda-campo" style={{ margin: 0 }}>
+                            <span className="ayuda-campo e-116966">
                               <strong>Front:</strong> {est.interconexiones.front}
                             </span>
                           )}
                           {est.interconexiones.back && (
-                            <span className="ayuda-campo" style={{ margin: 0 }}>
+                            <span className="ayuda-campo e-116966">
                               <strong>Back:</strong> {est.interconexiones.back}
                             </span>
                           )}
@@ -298,16 +298,16 @@ export function Documentacion() {
                       </div>
                     )}
 
-                    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 4 }}>
+                    <div className="e-a731f9">
                       <button
-                        type="button"
-                        className="boton-secundario"
-                        style={{ padding: "4px 10px" }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void copiarPlantilla(est);
-                        }}
-                      >
+            type="button"
+            className="boton-secundario e-b121b6"
+            
+            onClick={(e) => {
+             e.stopPropagation();
+             void copiarPlantilla(est);
+            }}
+           >
                         {copiadoId === est.id ? <Check size={13} /> : <Copy size={13} />}
                         <span>{copiadoId === est.id ? "Copiado" : "Copiar plantilla"}</span>
                       </button>
@@ -319,9 +319,9 @@ export function Documentacion() {
           </div>
         )
       ) : (
-        <div className="panel-oscuro" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <div className="panel-oscuro e-b12c27">
+          <div className="e-7cac50">
+            <div className="e-36764d">
               <BookOpen size={16} />
               <strong>Documentación viva del estudio</strong>
               {archivos.map((doc) => (
@@ -349,8 +349,8 @@ export function Documentacion() {
           {errorDocs && <div className="aviso aviso-alerta">{errorDocs}</div>}
 
           {docActual ? (
-            <div style={{ maxHeight: "68vh", overflowY: "auto", paddingRight: 6 }}>
-              <div className="celda-mono" style={{ fontSize: 12, marginBottom: 8, opacity: 0.75 }}>
+            <div className="e-e04144">
+              <div className="celda-mono e-c69f9a">
                 {docActual.ruta}
               </div>
               <MarkdownChat texto={docActual.contenido} />

@@ -330,18 +330,11 @@ export function EntornoBackend() {
         ayuda="Estructura viva de las tablas locales, conteo de registros y columnas detectadas."
       >
         <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12,
-            flexWrap: "wrap",
-            marginBottom: 12,
-          }}
+          className="e-659e26"
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div className="e-015a5e">
             <Database size={16} />
-            <span className="ayuda-campo" style={{ margin: 0 }}>
+            <span className="ayuda-campo e-116966">
               {bd?.ruta_bd ? `Base: ${bd.ruta_bd}` : "Base de datos SQLite local"}
               {typeof bd?.tamano_bytes === "number"
                 ? ` (${formatearTamano(bd.tamano_bytes)})`
@@ -370,7 +363,7 @@ export function EntornoBackend() {
             {tablas.map((tabla) => (
               <article key={tabla.nombre} className="tarjeta-mejora">
                 <div className="tarjeta-mejora-cabecera">
-                  <strong style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <strong className="e-915275">
                     <Table2 size={15} />
                     {tabla.nombre}
                   </strong>
@@ -379,16 +372,10 @@ export function EntornoBackend() {
                   </span>
                 </div>
                 <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    marginTop: 8,
-                    marginBottom: 6,
-                  }}
+                  className="e-b1d66d"
                 >
                   <Columns3 size={13} />
-                  <span className="ayuda-campo" style={{ margin: 0 }}>
+                  <span className="ayuda-campo e-116966">
                     Columnas ({tabla.columnas.length})
                   </span>
                 </div>
@@ -458,21 +445,14 @@ export function EntornoBackend() {
         {errorGet && <Aviso tipo="alerta">{errorGet}</Aviso>}
 
         {resultadoGet && (
-          <div className="campo-grupo" style={{ marginTop: 12 }}>
+          <div className="campo-grupo e-56f435">
             <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: 8,
-                flexWrap: "wrap",
-                marginBottom: 6,
-              }}
+              className="e-7d4fa6"
             >
-              <span className="campo-etiqueta" style={{ margin: 0 }}>
+              <span className="campo-etiqueta e-116966">
                 Respuesta de {resultadoGet.ruta}
               </span>
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <div className="e-48a19c">
                 <span className="etiqueta-item">
                   HTTP {resultadoGet.codigoHttp} ({resultadoGet.ok ? "OK" : "Error"})
                 </span>
@@ -480,9 +460,9 @@ export function EntornoBackend() {
               </div>
             </div>
             <pre
-              className="bloque-codigo"
-              style={{ maxHeight: 340, overflow: "auto", margin: 0 }}
-            >
+       className="bloque-codigo e-70bfe1"
+       
+      >
               {resultadoGet.cuerpoFormateado}
             </pre>
           </div>
@@ -496,18 +476,11 @@ export function EntornoBackend() {
         ayuda="Estado del runtime Python, sistema operativo, aceleración GPU, binarios CLI y variables de .env."
       >
         <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12,
-            flexWrap: "wrap",
-            marginBottom: 12,
-          }}
+          className="e-659e26"
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div className="e-015a5e">
             <Server size={16} />
-            <span className="ayuda-campo" style={{ margin: 0 }}>
+            <span className="ayuda-campo e-116966">
               Resumen de plataforma y dependencias locales
             </span>
           </div>
@@ -524,10 +497,10 @@ export function EntornoBackend() {
 
         {errorEntorno && <Aviso tipo="alerta">{errorEntorno}</Aviso>}
 
-        <div className="grid-mejoras" style={{ marginBottom: 16 }}>
+        <div className="grid-mejoras e-87c136">
           <article className="tarjeta-mejora">
             <div className="tarjeta-mejora-cabecera">
-              <strong style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <strong className="e-915275">
                 <Terminal size={15} />
                 Python
               </strong>
@@ -537,7 +510,7 @@ export function EntornoBackend() {
 
           <article className="tarjeta-mejora">
             <div className="tarjeta-mejora-cabecera">
-              <strong style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <strong className="e-915275">
                 <Server size={15} />
                 Sistema operativo
               </strong>
@@ -547,7 +520,7 @@ export function EntornoBackend() {
 
           <article className="tarjeta-mejora">
             <div className="tarjeta-mejora-cabecera">
-              <strong style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <strong className="e-915275">
                 <Cpu size={15} />
                 GPU activa
               </strong>
@@ -561,7 +534,7 @@ export function EntornoBackend() {
           </article>
         </div>
 
-        <div className="campo-grupo" style={{ marginBottom: 16 }}>
+        <div className="campo-grupo e-87c136">
           <span className="campo-etiqueta">Herramientas del sistema</span>
           <div className="grid-mejoras">
             {herramientas.map((herramienta) => (
@@ -569,12 +542,7 @@ export function EntornoBackend() {
                 <div className="tarjeta-mejora-cabecera">
                   <strong>{herramienta.nombre}</strong>
                   <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 5,
-                      fontSize: 12,
-                    }}
+                    className="e-69ea0b"
                   >
                     {herramienta.disponible ? (
                       <>
@@ -599,9 +567,9 @@ export function EntornoBackend() {
 
         <div className="campo-grupo">
           <span
-            className="campo-etiqueta"
-            style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-          >
+      className="campo-etiqueta e-915275"
+      
+     >
             <KeyRound size={14} />
             Variables de entorno (.env.example)
           </span>
@@ -612,16 +580,11 @@ export function EntornoBackend() {
             {variablesEnv.map((variable) => (
               <article key={variable.nombre} className="tarjeta-mejora">
                 <div className="tarjeta-mejora-cabecera">
-                  <strong style={{ fontFamily: "var(--fuente-mono)", fontSize: 12 }}>
+                  <strong className="e-a3a209">
                     {variable.nombre}
                   </strong>
                   <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 5,
-                      fontSize: 12,
-                    }}
+                    className="e-69ea0b"
                   >
                     {variable.configurada ? (
                       <>

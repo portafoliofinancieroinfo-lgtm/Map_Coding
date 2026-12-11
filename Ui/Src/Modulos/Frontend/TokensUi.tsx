@@ -184,9 +184,9 @@ export function TokensUi() {
         titulo="Editor de Design Tokens"
         ayuda="Personaliza la paleta de colores, tipografías y radios base del estudio."
       >
-        <div className="selector-colores" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 10 }}>
+        <div className="selector-colores e-3614a6">
           {Object.entries(tokens.paleta_m13).map(([clave, valor]) => (
-            <label key={clave} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+            <label key={clave} className="e-8b8751">
               <input
                 type="color"
                 value={/^#[0-9a-fA-F]{6}$/.test(valor) ? valor : MUESTRA_WCAG.acento}
@@ -242,14 +242,14 @@ export function TokensUi() {
         titulo="Verificador de Contraste WCAG"
         ayuda="Comprueba en vivo si un par de texto y fondo cumple accesibilidad AA (4.5:1) y AAA (7.0:1)."
       >
-        <div className="barra-acciones-linea" style={{ flexWrap: "wrap" }}>
-          <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <div className="barra-acciones-linea e-62da06">
+          <label className="e-015a5e">
             <Palette size={14} />
             <span>Texto:</span>
             <input type="color" value={colorTexto} onChange={(e) => void manejarEvaluarContraste(e.target.value.toUpperCase(), colorFondo)} />
             <code className="celda-mono">{colorTexto}</code>
           </label>
-          <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <label className="e-015a5e">
             <span>Fondo:</span>
             <input type="color" value={colorFondo} onChange={(e) => void manejarEvaluarContraste(colorTexto, e.target.value.toUpperCase())} />
             <code className="celda-mono">{colorFondo}</code>
@@ -266,7 +266,7 @@ export function TokensUi() {
           }}
         >
           <strong>Vista previa de legibilidad</strong>
-          <p style={{ margin: "4px 0 0" }}>
+          <p className="e-63e775">
             Texto de ejemplo sobre el fondo seleccionado para validar contraste real.
           </p>
         </div>
@@ -274,7 +274,7 @@ export function TokensUi() {
         {contraste && (
           <div className="etiqueta-lista">
             <span className="etiqueta-item">
-              <ShieldCheck size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />
+              <ShieldCheck size={12} className="e-1128ad" />
               Ratio: <strong>{contraste.ratio}:1</strong>
             </span>
             <span className={`pildora-estado ${contraste.aa_normal ? "disponible" : "offline"}`}>
@@ -322,8 +322,8 @@ export function TokensUi() {
           <code>{codigoExportado}</code>
         </pre>
 
-        <form onSubmit={(e) => void manejarExportarWeb(e)} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <strong style={{ fontSize: 13 }}>Exportar kit para proyecto web en disco</strong>
+        <form onSubmit={(e) => void manejarExportarWeb(e)} className="e-be2653">
+          <strong className="e-5e0faa">Exportar kit para proyecto web en disco</strong>
           <Ayuda>Exporta tokens.css y tailwind.tokens.json a la carpeta destino.</Ayuda>
           <div className="campo-grupo">
             <label className="campo-etiqueta" htmlFor="tokens-ruta-web">Carpeta de destino</label>
@@ -354,8 +354,8 @@ export function TokensUi() {
         titulo="Diseño óptimo interpolado por contexto"
         ayuda="Calcula paleta, tipografía y layout dominante a partir de los referentes del contexto elegido y detecta brechas frente a tus tokens actuales."
       >
-        <div className="barra-acciones-linea" style={{ flexWrap: "wrap", alignItems: "flex-end" }}>
-          <div className="campo-grupo" style={{ minWidth: 220 }}>
+        <div className="barra-acciones-linea e-8d222c">
+          <div className="campo-grupo e-5af557">
             <label className="campo-etiqueta" htmlFor="tokens-contexto-diseno">
               Contexto de la aplicación
             </label>
@@ -396,7 +396,7 @@ export function TokensUi() {
         {errorDiseno && <Aviso tipo="alerta">{errorDiseno}</Aviso>}
 
         {disenoOptimo && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div className="e-e12feb">
             <div className="etiqueta-lista">
               <span className="etiqueta-item">Contexto: {disenoOptimo.contexto_app}</span>
               <span className="etiqueta-item">Referentes usados: {disenoOptimo.referentes_usados}</span>
@@ -412,11 +412,7 @@ export function TokensUi() {
             </div>
 
             <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))",
-                gap: 8,
-              }}
+              className="e-85ef41"
             >
               {(
                 [
@@ -431,21 +427,14 @@ export function TokensUi() {
               ).map(([clave, hex]) => (
                 <div
                   key={clave}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: 8,
-                    borderRadius: 8,
-                    border: "1px solid color-mix(in srgb, var(--color-lavanda-fria) 20%, transparent)",
-                  }}
+                  className="e-829c1d"
                 >
                   <span
                     className="muestra-color"
                     style={{ backgroundColor: hex, width: 20, height: 20, borderRadius: 4, flexShrink: 0 }}
                     title={hex}
                   />
-                  <span style={{ fontSize: 12 }}>
+                  <span className="e-6cb285">
                     <strong>{clave}</strong>
                     <br />
                     <code className="celda-mono">{hex}</code>
@@ -454,23 +443,23 @@ export function TokensUi() {
               ))}
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
-              <div className="panel-oscuro" style={{ padding: 12 }}>
-                <strong style={{ fontSize: 13 }}>Tipografía dominante</strong>
-                <ul style={{ margin: "6px 0 0 16px", padding: 0, fontSize: 13 }}>
+            <div className="e-f0a13b">
+              <div className="panel-oscuro e-cc781b">
+                <strong className="e-5e0faa">Tipografía dominante</strong>
+                <ul className="e-e704e0">
                   <li>Display: <code className="celda-mono">{disenoOptimo.tipografia_dominante.display}</code></li>
                   <li>Cuerpo: <code className="celda-mono">{disenoOptimo.tipografia_dominante.cuerpo}</code></li>
                   <li>Mono: <code className="celda-mono">{disenoOptimo.tipografia_dominante.mono}</code></li>
                 </ul>
               </div>
-              <div className="panel-oscuro" style={{ padding: 12 }}>
-                <strong style={{ fontSize: 13 }}>Layout dominante</strong>
-                <ul style={{ margin: "6px 0 0 16px", padding: 0, fontSize: 13 }}>
+              <div className="panel-oscuro e-cc781b">
+                <strong className="e-5e0faa">Layout dominante</strong>
+                <ul className="e-e704e0">
                   <li>Tipo: <strong>{disenoOptimo.layout_dominante.tipo}</strong></li>
                   <li>Densidad: <strong>{disenoOptimo.layout_dominante.densidad}</strong></li>
                 </ul>
                 {disenoOptimo.layout_dominante.patrones_frecuentes.length > 0 && (
-                  <div className="etiqueta-lista" style={{ marginTop: 8 }}>
+                  <div className="etiqueta-lista e-8a77e5">
                     {disenoOptimo.layout_dominante.patrones_frecuentes.map((p) => (
                       <span key={p} className="etiqueta-item">{p}</span>
                     ))}
@@ -480,20 +469,20 @@ export function TokensUi() {
             </div>
 
             <div>
-              <strong style={{ fontSize: 13 }}>
+              <strong className="e-5e0faa">
                 Brechas respecto a los tokens actuales ({disenoOptimo.brechas.length})
               </strong>
               {disenoOptimo.brechas.length === 0 ? (
                 <Aviso tipo="exito">No hay brechas detectadas frente a los tokens actuales.</Aviso>
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6 }}>
+                <div className="e-fce417">
                   {disenoOptimo.brechas.map((b, idx) => (
-                    <div key={`${b.campo}-${idx}`} className="aviso aviso-info" style={{ flexDirection: "column", alignItems: "flex-start", gap: 2 }}>
+                    <div key={`${b.campo}-${idx}`} className="aviso aviso-info e-7b1003">
                       <div>
                         <strong>{b.campo}</strong>: <code className="celda-mono">{b.actual}</code> →{" "}
                         <code className="celda-mono">{b.recomendado}</code>
                       </div>
-                      <span className="ayuda-campo" style={{ margin: 0 }}>{b.motivo}</span>
+                      <span className="ayuda-campo e-116966">{b.motivo}</span>
                     </div>
                   ))}
                 </div>

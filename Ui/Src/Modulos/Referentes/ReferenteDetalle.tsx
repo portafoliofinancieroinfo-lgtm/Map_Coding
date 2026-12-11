@@ -95,7 +95,7 @@ export function ReferenteDetalle({
 
       <header className="ref-detalle-cabecera">
         <div className="ref-detalle-info">
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <div className="e-36764d">
             <h2 className="ref-detalle-titulo">{referenteActivo.nombre}</h2>
             <span className="etiqueta-item">
               {etiquetaContexto(referenteActivo.contexto_app)}
@@ -108,23 +108,23 @@ export function ReferenteDetalle({
           </div>
           {esUrl ? (
             <a
-              href={referenteActivo.origen}
-              target="_blank"
-              rel="noreferrer"
-              className="ayuda-campo"
-              style={{ display: "inline-flex", alignItems: "center", gap: 4, wordBreak: "break-all" }}
-            >
+       href={referenteActivo.origen}
+       target="_blank"
+       rel="noreferrer"
+       className="ayuda-campo e-728d61"
+       
+      >
               <span>{referenteActivo.origen}</span>
               <ExternalLink size={12} />
             </a>
           ) : (
-            <p className="ayuda-campo" style={{ wordBreak: "break-all" }}>
+            <p className="ayuda-campo e-752397">
               {referenteActivo.origen}
             </p>
           )}
         </div>
 
-        <div className="ref-acciones" style={{ marginTop: 0 }}>
+        <div className="ref-acciones e-d46224">
           <button
             type="button"
             className="boton-secundario"
@@ -208,17 +208,17 @@ export function ReferenteDetalle({
           )}
 
           {referenteActivo.resumen_ia && (
-            <p className="ayuda-campo" style={{ margin: 0 }}>
+            <p className="ayuda-campo e-116966">
               {referenteActivo.resumen_ia}
             </p>
           )}
 
           {(referenteActivo.scorecard || referenteActivo.interconexiones) && (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 10 }}>
+            <div className="e-5182d5">
               {referenteActivo.scorecard && (
-                <div className="ref-tarjeta" style={{ padding: 12, gap: 6 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <strong style={{ fontSize: 13 }}>Scorecard del referente</strong>
+                <div className="ref-tarjeta e-1cea03">
+                  <div className="e-13313b">
+                    <strong className="e-5e0faa">Scorecard del referente</strong>
                     <span className="etiqueta-item">{referenteActivo.scorecard.puntaje}/100</span>
                   </div>
                   {referenteActivo.scorecard.criterios.length > 0 && (
@@ -233,22 +233,22 @@ export function ReferenteDetalle({
                 </div>
               )}
               {(referenteActivo.interconexiones ?? referenteActivo.scorecard?.interconexiones) && (
-                <div className="ref-tarjeta" style={{ padding: 12, gap: 6 }}>
-                  <strong style={{ fontSize: 13 }}>Interconexiones Back / Docs</strong>
+                <div className="ref-tarjeta e-1cea03">
+                  <strong className="e-5e0faa">Interconexiones Back / Docs</strong>
                   {(referenteActivo.interconexiones ?? referenteActivo.scorecard?.interconexiones)?.front && (
-                    <p className="ayuda-campo" style={{ margin: 0 }}>
+                    <p className="ayuda-campo e-116966">
                       <strong>Front:</strong>{" "}
                       {(referenteActivo.interconexiones ?? referenteActivo.scorecard?.interconexiones)?.front}
                     </p>
                   )}
                   {(referenteActivo.interconexiones ?? referenteActivo.scorecard?.interconexiones)?.back && (
-                    <p className="ayuda-campo" style={{ margin: 0 }}>
+                    <p className="ayuda-campo e-116966">
                       <strong>Back:</strong>{" "}
                       {(referenteActivo.interconexiones ?? referenteActivo.scorecard?.interconexiones)?.back}
                     </p>
                   )}
                   {(referenteActivo.interconexiones ?? referenteActivo.scorecard?.interconexiones)?.documentacion && (
-                    <p className="ayuda-campo" style={{ margin: 0 }}>
+                    <p className="ayuda-campo e-116966">
                       <strong>Documentación:</strong>{" "}
                       {(referenteActivo.interconexiones ?? referenteActivo.scorecard?.interconexiones)?.documentacion}
                     </p>
@@ -272,7 +272,7 @@ export function ReferenteDetalle({
           )}
 
           {(colores.length > 0 || fuentes.length > 0 || patrones.length > 0) && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div className="e-a56c85">
               {colores.length > 0 && (
                 <div className="campo-grupo">
                   <span className="campo-etiqueta">Paleta de colores</span>
@@ -310,7 +310,7 @@ export function ReferenteDetalle({
             </div>
           )}
 
-          <div className="campo-grupo" style={{ maxWidth: 320 }}>
+          <div className="campo-grupo e-3521b3">
             <label className="campo-etiqueta" htmlFor={`ref-detalle-ctx-${referenteActivo.id}`}>
               Contexto
             </label>
@@ -331,7 +331,7 @@ export function ReferenteDetalle({
             </select>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="e-be2653">
             <div>
               <button
                 type="button"

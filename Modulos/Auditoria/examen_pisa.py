@@ -28,12 +28,40 @@ _EXTENSIONES_BACK = {".py", ".go", ".rs", ".java", ".kt", ".rb", ".php", ".cs"}
 _EXTENSIONES_CODIGO = _EXTENSIONES_FRONT | _EXTENSIONES_BACK | {".json", ".yaml", ".yml", ".toml", ".sql"}
 
 _RE_VAR_CSS = re.compile(r"--[a-zA-Z0-9_-]{2,}\s*:")
-# Solo cuenta estilos inline estaticos: objeto con valores literales en una linea, atributo HTML o objeto
-# multilinea (shortcut: un objeto multilinea se asume estatico, un analisis AST lo distinguiria). Los de valor dinamico no cuentan.
-_RE_INLINE_STYLE = re.compile(
-    r"""(?:style\s*=\s*\{\{(?:\s*\w+\s*:\s*(?:-?\d+(?:\.\d+)?|"[^"]*"|'[^']*')\s*,?)+\s*\}\}"""
-    r"""|style\s*=\s*\{\{\s*$|style\s*=\s*["'][^"']+["'])"""
-)
+# Estilo inline ESTATICO: objeto `style={{...}}` (una o varias lineas) cuyos valores son todos literales, o atributo
+# HTML `style="..."`. Los que llevan un valor calculado (variable, ternario, plantilla) son legitimos y no cuentan.
+_RE_STYLE_OBJETO = re.compile(r"""\bstyle\s*=\s*\{\{([^{}]*)\}\}""")
+_RE_STYLE_ATRIBUTO = re.compile(r"""\bstyle\s*=\s*["'][^"']+["']""")
+_RE_PAR_LITERAL = re.compile(r"""\s*\w+\s*:\s*(?:-?\d+(?:\.\d+)?|"[^"]*"|'[^']*')\s*(?:,|$)""")
+
+
+def _es_objeto_estatico(contenido: str) -> bool:
+    pos = 0
+    contenido = contenido.strip()
+    while pos < len(contenido):
+        m = _RE_PAR_LITERAL.match(contenido, pos)
+        if not m or m.end() == pos:
+            return False
+        pos = m.end()
+    return bool(contenido)
+
+
+def _estilos_inline_estaticos(archivos: list[tuple[Path, str]], extensiones: set[str], limite: int = 100_000) -> list[str]:
+    """Evidencia `archivo:linea` de cada estilo inline estatico (ver criterios_limites_pisa.md)."""
+    hallazgos: list[str] = []
+    for ruta, rel in archivos:
+        if ruta.suffix.lower() not in extensiones or _es_archivo_test(rel):
+            continue
+        texto = "\n".join(_leer_lineas_seguras(ruta))
+        posiciones = [m.start() for m in _RE_STYLE_OBJETO.finditer(texto) if _es_objeto_estatico(m.group(1))]
+        posiciones += [m.start() for m in _RE_STYLE_ATRIBUTO.finditer(texto)]
+        for pos in sorted(posiciones):
+            hallazgos.append(f"{rel}:{texto.count(chr(10), 0, pos) + 1}")
+            if len(hallazgos) >= limite:
+                return hallazgos
+    return hallazgos
+
+
 _RE_A11Y = re.compile(r"""\b(?:aria-[a-z-]+|alt\s*=|htmlFor\s*=|for\s*=)""")
 _RE_ERROR_UI = re.compile(r"""(?:role\s*=\s*["']alert["']|ErrorBoundary|error\s*&&|setError\(|catch\s*\()""")
 _RE_RESPONSIVE = re.compile(r"""(?:@media\s*\(|sm:|md:|lg:|xl:)""")
@@ -592,7 +620,7 @@ def _evaluar_front(
         ]
 
     tokens_ev = _buscar_patron(archivos_front, _RE_VAR_CSS, {".css", ".scss", ".html"})
-    inline_ev = _buscar_patron(archivos_front, _RE_INLINE_STYLE, {".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte"}, limite=max_inline + 1)
+    inline_ev = _estilos_inline_estaticos(archivos_front, {".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte"}, limite=max_inline + 1)
     a11y_ev = _buscar_patron(archivos_front, _RE_A11Y, {".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte"})
     err_ev = _buscar_patron(archivos_front, _RE_ERROR_UI, {".tsx", ".jsx", ".ts", ".js", ".vue", ".svelte"})
     resp_ev = _buscar_patron(archivos_front, _RE_RESPONSIVE, {".css", ".scss", ".tsx", ".jsx", ".html"})

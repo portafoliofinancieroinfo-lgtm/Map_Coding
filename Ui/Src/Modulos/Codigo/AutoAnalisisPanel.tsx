@@ -189,7 +189,7 @@ export function AutoAnalisisPanel() {
 
           <div className="campo-grupo">
             <span className="campo-etiqueta">
-              <Layers size={12} style={{ verticalAlign: "middle", marginRight: 6 }} />
+              <Layers size={12} className="e-5568cf" />
               Alcance estructurado por fases ({resultadoAuto.alcance.length})
             </span>
             {resultadoAuto.alcance.length > 0 ? (

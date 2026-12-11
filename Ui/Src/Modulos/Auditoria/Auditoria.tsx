@@ -205,7 +205,7 @@ export function Auditoria() {
 
             <div className="auditoria-resumen-info">
               <div className="barra-acciones-linea">
-                <h2 className="paso-titulo" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <h2 className="paso-titulo e-015a5e">
                   <ShieldCheck size={18} />
                   <span>
                     {resultado.ok ? "Estudio saludable" : "Se detectaron puntos a revisar"}
@@ -266,7 +266,7 @@ export function Auditoria() {
 
           {resultado.resumen_ia && (
             <section className="panel-oscuro paso-cuerpo" aria-label="Recomendaciones IA">
-              <h2 className="paso-titulo" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <h2 className="paso-titulo e-015a5e">
                 <Sparkles size={16} />
                 <span>Recomendaciones de la IA</span>
               </h2>
@@ -343,7 +343,7 @@ export function Auditoria() {
             {/* Tarjeta: CSS muerto */}
             <article className="tarjeta-diagnostico">
               <div className="tarjeta-mejora-cabecera">
-                <strong style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <strong className="e-915275">
                   <Trash2 size={15} />
                   <span>CSS muerto</span>
                 </strong>
@@ -389,7 +389,7 @@ export function Auditoria() {
             {/* Tarjeta: Duplicados JSX */}
             <article className="tarjeta-diagnostico">
               <div className="tarjeta-mejora-cabecera">
-                <strong style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <strong className="e-915275">
                   <Copy size={15} />
                   <span>Duplicados JSX</span>
                 </strong>
@@ -435,7 +435,7 @@ export function Auditoria() {
             {/* Tarjeta: Paridad de estilos */}
             <article className="tarjeta-diagnostico">
               <div className="tarjeta-mejora-cabecera">
-                <strong style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <strong className="e-915275">
                   <Palette size={15} />
                   <span>Paridad de estilos</span>
                 </strong>
@@ -488,7 +488,7 @@ export function Auditoria() {
             {/* Tarjeta: Usos de componentes vs HTML crudo */}
             <article className="tarjeta-diagnostico">
               <div className="tarjeta-mejora-cabecera">
-                <strong style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <strong className="e-915275">
                   <Layers size={15} />
                   <span>Componentes vs HTML crudo</span>
                 </strong>
@@ -499,7 +499,7 @@ export function Auditoria() {
               </div>
 
               <div>
-                <p className="campo-etiqueta" style={{ marginBottom: 6 }}>
+                <p className="campo-etiqueta e-4e420a">
                   Componentes compartidos detectados
                 </p>
                 <div className="etiqueta-lista">
@@ -516,7 +516,7 @@ export function Auditoria() {
               </div>
 
               <div>
-                <p className="campo-etiqueta" style={{ marginBottom: 6 }}>
+                <p className="campo-etiqueta e-4e420a">
                   Etiquetas HTML crudas
                 </p>
                 {etiquetasCrudasLista.length > 0 ? (
@@ -537,7 +537,7 @@ export function Auditoria() {
           {/* Tarjeta: Proporciones responsive por viewport */}
           <article className="tarjeta-diagnostico">
             <div className="tarjeta-mejora-cabecera">
-              <strong style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <strong className="e-915275">
                 <MonitorSmartphone size={15} />
                 <span>Proporciones responsive por viewport</span>
               </strong>

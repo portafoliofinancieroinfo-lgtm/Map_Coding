@@ -31,15 +31,9 @@ export function SelloExoneracion({
   if (hallazgo.exonerada || exito) {
     return (
       <span
-        className="etiqueta-item"
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 4,
-          marginTop: 6,
-          color: "var(--color-ok-claro)",
-        }}
-      >
+    className="etiqueta-item e-82c490"
+    
+   >
         <CheckCircle2 size={12} />
         <span>Exonerada</span>
       </span>
@@ -78,7 +72,7 @@ export function SelloExoneracion({
   }
 
   return (
-    <div style={{ marginTop: 6 }}>
+    <div className="e-fe7b49">
       {!abierto ? (
         <button
           type="button"
@@ -94,18 +88,10 @@ export function SelloExoneracion({
       ) : (
         <form
           onSubmit={(ev) => void manejarGuardar(ev)}
-          style={{
-            display: "grid",
-            gap: 6,
-            marginTop: 6,
-            padding: 8,
-            borderRadius: 8,
-            border: "1px solid color-mix(in srgb, var(--color-pizarra) 24%, transparent)",
-            backgroundColor: "color-mix(in srgb, var(--color-fondo-profundo) 55%, transparent)",
-          }}
+          className="e-16f74e"
         >
-          <label className="campo-grupo" style={{ margin: 0 }}>
-            <span className="campo-etiqueta" style={{ fontSize: 11 }}>
+          <label className="campo-grupo e-116966">
+            <span className="campo-etiqueta e-11a508">
               Motivo de exoneración para {hallazgo.id} ({motivoLimpio.length}/20 mín.)
             </span>
             <textarea
@@ -120,22 +106,22 @@ export function SelloExoneracion({
 
           {error && <Aviso tipo="alerta">{error}</Aviso>}
 
-          <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+          <div className="e-6d830a">
             <button
-              type="button"
-              className="boton-secundario"
-              style={{ padding: "4px 8px", fontSize: 11 }}
-              onClick={() => setAbierto(false)}
-              disabled={guardando}
-            >
+       type="button"
+       className="boton-secundario e-16dc5a"
+       
+       onClick={() => setAbierto(false)}
+       disabled={guardando}
+      >
               Cancelar
             </button>
             <button
-              type="submit"
-              className="boton-primario"
-              style={{ padding: "4px 10px", fontSize: 11 }}
-              disabled={guardando || faltanChars > 0}
-            >
+       type="submit"
+       className="boton-primario e-884e19"
+       
+       disabled={guardando || faltanChars > 0}
+      >
               {guardando ? "Guardando..." : "Confirmar exoneración"}
             </button>
           </div>

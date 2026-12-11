@@ -369,7 +369,7 @@ export function App() {
           </VistaDiferida>
 
           <VistaDiferida activa={vista === "back"}>
-            <div className="grupo-chips" style={{ marginBottom: 14 }}>
+            <div className="grupo-chips e-2b583d">
               <button
                 type="button"
                 className={`chip-formato ${tabBack === "arquitecturas" ? "activo" : ""}`}

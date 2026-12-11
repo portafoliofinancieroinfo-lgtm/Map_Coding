@@ -152,12 +152,12 @@ export function ExploradorCodigoPanel() {
       >
         <div className="barra-acciones-linea">
           <input
-            className="campo-entrada"
-            style={{ flex: 1 }}
-            value={rutaExplorar}
-            onChange={(e) => setRutaExplorar(e.target.value)}
-            placeholder="Ruta del proyecto (vacío = Map_Coding)"
-          />
+      className="campo-entrada e-97445a"
+      
+      value={rutaExplorar}
+      onChange={(e) => setRutaExplorar(e.target.value)}
+      placeholder="Ruta del proyecto (vacío = Map_Coding)"
+     />
           <button
             type="button"
             className="boton-primario"
@@ -172,22 +172,22 @@ export function ExploradorCodigoPanel() {
         {errorExplorar && <Aviso tipo="alerta">{errorExplorar}</Aviso>}
 
         {(entradasArbol.length > 0 || archivoAbierto) && (
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(240px, 1fr) 2fr", gap: 12 }}>
-            <div className="panel-oscuro" style={{ maxHeight: 420, overflowY: "auto", padding: 10 }}>
+          <div className="e-066037">
+            <div className="panel-oscuro e-2d31a0">
               {entradasArbol.length > 0 ? (
                 entradasArbol.map((item) => (
                   <div key={item.ruta} style={{ paddingLeft: (item.nivel - 1) * 12, marginBottom: 4 }}>
                     {item.tipo === "dir" ? (
-                      <span className="ayuda-campo" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <span className="ayuda-campo e-915275">
                         <Folder size={13} /> {item.ruta.split("/").pop()}
                       </span>
                     ) : (
                       <button
-                        type="button"
-                        className="boton-secundario"
-                        style={{ padding: "3px 8px", fontSize: 12, width: "100%", justifyContent: "flex-start" }}
-                        onClick={() => void manejarAbrirArchivo(item.ruta)}
-                      >
+            type="button"
+            className="boton-secundario e-ef54d1"
+            
+            onClick={() => void manejarAbrirArchivo(item.ruta)}
+           >
                         <FileCode2 size={12} />
                         <span>{item.ruta.split("/").pop()}</span>
                       </button>
@@ -199,7 +199,7 @@ export function ExploradorCodigoPanel() {
               )}
             </div>
 
-            <div className="panel-oscuro" style={{ maxHeight: 420, overflowY: "auto", padding: 10 }}>
+            <div className="panel-oscuro e-2d31a0">
               {archivoAbierto ? (
                 <>
                   <div className="barra-acciones-linea">
@@ -229,12 +229,12 @@ export function ExploradorCodigoPanel() {
           }}
         >
           <input
-            className="campo-entrada"
-            style={{ flex: 1 }}
-            value={filtroMapa}
-            onChange={(e) => setFiltroMapa(e.target.value)}
-            placeholder="Filtro opcional: ruta API, archivo, función o tabla SQL (ej. /api/codigo/mapa, referentes, esquema)"
-          />
+      className="campo-entrada e-97445a"
+      
+      value={filtroMapa}
+      onChange={(e) => setFiltroMapa(e.target.value)}
+      placeholder="Filtro opcional: ruta API, archivo, función o tabla SQL (ej. /api/codigo/mapa, referentes, esquema)"
+     />
           <button type="submit" className="boton-primario" disabled={mapeando}>
             <Route size={14} />
             <span>{mapeando ? "Indexando..." : "Indexar / Mapear"}</span>

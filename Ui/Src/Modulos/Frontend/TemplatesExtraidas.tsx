@@ -140,13 +140,13 @@ export function TemplatesExtraidas() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div className="e-2b1e4d">
       <Paso
         numero={1}
         titulo="Extraer template completo"
         ayuda="Captura HTML, CSS, JS, assets, tokens de diseño, componentes y licencia desde sitios de templates o carpetas locales."
       >
-        <form onSubmit={(e) => void manejarExtraer(e)} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <form onSubmit={(e) => void manejarExtraer(e)} className="e-a56c85">
           <div className="campo-grupo">
             <label className="campo-etiqueta" htmlFor="tpl-origen">
               URL del sitio o carpeta local
@@ -159,7 +159,7 @@ export function TemplatesExtraidas() {
               onChange={(e) => setOrigen(e.target.value)}
             />
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+          <div className="e-f0a13b">
             <div className="campo-grupo">
               <label className="campo-etiqueta" htmlFor="tpl-nombre">
                 Nombre (opcional)
@@ -216,7 +216,7 @@ export function TemplatesExtraidas() {
         ) : templates.length === 0 ? (
           <Aviso tipo="info">Todavía no has extraído ningún template.</Aviso>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 12 }}>
+          <div className="e-68b77e">
             {templates.map((tpl) => {
               const activo = seleccionado?.id === tpl.id;
               return (
@@ -226,13 +226,13 @@ export function TemplatesExtraidas() {
                   style={{ borderColor: activo ? "var(--acento, var(--color-azul-vivo))" : undefined }}
                 >
                   {tpl.captura_url && (
-                    <div className="ref-captura" style={{ height: 120 }}>
+                    <div className="ref-captura e-231645">
                       <img src={tpl.captura_url} alt={`Captura de ${tpl.nombre}`} />
                     </div>
                   )}
                   <div>
-                    <h3 style={{ margin: 0, fontSize: 15 }}>{tpl.nombre}</h3>
-                    <p className="ayuda-campo" style={{ wordBreak: "break-all" }}>
+                    <h3 className="e-62c1a6">{tpl.nombre}</h3>
+                    <p className="ayuda-campo e-752397">
                       {tpl.fuente_url || "Origen local"}
                     </p>
                   </div>
@@ -274,8 +274,8 @@ export function TemplatesExtraidas() {
         )}
 
         {seleccionado && (
-          <div className="ref-tarjeta" style={{ marginTop: 12 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+          <div className="ref-tarjeta e-56f435">
+            <div className="e-759f12">
               <strong>Detalle completo: {seleccionado.nombre}</strong>
               <div className="grupo-chips">
                 {(["html", "css", "js", "assets", "tokens", "componentes", "licencia"] as PestanaDetalle[]).map((tab) => (
@@ -292,17 +292,17 @@ export function TemplatesExtraidas() {
             </div>
 
             {pestanaDetalle === "html" && (
-              <pre className="bloque-codigo" style={{ maxHeight: 260, overflowY: "auto" }}>
+              <pre className="bloque-codigo e-90de49">
                 <code>{seleccionado.html || "Sin HTML extraído."}</code>
               </pre>
             )}
             {pestanaDetalle === "css" && (
-              <pre className="bloque-codigo" style={{ maxHeight: 260, overflowY: "auto" }}>
+              <pre className="bloque-codigo e-90de49">
                 <code>{seleccionado.css || "Sin CSS inline/local."}</code>
               </pre>
             )}
             {pestanaDetalle === "js" && (
-              <pre className="bloque-codigo" style={{ maxHeight: 260, overflowY: "auto" }}>
+              <pre className="bloque-codigo e-90de49">
                 <code>{seleccionado.js || "Sin JS extraído."}</code>
               </pre>
             )}
@@ -320,7 +320,7 @@ export function TemplatesExtraidas() {
               </ul>
             )}
             {pestanaDetalle === "tokens" && (
-              <pre className="bloque-codigo" style={{ maxHeight: 260, overflowY: "auto" }}>
+              <pre className="bloque-codigo e-90de49">
                 <code>{JSON.stringify(seleccionado.tokens, null, 2)}</code>
               </pre>
             )}
@@ -340,11 +340,11 @@ export function TemplatesExtraidas() {
               </ul>
             )}
             {pestanaDetalle === "licencia" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <p style={{ margin: 0 }}>
+              <div className="e-14b4b5">
+                <p className="e-116966">
                   <strong>Licencia:</strong> {seleccionado.licencia}
                 </p>
-                <p style={{ margin: 0, wordBreak: "break-all" }}>
+                <p className="e-0b58ba">
                   <strong>Fuente:</strong>{" "}
                   {/^https?:\/\//i.test(seleccionado.fuente_url) ? (
                     <a href={seleccionado.fuente_url} target="_blank" rel="noreferrer">
@@ -368,7 +368,7 @@ export function TemplatesExtraidas() {
         {!seleccionado ? (
           <Aviso tipo="info">Selecciona primero un template en el paso 2.</Aviso>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div className="e-e12feb">
             <div className="grupo-chips">
               {FRAMEWORKS.map((fw) => (
                 <button
@@ -388,7 +388,7 @@ export function TemplatesExtraidas() {
 
             {exportacion && (
               <div className="ref-tarjeta">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                <div className="e-083eb7">
                   <strong>
                     <Code2 size={14} /> Variante {exportacion.framework.toUpperCase()} — {exportacion.nombre_template}
                   </strong>
@@ -399,7 +399,7 @@ export function TemplatesExtraidas() {
                   <span className="campo-etiqueta">
                     <FolderTree size={13} /> Estructura de carpetas
                   </span>
-                  <div className="grupo-chips" style={{ marginTop: 6 }}>
+                  <div className="grupo-chips e-fe7b49">
                     {exportacion.estructura_carpetas.map((ruta) => (
                       <button
                         key={ruta}
@@ -415,9 +415,9 @@ export function TemplatesExtraidas() {
 
                 <div>
                   <span className="campo-etiqueta">Cómo ejecutarla</span>
-                  <ol style={{ margin: "6px 0 0 18px", padding: 0 }}>
+                  <ol className="e-845159">
                     {exportacion.instrucciones.map((inst, idx) => (
-                      <li key={idx} style={{ marginBottom: 4 }}>
+                      <li key={idx} className="e-c81ce4">
                         {inst}
                       </li>
                     ))}
@@ -426,14 +426,14 @@ export function TemplatesExtraidas() {
 
                 {archivoActivo && (
                   <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                    <div className="e-02617c">
                       <code>{archivoActivo}</code>
                       <button type="button" className="boton-secundario" onClick={() => void copiarCodigoArchivo()}>
                         {copiado ? <Check size={14} /> : <Copy size={14} />}
                         <span>{copiado ? "Copiado" : "Copiar archivo"}</span>
                       </button>
                     </div>
-                    <pre className="bloque-codigo" style={{ maxHeight: 280, overflowY: "auto" }}>
+                    <pre className="bloque-codigo e-6f2cf3">
                       <code>{exportacion.archivos[archivoActivo] ?? ""}</code>
                     </pre>
                   </div>

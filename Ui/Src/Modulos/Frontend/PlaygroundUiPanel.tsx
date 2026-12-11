@@ -270,16 +270,9 @@ export function PlaygroundUiPanel() {
         ayuda="Ajusta las variables en vivo y alterna entre tema claro y oscuro."
       >
         <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "12px",
-            marginBottom: "14px",
-          }}
+          className="e-bc6797"
         >
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <div className="e-3de8f9">
             <button
               type="button"
               className={modo === "claro" ? "boton-primario" : "boton-secundario"}
@@ -300,7 +293,7 @@ export function PlaygroundUiPanel() {
             </button>
           </div>
 
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <div className="e-3de8f9">
             <button type="button" className="boton-secundario" onClick={restablecerTema}>
               <RotateCcw size={15} />
               <span>Restablecer</span>
@@ -319,36 +312,24 @@ export function PlaygroundUiPanel() {
         </div>
 
         <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
-            gap: "12px",
-          }}
+          className="e-50268b"
         >
           {camposColor.map((campo) => (
             <label key={campo.clave} className="campo-grupo">
               <span
-                className="campo-etiqueta"
-                style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
-              >
+        className="campo-etiqueta e-915275"
+        
+       >
                 <Palette size={13} />
                 {campo.etiqueta}
               </span>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <div className="e-015a5e">
                 <input
                   type="color"
                   value={vars[campo.clave]}
                   onChange={(e) => actualizarColor(campo.clave, e.target.value)}
                   aria-label={`Color ${campo.etiqueta}`}
-                  style={{
-                    width: "38px",
-                    height: "34px",
-                    padding: "2px",
-                    border: "none",
-                    borderRadius: "6px",
-                    cursor: "pointer",
-                    background: "transparent",
-                  }}
+                  className="e-dcd569"
                 />
                 <input
                   type="text"
@@ -363,9 +344,9 @@ export function PlaygroundUiPanel() {
 
           <label className="campo-grupo">
             <span
-              className="campo-etiqueta"
-              style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
-            >
+       className="campo-etiqueta e-915275"
+       
+      >
               <Sliders size={13} />
               Radio ({vars.radio_px}px)
             </span>
@@ -378,7 +359,7 @@ export function PlaygroundUiPanel() {
                 setVars((prev) => ({ ...prev, radio_px: Number(e.target.value) }))
               }
               aria-label="Radio en pixeles"
-              style={{ width: "100%", marginTop: "8px", cursor: "pointer" }}
+              className="e-f66985"
             />
           </label>
         </div>
@@ -389,12 +370,12 @@ export function PlaygroundUiPanel() {
         </Ayuda>
 
         {errorCopia && (
-          <div style={{ marginTop: "10px" }}>
+          <div className="e-d2c171">
             <Aviso tipo="alerta">{errorCopia}</Aviso>
           </div>
         )}
         {copiado && !errorCopia && (
-          <div style={{ marginTop: "10px" }}>
+          <div className="e-d2c171">
             <Aviso tipo="exito">
               Snippet JSX copiado al portapapeles ({copiado}).
             </Aviso>
@@ -411,7 +392,7 @@ export function PlaygroundUiPanel() {
           {/* 1. Botones */}
           <section style={estiloBloque}>
             <div style={estiloCabeceraBloque}>
-              <strong style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+              <strong className="e-915275">
                 <Layers size={15} />
                 Botones de accion
               </strong>
@@ -424,7 +405,7 @@ export function PlaygroundUiPanel() {
                 <span>{copiado === "botones" ? "Copiado" : "Copiar snippet JSX"}</span>
               </button>
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
+            <div className="e-f39282">
               <button
                 type="button"
                 onClick={() => setClicsDemo((c) => c + 1)}
@@ -512,17 +493,11 @@ export function PlaygroundUiPanel() {
               }}
             >
               <span
-                style={{
-                  fontSize: "11px",
-                  fontWeight: 700,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.06em",
-                  color: "var(--pg-acento)",
-                }}
+                className="e-d4547e"
               >
                 Guia de diseno
               </span>
-              <h3 style={{ margin: 0, fontSize: "17px" }}>Sistema de tokens vivos</h3>
+              <h3 className="e-a9aa07">Sistema de tokens vivos</h3>
               <p style={{ margin: 0, fontSize: "13px", color: textoTenue, lineHeight: 1.5 }}>
                 Centraliza colores, radios y jerarquia tipografica para mantener consistencia
                 visual entre vistas.
@@ -543,7 +518,7 @@ export function PlaygroundUiPanel() {
                 <span>{copiado === "badges" ? "Copiado" : "Copiar snippet JSX"}</span>
               </button>
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+            <div className="e-c21c70">
               {[
                 { texto: "Publicado", bg: "color-mix(in srgb, var(--color-ok) 16%, transparent)", fg: "var(--color-ok)" },
                 { texto: "En revision", bg: "color-mix(in srgb, var(--color-aviso) 16%, transparent)", fg: "var(--color-aviso)" },
@@ -580,7 +555,7 @@ export function PlaygroundUiPanel() {
                 <span>{copiado === "alertas" ? "Copiado" : "Copiar snippet JSX"}</span>
               </button>
             </div>
-            <div style={{ display: "grid", gap: "8px", fontSize: "13px" }}>
+            <div className="e-a4817a">
               <div
                 role="status"
                 style={{
@@ -643,13 +618,9 @@ export function PlaygroundUiPanel() {
               </button>
             </div>
             <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
-                gap: "12px",
-              }}
+              className="e-512307"
             >
-              <label style={{ display: "grid", gap: "6px", fontSize: "12px" }}>
+              <label className="e-9f6fbc">
                 <span>Nombre del componente</span>
                 <input
                   type="text"
@@ -658,7 +629,7 @@ export function PlaygroundUiPanel() {
                   style={estiloCampoLive}
                 />
               </label>
-              <label style={{ display: "grid", gap: "6px", fontSize: "12px" }}>
+              <label className="e-9f6fbc">
                 <span>Variante</span>
                 <select
                   value={varianteDemo}
@@ -686,20 +657,15 @@ export function PlaygroundUiPanel() {
                 <span>{copiado === "tabla" ? "Copiado" : "Copiar snippet JSX"}</span>
               </button>
             </div>
-            <div style={{ overflowX: "auto" }}>
+            <div className="e-0ddf06">
               <table
-                style={{
-                  width: "100%",
-                  borderCollapse: "collapse",
-                  fontSize: "13px",
-                  textAlign: "left",
-                }}
+                className="e-382b3a"
               >
                 <thead>
                   <tr style={{ borderBottom: `1px solid ${bordeSutil}`, color: textoTenue }}>
-                    <th style={{ padding: "8px 10px" }}>Componente</th>
-                    <th style={{ padding: "8px 10px" }}>Estado</th>
-                    <th style={{ padding: "8px 10px" }}>Version</th>
+                    <th className="e-cfa1ec">Componente</th>
+                    <th className="e-cfa1ec">Estado</th>
+                    <th className="e-cfa1ec">Version</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -709,8 +675,8 @@ export function PlaygroundUiPanel() {
                     { nombre: "Tabla", estado: "Beta", version: "v1.3" },
                   ].map((fila) => (
                     <tr key={fila.nombre} style={{ borderBottom: `1px solid ${bordeSutil}` }}>
-                      <td style={{ padding: "8px 10px", fontWeight: 600 }}>{fila.nombre}</td>
-                      <td style={{ padding: "8px 10px" }}>{fila.estado}</td>
+                      <td className="e-d4fc8b">{fila.nombre}</td>
+                      <td className="e-cfa1ec">{fila.estado}</td>
                       <td style={{ padding: "8px 10px", color: textoTenue }}>{fila.version}</td>
                     </tr>
                   ))}

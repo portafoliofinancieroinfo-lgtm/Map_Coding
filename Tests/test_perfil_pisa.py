@@ -202,14 +202,14 @@ def test_inline_solo_cuenta_estilos_estaticos(tmp_path: Path) -> None:
     (tmp_path / "Ui" / "Src" / "A.tsx").write_text(
         'const a = <div style={{ margin: 4 }} />;\n'
         'const b = <div style={{ width: ancho }} />;\n'
-        'const c = <div style={{ background: item.muestra }} />;\n',
+        'const c = <div style={{ background: item.muestra }} />;\n'
+        'const d = <div style={{\n  margin: 4,\n  gap: 8,\n}} />;\n'
+        'const e = <div style={{\n  margin: 4,\n  color: tono,\n}} />;\n',
         encoding="utf-8",
     )
     archivo = tmp_path / "Ui" / "Src" / "A.tsx"
-    lineas = examen_pisa._buscar_patron(
-        [(archivo, "Ui/Src/A.tsx")], examen_pisa._RE_INLINE_STYLE, {".tsx"}, limite=100
-    )
-    assert len(lineas) == 1
+    lineas = examen_pisa._estilos_inline_estaticos([(archivo, "Ui/Src/A.tsx")], {".tsx"})
+    assert lineas == ["Ui/Src/A.tsx:1", "Ui/Src/A.tsx:4"]
 
 
 def _pregunta_back(ruta: Path, qid: str, perfil: dict | None = None) -> dict:

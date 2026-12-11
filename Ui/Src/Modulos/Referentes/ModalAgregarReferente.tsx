@@ -57,7 +57,7 @@ export function ModalAgregarReferente({
             <h2 id="ref-modal-titulo" className="ref-modal-titulo">
               Añadir referente
             </h2>
-            <p className="ayuda-campo" style={{ margin: "4px 0 0" }}>
+            <p className="ayuda-campo e-63e775">
               Solo pega el enlace o carpeta: el sistema analiza y extrae automáticamente toda la
               información y las templates completas.
             </p>
@@ -75,7 +75,7 @@ export function ModalAgregarReferente({
 
         <form
           onSubmit={onEnvio}
-          style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+          className="e-e12feb"
         >
           <div className="campo-grupo">
             <label className="campo-etiqueta" htmlFor="ref-origen">
