@@ -10,16 +10,11 @@ from typing import Any
 
 from Modulos.Auditoria import examen_pisa
 
-NOMBRE_ARCHIVO = "perfil_pisa.json"
 VERSION_ESQUEMA = 1
 ESTADOS = {"borrador", "propuesto", "aprobado"}
 FUENTES_DOCUMENTALES = ("AGENTS.md", "README.md", "Documentacion/1_PROGRAMA.md")
-# Valores que hoy estan escritos en examen_pisa.py; la fase 2 hara que el motor los lea de aqui.
-VARIABLES_POR_DEFECTO: dict[str, int] = {
-    "limite_inline_max": 8,
-    "limite_asset_kb": 500,
-    "limite_archivos_recorrido": 800,
-}
+VARIABLES_POR_DEFECTO = examen_pisa.VARIABLES_POR_DEFECTO
+NOMBRE_ARCHIVO = examen_pisa.NOMBRE_PERFIL
 MIN_TEXTO_EXPLICACION = 10
 
 
@@ -37,7 +32,7 @@ def _contar_estilos_inline(raiz: Path) -> int:
 def generar_borrador(ruta_proyecto: Path | str) -> dict[str, Any]:
     """Arma el perfil base automaticamente: valores actuales del examen, lineas base medidas y hash de fuentes."""
     raiz = Path(ruta_proyecto).expanduser().resolve()
-    examen = examen_pisa.ejecutar_examen_pisa(raiz)
+    examen = examen_pisa.ejecutar_examen_pisa(raiz, perfil={})  # sin perfil: valores por defecto
     preguntas = {
         q["id"]: {"aplica": True, "peso": int(q["peso"]), "eje": q["eje"]} for q in examen["preguntas"]
     }

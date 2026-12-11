@@ -80,7 +80,13 @@ _EXTENSIONES_ASSETS_ESTATICOS = {
     ".ttf",
     ".otf",
 }
-_LIMITE_ASSET_BYTES = 500 * 1024
+# Valores por defecto de las variables del examen; un perfil_pisa.json aprobado puede reemplazarlos.
+VARIABLES_POR_DEFECTO: dict[str, int] = {
+    "limite_inline_max": 8,
+    "limite_asset_kb": 500,
+    "limite_archivos_recorrido": 800,
+}
+NOMBRE_PERFIL = "perfil_pisa.json"
 _RE_VALIDACION_BACK = re.compile(r"""\b(?:BaseModel|field_validator|model_validator|TypedDict|dataclass|zod|z\.object|Joi\.)\b""")
 _RE_ERRORES_BACK = re.compile(r"""(?:exception_handler|HTTPException|@app\.errorhandler|try\s*:)""")
 _RE_SELECT_ASTERISCO = re.compile(r"""\bSELECT\s+\*(?!\w)""", re.IGNORECASE)
@@ -442,7 +448,14 @@ def _evaluar_documentacion(raiz: Path, archivos: list[tuple[Path, str]]) -> list
     ]
 
 
-def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str, Any]]:
+def _evaluar_front(
+    raiz: Path,
+    archivos: list[tuple[Path, str]],
+    variables: dict[str, int] | None = None,
+) -> list[dict[str, Any]]:
+    valores = {**VARIABLES_POR_DEFECTO, **(variables or {})}
+    max_inline = valores["limite_inline_max"]
+    limite_asset_kb = valores["limite_asset_kb"]
     archivos_front = [(r, rel) for r, rel in archivos if r.suffix.lower() in _EXTENSIONES_FRONT]
     if not archivos_front:
         return [
@@ -514,7 +527,7 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
         ]
 
     tokens_ev = _buscar_patron(archivos_front, _RE_VAR_CSS, {".css", ".scss", ".html"})
-    inline_ev = _buscar_patron(archivos_front, _RE_INLINE_STYLE, {".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte"}, limite=12)
+    inline_ev = _buscar_patron(archivos_front, _RE_INLINE_STYLE, {".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte"}, limite=max_inline + 1)
     a11y_ev = _buscar_patron(archivos_front, _RE_A11Y, {".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte"})
     err_ev = _buscar_patron(archivos_front, _RE_ERROR_UI, {".tsx", ".jsx", ".ts", ".js", ".vue", ".svelte"})
     resp_ev = _buscar_patron(archivos_front, _RE_RESPONSIVE, {".css", ".scss", ".tsx", ".jsx", ".html"})
@@ -570,7 +583,7 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
             tam = ruta.stat().st_size
         except OSError:
             continue
-        if tam > _LIMITE_ASSET_BYTES:
+        if tam > limite_asset_kb * 1024:
             assets_pesados_ev.append(f"{rel} ({tam // 1024} KB)")
             if len(assets_pesados_ev) >= 8:
                 break
@@ -599,8 +612,8 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
         ),
         _pregunta(
             "front_sin_inline_excesivo", "front", "front",
-            "Se evitan estilos inline excesivos (<= 8 ocurrencias)?",
-            len(inline_ev) <= 8,
+            f"Se evitan estilos inline excesivos (<= {max_inline} ocurrencias)?",
+            len(inline_ev) <= max_inline,
             "Uso controlado de estilos inline.",
             f"Exceso de estilos inline ({len(inline_ev)}+ ocurrencias).",
             3, inline_ev[:5],
@@ -655,10 +668,10 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
         ),
         _pregunta(
             "front_optimizacion_assets_y_imports", "front", "front",
-            "Se evitan imports pesados sin tree-shaking (lodash/moment) y assets estaticos > 500 KB?",
+            f"Se evitan imports pesados sin tree-shaking (lodash/moment) y assets estaticos > {limite_asset_kb} KB?",
             not opt_ev,
-            "Sin imports pesados sin tree-shaking ni assets sobredimensionados (> 500 KB).",
-            f"Se detectaron imports pesados o assets > 500 KB ({len(opt_ev)} hallazgos).",
+            f"Sin imports pesados sin tree-shaking ni assets sobredimensionados (> {limite_asset_kb} KB).",
+            f"Se detectaron imports pesados o assets > {limite_asset_kb} KB ({len(opt_ev)} hallazgos).",
             3, opt_ev[:5],
         ),
         _pregunta(
@@ -1158,22 +1171,73 @@ def _calcular_puntaje(preguntas: list[dict[str, Any]]) -> int:
     return max(0, min(100, round((ganado / total_peso) * 100)))
 
 
+def _leer_perfil_aprobado(raiz: Path) -> dict[str, Any]:
+    """Lee perfil_pisa.json; solo un perfil con estado 'aprobado' y JSON valido altera el examen."""
+    archivo = raiz / NOMBRE_PERFIL
+    if not archivo.is_file():
+        return {}
+    try:
+        perfil = json.loads(archivo.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(perfil, dict) or perfil.get("estado") != "aprobado":
+        return {}
+    return perfil
+
+
+def _variables_del_perfil(perfil: dict[str, Any]) -> dict[str, int]:
+    variables: dict[str, int] = {}
+    for nombre, entrada in (perfil.get("variables") or {}).items():
+        valor = entrada.get("valor") if isinstance(entrada, dict) else None
+        if nombre in VARIABLES_POR_DEFECTO and isinstance(valor, int) and not isinstance(valor, bool) and valor >= 0:
+            variables[nombre] = valor
+    return variables
+
+
+def _aplicar_perfil_a_preguntas(preguntas: list[dict[str, Any]], perfil: dict[str, Any]) -> list[dict[str, Any]]:
+    """Quita las preguntas que no aplican y ajusta pesos. El eje de seguridad nunca se relaja."""
+    ajustes = perfil.get("preguntas") or {}
+    resultado: list[dict[str, Any]] = []
+    for q in preguntas:
+        ajuste = ajustes.get(q["id"])
+        if not isinstance(ajuste, dict):
+            resultado.append(q)
+            continue
+        es_suelo = q["eje"] == "seguridad"
+        if ajuste.get("aplica") is False and not es_suelo:
+            continue
+        peso = ajuste.get("peso")
+        if isinstance(peso, int) and not isinstance(peso, bool) and peso > 0 and (not es_suelo or peso >= q["peso"]):
+            q = {**q, "peso": peso}
+        resultado.append(q)
+    return resultado
+
+
 def ejecutar_examen_pisa(
     ruta_destino: Path | str,
     alcance: list[str] | None = None,
+    perfil: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Ejecuta el Examen PISA completo (documentacion, front, back y seguridad OWASP ASVS)."""
+    """Ejecuta el Examen PISA completo (documentacion, front, back y seguridad OWASP ASVS).
+
+    perfil=None usa el perfil_pisa.json aprobado del proyecto si existe; perfil={} fuerza los valores por defecto.
+    """
     raiz = Path(ruta_destino).expanduser().resolve()
     if not raiz.exists() or not raiz.is_dir():
         raise ValueError(f"La ruta del proyecto no existe o no es un directorio: {raiz}")
 
-    archivos = _iterar_archivos(raiz)
+    if perfil is None:
+        perfil = _leer_perfil_aprobado(raiz)
+    variables = _variables_del_perfil(perfil)
+
+    archivos = _iterar_archivos(raiz, variables.get("limite_archivos_recorrido", VARIABLES_POR_DEFECTO["limite_archivos_recorrido"]))
     por_eje = {
         "documentacion": _evaluar_documentacion(raiz, archivos),
-        "front": _evaluar_front(raiz, archivos),
+        "front": _evaluar_front(raiz, archivos, variables),
         "back": _evaluar_back(raiz, archivos),
         "seguridad": _evaluar_seguridad(raiz, archivos),
     }
+    por_eje = {eje: _aplicar_perfil_a_preguntas(lista, perfil) for eje, lista in por_eje.items()}
 
     alcance_norm = {str(a).strip().lower() for a in (alcance or []) if str(a).strip()}
     if not alcance_norm:
@@ -1207,5 +1271,6 @@ def ejecutar_examen_pisa(
         "total_preguntas": len(preguntas),
         "aprobadas": aprobadas,
         "reprobadas": reprobadas,
+        "perfil_aplicado": bool(perfil),
         "preguntas": preguntas,
     }

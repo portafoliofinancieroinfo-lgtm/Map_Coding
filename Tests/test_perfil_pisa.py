@@ -87,3 +87,81 @@ def test_guardar_y_cargar_y_rechazar_invalido(proyecto: Path) -> None:
     malo["estado"] = "invento"
     with pytest.raises(ValueError):
         perfil_pisa.guardar_perfil(proyecto, malo, base)
+
+
+def _con_perfil(proyecto: Path, estado: str, cambios) -> dict:
+    perfil = perfil_pisa.generar_borrador(proyecto)
+    perfil["estado"] = estado
+    cambios(perfil)
+    (proyecto / perfil_pisa.NOMBRE_ARCHIVO).write_text(
+        __import__("json").dumps(perfil), encoding="utf-8"
+    )
+    return perfil
+
+
+def _pregunta(proyecto: Path, qid: str, **kw) -> dict | None:
+    from Modulos.Auditoria import examen_pisa
+
+    res = examen_pisa.ejecutar_examen_pisa(proyecto, **kw)
+    return next((q for q in res["preguntas"] if q["id"] == qid), None)
+
+
+def _muchos_inline(proyecto: Path, n: int = 20) -> None:
+    lineas = "".join(f"  <i style={{{{ top: {i} }}}} />\n" for i in range(n))
+    (proyecto / "App.tsx").write_text(f"export const A = () => (\n<div>\n{lineas}</div>\n);\n", encoding="utf-8")
+
+
+def test_sin_perfil_el_examen_usa_los_valores_por_defecto(proyecto: Path) -> None:
+    _muchos_inline(proyecto)
+    q = _pregunta(proyecto, "front_sin_inline_excesivo")
+    assert q["aprobado"] is False
+    from Modulos.Auditoria import examen_pisa
+
+    assert examen_pisa.ejecutar_examen_pisa(proyecto)["perfil_aplicado"] is False
+
+
+def test_perfil_aprobado_sube_el_umbral_de_inline(proyecto: Path) -> None:
+    _muchos_inline(proyecto)
+
+    def subir(p):
+        p["variables"]["limite_inline_max"]["valor"] = 500
+
+    _con_perfil(proyecto, "aprobado", subir)
+    q = _pregunta(proyecto, "front_sin_inline_excesivo")
+    assert q["aprobado"] is True
+    assert "500" in q["pregunta"]
+
+
+def test_perfil_no_aprobado_no_cambia_el_examen(proyecto: Path) -> None:
+    _muchos_inline(proyecto)
+
+    def subir(p):
+        p["variables"]["limite_inline_max"]["valor"] = 500
+
+    _con_perfil(proyecto, "propuesto", subir)
+    assert _pregunta(proyecto, "front_sin_inline_excesivo")["aprobado"] is False
+
+
+def test_perfil_puede_quitar_una_pregunta_y_cambiar_pesos(proyecto: Path) -> None:
+    def ajustar(p):
+        p["preguntas"]["front_responsive"]["aplica"] = False
+        p["preguntas"]["back_tests"]["peso"] = 9
+
+    _con_perfil(proyecto, "aprobado", ajustar)
+    assert _pregunta(proyecto, "front_responsive") is None
+    assert _pregunta(proyecto, "back_tests")["peso"] == 9
+
+
+def test_el_perfil_no_puede_relajar_el_suelo_de_seguridad(proyecto: Path) -> None:
+    def relajar(p):
+        p["preguntas"]["seg_back_sql_parametrizado"]["aplica"] = False
+        p["preguntas"]["seg_back_sql_parametrizado"]["peso"] = 1
+
+    _con_perfil(proyecto, "aprobado", relajar)
+    q = _pregunta(proyecto, "seg_back_sql_parametrizado")
+    assert q is not None and q["peso"] > 1
+
+
+def test_perfil_danado_se_ignora(proyecto: Path) -> None:
+    (proyecto / perfil_pisa.NOMBRE_ARCHIVO).write_text("{no es json", encoding="utf-8")
+    assert _pregunta(proyecto, "front_responsive") is not None
