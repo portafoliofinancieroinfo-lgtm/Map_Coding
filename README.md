@@ -44,7 +44,7 @@ cd Ui && npm ci
   .venv\Scripts\python.exe -m Api.servidor
   cd Ui && npm run dev
   ```
-- **MCP por stdio**: `.venv\Scripts\python.exe -m Api.mcp_stdio` (19 herramientas registradas para Antigravity, Claude o Gemini CLI; activa el indicador `"IA conectada"` en el visor).
+- **MCP por stdio**: `.venv\Scripts\python.exe -m Api.mcp_stdio` (22 herramientas registradas para Antigravity, Claude o Gemini CLI; activa el indicador `"IA conectada"` en el visor).
 
 ## Analisis de proyectos (Mapa)
 

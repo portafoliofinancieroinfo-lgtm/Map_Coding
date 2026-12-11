@@ -194,3 +194,15 @@ CREATE TABLE IF NOT EXISTS mundo_instantaneas (
 
 CREATE INDEX IF NOT EXISTS idx_mundo_instantaneas_proyecto
     ON mundo_instantaneas (proyecto_ruta);
+
+CREATE TABLE IF NOT EXISTS pisa_propuestas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proyecto_ruta TEXT NOT NULL,
+    perfil_json TEXT NOT NULL,
+    cambios_json TEXT NOT NULL DEFAULT '[]',
+    huella TEXT NOT NULL,
+    creado_en TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_pisa_propuestas_proyecto
+    ON pisa_propuestas (proyecto_ruta);

@@ -5,7 +5,7 @@
 ## Identidad y stack
 - Backend: Python 3.12 + servidor HTTP stdlib (`Api/servidor.py`, `Api/enrutador.py`) + SQLite WAL (`Datos/map_coding.db`, puerto `127.0.0.1:8765`).
 - Frontend: React 19 + TypeScript + Vite (`Ui/`).
-- Servidor MCP (stdio): `.venv\Scripts\python.exe -m Api.mcp_stdio` (19 herramientas; cero llamadas a modelos ni claves de API en el backend).
+- Servidor MCP (stdio): `.venv\Scripts\python.exe -m Api.mcp_stdio` (22 herramientas; cero llamadas a modelos ni claves de API en el backend).
 
 ## Espacios principales
 - **Documentacion:** repositorio de estandares (`AGENTS.md`, Diataxis, ADR, arc42, OWASP ASVS, OpenAPI, Runbook, `SKILL.md`, `llms.txt`) + manual vivo (`Documentacion/1_PROGRAMA.md`).

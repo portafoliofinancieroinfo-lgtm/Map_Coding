@@ -29,7 +29,7 @@ Organizados en `ELEMENTOS_NAV` (vigilados por `cohesion_y_poda` con `MAX_VISTAS_
 ## Integracion con Map_Marketing y clientes IA
 - En la barra lateral se incluye un enlace rapido con `target="_blank"` a **Map_Marketing** (`http://127.0.0.1:8766`).
 - Las acciones de **Copiar contexto para IA** (Cartografia, Catalogo vivo y alcance `/swarm`) y **Copiar CAMBIOS MAPA para IA** (Inspector visual en vivo) copian el bloque estructurado al portapapeles para pegarlo directamente en **Antigravity** o **Claude**.
-- El servidor MCP (`Modulos/Mcp/servidor_mcp.py`, entrypoint `python -m Api.mcp_stdio`) expone 19 herramientas de `Map_Coding` (incluyendo `analizar_referente`, `generar_app_estructurada`, `auditar_estudio`, `analizar_app_automatico`, `obtener_config_mcp_clientes`, `explorar_proyecto`, `leer_archivo_proyecto`, `editar_archivo_proyecto`, `generar_mapa_proyecto`, herramientas de `mundo_*`, `sello_*`, `pantalla_proponer` y `conservar_*`).
+- El servidor MCP (`Modulos/Mcp/servidor_mcp.py`, entrypoint `python -m Api.mcp_stdio`) expone 22 herramientas de `Map_Coding` (incluyendo `analizar_referente`, `generar_app_estructurada`, `auditar_estudio`, `analizar_app_automatico`, `obtener_config_mcp_clientes`, `explorar_proyecto`, `leer_archivo_proyecto`, `editar_archivo_proyecto`, `generar_mapa_proyecto`, herramientas de `mundo_*`, `sello_*`, `pantalla_proponer` y `conservar_*`).
 
 ## Inventario detallado de pantallas y botones
 - **Barra lateral (`Ui/Src/App.tsx`):**

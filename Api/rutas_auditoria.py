@@ -8,7 +8,14 @@ from Api import validacion
 from Api.enrutador import Enrutador, ErrorHttp
 from Api.rutas_referentes import _construir_diagnostico_frontend
 from Backend import rutas
-from Modulos.Auditoria import auditor, auditor_ui_externa, examen_pisa, sello
+from Modulos.Auditoria import (
+    auditor,
+    auditor_ui_externa,
+    examen_pisa,
+    perfil_pisa,
+    propuestas_perfil,
+    sello,
+)
 from Modulos.Codigo import (
     cartografia,
     explorador,
@@ -586,7 +593,49 @@ def obtener_estado_ia_endpoint() -> dict[str, Any]:
 
 
 
+def listar_propuestas_pisa_endpoint(ruta_app: str = "") -> dict[str, Any]:
+    """Lista las propuestas pendientes de perfil PISA (la pestana de la app las muestra y el usuario decide)."""
+    return {"propuestas": propuestas_perfil.listar(ruta_app or None)}
+
+
+def _ruta_objetivo_pisa(args: dict[str, Any]) -> str:
+    texto = str(args.get("ruta_app") or "").strip()
+    return str(Path(texto).expanduser().resolve()) if texto else str(rutas.RAIZ.resolve())
+
+
+def _mcp_pisa_perfil_borrador(args: dict[str, Any]) -> dict[str, Any]:
+    return {"ok": True, "perfil": perfil_pisa.generar_borrador(_ruta_objetivo_pisa(args))}
+
+
+def _mcp_pisa_perfil_proponer(args: dict[str, Any]) -> dict[str, Any]:
+    item = propuestas_perfil.proponer(_ruta_objetivo_pisa(args), args["perfil"])
+    return {"ok": True, "id": item["id"], "huella": item["huella"], "cambios": item["cambios"]}
+
+
+def _mcp_pisa_propuestas_aplicar(args: dict[str, Any]) -> dict[str, Any]:
+    """Aplica la decision que el usuario pego en el chat y deja el registro en Mundo (Decisiones)."""
+    resultado = propuestas_perfil.aplicar(int(args["id"]), str(args["decision"]), str(args["huella"]))
+    try:
+        decisiones.registrar_decision(
+            resultado["proyecto_ruta"],
+            titulo=f"Perfil PISA: propuesta {resultado['id']} {resultado['decision']}",
+            decision=f"El usuario marco la propuesta como {resultado['decision']} y se aplico.",
+            contexto="Decision tomada por el usuario en la pestana Propuestas PISA y pegada en el chat.",
+        )
+    except (sqlite3.Error, ValueError):
+        pass
+    return {"ok": True, **resultado}
+
+
 def registrar_rutas(enrutador: Enrutador) -> None:
+    servidor_mcp.registrar_ejecutores_mcp(
+        {
+            "pisa_perfil_borrador": _mcp_pisa_perfil_borrador,
+            "pisa_perfil_proponer": _mcp_pisa_perfil_proponer,
+            "pisa_propuestas_aplicar": _mcp_pisa_propuestas_aplicar,
+        }
+    )
+    enrutador.ruta("GET", "/api/pisa/propuestas")(listar_propuestas_pisa_endpoint)
     enrutador.ruta("GET", "/api/codigo/referentes-arquitectura")(listar_referentes_arquitectura_endpoint)
     enrutador.ruta("GET", "/api/codigo/estandares-documentacion")(listar_estandares_documentacion_endpoint)
     enrutador.ruta("POST", "/api/codigo/diagnosticar-estructura")(diagnosticar_estructura_endpoint)

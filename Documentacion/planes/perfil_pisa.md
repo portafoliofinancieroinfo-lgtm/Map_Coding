@@ -46,7 +46,7 @@ Aqui no hay una regla fija: hace falta leer y entender.
 | Decisiones de negocio | Licencia, politica de respaldos, si se acepta deuda tecnica |
 | Cambios de alcance de la herramienta | Nuevos ejes, cambios al contrato de `1_PROGRAMA.md` |
 
-Regla de seguridad: **la aprobacion no es una herramienta MCP.** La IA solo puede llamar a `pisa_perfil_proponer`. Aprobar se hace en la UI o en la API con confirmacion explicita, nunca por una llamada que la IA pueda hacer sola.
+Regla de seguridad: **la unica autoridad para aprobar es el texto que el usuario pega en el chat.** No existe herramienta ni endpoint que apruebe. La huella evita que se aplique algo distinto de lo que el usuario vio.
 
 ## Aprobaciones explicadas (vibe coding)
 El usuario no lee el codigo, asi que **toda aprobacion se muestra con dos textos en lenguaje simple**: "Que hace" (el efecto del cambio) y "Que deberia hacer" (el resultado esperado y como comprobarlo). Aplica a:
@@ -87,9 +87,9 @@ Archivo `perfil_pisa.json` en la raiz del proyecto auditado (visible y versionab
 
 1. **Esquema y borrador (automatico).** `Modulos/Auditoria/perfil_pisa.py`: cargar, validar, generar borrador con lineas base, diff y hash de fuentes. Tests de validacion y de borrador.
 2. **El motor lee el perfil.** `ejecutar_examen_pisa(..., perfil=None)`: con `None` usa los valores actuales, asi nada cambia para los tests existentes. Mover umbrales, pesos y `aplica` a lecturas del perfil, pregunta por pregunta, empezando por `front_sin_inline_excesivo`.
-3. **API y MCP.** `GET/POST /api/pisa/perfil` (borrador, ver, aprobar con confirmacion) en `Api/rutas_auditoria.py`; herramientas MCP `pisa_perfil_borrador` (automatica) y `pisa_perfil_proponer` (IA). Sin herramienta MCP de aprobar.
-4. **Skill nueva `map-coding-pisa-perfil`.** Flujo: borrador automatico -> Goldfish lee la documentacion -> Elephant resuelve y completa justificaciones -> `pisa_perfil_proponer`. Registro de la decision en Mundo.
-5. **UI.** En `Analisis`, vista del perfil con diff contra la version aprobada y boton Aprobar (actualizar `Documentacion/1_PROGRAMA.md`, inventario de botones, para que `cohesion_y_poda` no falle).
+3. **Propuestas, API y MCP.** Modulo aparte `Modulos/Auditoria/propuestas_perfil.py` con su tabla `pisa_propuestas` (solo propuestas pendientes). Ruta `GET /api/pisa/propuestas`. Herramientas MCP para la IA: `pisa_perfil_borrador`, `pisa_perfil_proponer` y `pisa_propuestas_aplicar`. `aplicar` recibe `id`, la decision del usuario y la `huella` de la propuesta (resumen corto de su contenido); si la huella no coincide, no aplica nada. Aplicar una aprobada escribe `perfil_pisa.json` con estado aprobado; aplicar una rechazada solo la borra. En ambos casos la propuesta se elimina.
+4. **Skill nueva `map-coding-pisa-perfil`.** Flujo: borrador automatico -> Goldfish lee la documentacion -> Elephant resuelve y completa justificaciones -> `pisa_perfil_proponer`. Cuando el usuario pega el texto de decisiones, `pisa_propuestas_aplicar`; el registro queda en Mundo (Decisiones).
+5. **Pestana en la app.** Nueva pestana "Propuestas PISA" en el espacio Mundo: lista todas las propuestas con "Que hace" y "Que deberia hacer" y el cambio campo por campo. El usuario marca Aprobar o Rechazar en cada una (solo en pantalla, no cambia nada) y pulsa "Copiar decisiones para IA", que copia un texto con el mismo patron de "Copiar CAMBIOS MAPA para IA". El usuario lo pega en el chat. Actualizar `Documentacion/1_PROGRAMA.md` (inventario de botones).
 6. **Deriva.** `deriva_egm.py` avisa cuando las fuentes cambiaron y el perfil no. Una linea en el informe.
 7. **Perfil de Map_Coding y cierre.** Generar y aprobar el perfil propio; con eso se resuelve P-001 (estilos inline) sin tocar 479 estilos. Documentar en ADR `Documentacion/adr/` la decision.
 
