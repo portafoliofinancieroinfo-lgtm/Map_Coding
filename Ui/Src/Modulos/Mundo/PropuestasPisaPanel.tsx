@@ -10,6 +10,7 @@ function mostrar(valor: unknown): string {
 
 /** Explicacion en lenguaje simple del cambio: sale de la propia propuesta (variables.* o preguntas.*). */
 function explicacionDe(propuesta: PropuestaPisa, cambio: CambioPerfilPisa): string {
+  if (cambio.clave === "contexto") return propuesta.perfil.contexto?.explicacion_simple ?? "";
   const [grupo, nombre] = cambio.clave.split(".");
   const tabla = grupo === "variables" ? propuesta.perfil.variables : propuesta.perfil.preguntas;
   return tabla?.[nombre]?.explicacion_simple ?? "";

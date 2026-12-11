@@ -16,6 +16,11 @@ FUENTES_DOCUMENTALES = ("AGENTS.md", "README.md", "Documentacion/1_PROGRAMA.md")
 VARIABLES_POR_DEFECTO = examen_pisa.VARIABLES_POR_DEFECTO
 NOMBRE_ARCHIVO = examen_pisa.NOMBRE_PERFIL
 MIN_TEXTO_EXPLICACION = 10
+CRITERIO_CONTEXTO = {
+    "tipo": "heuristica propia",
+    "fuente": "Documentacion/planes/criterios_limites_pisa.md",
+    "razon": "publico: usuarios en movil y red lenta, reglas estrictas. interno: localhost, panel o escritorio; los limites de red y http.server dejan de ser errores.",
+}
 
 
 def _hash_fuente(ruta: Path) -> str:
@@ -44,6 +49,8 @@ def generar_borrador(ruta_proyecto: Path | str) -> dict[str, Any]:
         "generado_en": date.today().isoformat(),
         "fuentes": fuentes,
         "lineas_base": {"estilos_inline": _contar_estilos_inline(raiz)},
+        "pila": examen["pila"],
+        "contexto": {"valor": examen_pisa.CONTEXTO_POR_DEFECTO, "criterio": CRITERIO_CONTEXTO},
         "variables": {
             nombre: {"valor": valor, "criterio": examen_pisa.CRITERIOS_VARIABLES.get(nombre, {})}
             for nombre, valor in VARIABLES_POR_DEFECTO.items()
@@ -73,6 +80,14 @@ def validar_perfil(perfil: dict[str, Any], base: dict[str, Any]) -> list[str]:
         for campo in ("justificacion", "explicacion_simple"):
             if len(str(entrada.get(campo) or "").strip()) < MIN_TEXTO_EXPLICACION:
                 errores.append(f"{nombre}: cambia el valor por defecto y exige '{campo}' (minimo {MIN_TEXTO_EXPLICACION} caracteres).")
+
+    contexto = perfil.get("contexto")
+    if contexto is not None:
+        valor_ctx = contexto.get("valor") if isinstance(contexto, dict) else None
+        if valor_ctx not in examen_pisa.CONTEXTOS:
+            errores.append(f"contexto.valor debe ser uno de {list(examen_pisa.CONTEXTOS)}.")
+        elif exige_explicacion and valor_ctx != base["contexto"]["valor"]:
+            _revisar_explicacion("contexto", contexto)
 
     variables = perfil.get("variables")
     if not isinstance(variables, dict):
@@ -116,6 +131,10 @@ def validar_perfil(perfil: dict[str, Any], base: dict[str, Any]) -> list[str]:
 def comparar_perfiles(anterior: dict[str, Any], nuevo: dict[str, Any]) -> list[dict[str, Any]]:
     """Lista los cambios variable por variable y pregunta por pregunta entre dos perfiles."""
     cambios: list[dict[str, Any]] = []
+    ctx_antes = (anterior.get("contexto") or {}).get("valor")
+    ctx_despues = (nuevo.get("contexto") or {}).get("valor")
+    if ctx_despues is not None and ctx_antes != ctx_despues:
+        cambios.append({"clave": "contexto", "antes": ctx_antes, "despues": ctx_despues})
     for nombre in sorted(set(anterior.get("variables", {})) | set(nuevo.get("variables", {}))):
         antes = (anterior.get("variables", {}).get(nombre) or {}).get("valor")
         despues = (nuevo.get("variables", {}).get(nombre) or {}).get("valor")

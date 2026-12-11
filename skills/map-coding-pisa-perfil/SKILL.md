@@ -18,6 +18,7 @@ Usa esta skill cuando haya que crear o ajustar el `perfil_pisa.json` de un proye
 1. **Borrador (automatico):** llama a `pisa_perfil_borrador` con `ruta_app`. Devuelve valores por defecto, lineas base medidas (p. ej. `lineas_base.estilos_inline`), hash de fuentes y la lista `suelo`. No guarda nada.
 2. **Leer la documentacion:** `AGENTS.md`, `README.md`, `Documentacion/1_PROGRAMA.md` y los ADR. Usa los lentes de `map-coding-egm-review` (Goldfish en contexto limpio, Elephant para resolver contradicciones) si la documentacion se contradice con el codigo.
 3. **Decidir que cambiar.** Cambia un valor solo si la documentacion o la linea base lo justifican. Casos tipicos:
+   - `contexto` (`publico` o `interno`): el borrador parte de `publico` (lo mas estricto). Si la documentacion muestra una herramienta local o interna (servidor en 127.0.0.1, panel de administracion, escritorio), propon `interno` citando el documento. Revisa tambien `pila` (lenguajes, frameworks, servidores, bases de datos detectados) y ajusta segun `planes/criterios_limites_pisa.md`.
    - Umbral por defecto irreal para ese tipo de proyecto (p. ej. un panel interno con cientos de estilos inline): sube `variables.limite_inline_max` con la linea base y el plan de migracion como justificacion.
    - Pregunta que no aplica (sin UI publica, sin SEO): `preguntas.<id>.aplica = false`.
    - Peso distinto porque el proyecto lo prioriza segun su documentacion.

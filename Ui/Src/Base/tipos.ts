@@ -960,6 +960,7 @@ export interface PropuestaPisa {
   creado_en?: string;
   cambios: CambioPerfilPisa[];
   perfil: {
+    contexto?: EntradaPerfilPisa;
     variables?: Record<string, EntradaPerfilPisa>;
     preguntas?: Record<string, EntradaPerfilPisa>;
   };

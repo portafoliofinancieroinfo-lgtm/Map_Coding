@@ -210,3 +210,56 @@ def test_inline_solo_cuenta_estilos_estaticos(tmp_path: Path) -> None:
         [(archivo, "Ui/Src/A.tsx")], examen_pisa._RE_INLINE_STYLE, {".tsx"}, limite=100
     )
     assert len(lineas) == 1
+
+
+def _pregunta_back(ruta: Path, qid: str, perfil: dict | None = None) -> dict:
+    from Modulos.Auditoria.examen_pisa import ejecutar_examen_pisa
+
+    res = ejecutar_examen_pisa(ruta, alcance=["back"], perfil=perfil if perfil is not None else {})
+    return next(q for q in res["preguntas"] if q["id"] == qid)
+
+
+def test_http_server_falla_en_publico_y_pasa_en_interno(tmp_path: Path) -> None:
+    (tmp_path / "servidor.py").write_text(
+        "from http.server import HTTPServer\nHTTPServer(('', 80), None)\n", encoding="utf-8"
+    )
+    assert _pregunta_back(tmp_path, "back_http_server_produccion")["aprobado"] is False
+    interno = {"estado": "aprobado", "contexto": {"valor": "interno"}}
+    assert _pregunta_back(tmp_path, "back_http_server_produccion", interno)["aprobado"] is True
+
+
+def test_myisam_falla_y_innodb_pasa(tmp_path: Path) -> None:
+    (tmp_path / "esquema.sql").write_text("CREATE TABLE a (id INT) ENGINE=MyISAM;\n", encoding="utf-8")
+    assert _pregunta_back(tmp_path, "back_mysql_innodb")["aprobado"] is False
+    (tmp_path / "esquema.sql").write_text("CREATE TABLE a (id INT) ENGINE=InnoDB;\n", encoding="utf-8")
+    assert _pregunta_back(tmp_path, "back_mysql_innodb")["aprobado"] is True
+
+
+def test_borrador_detecta_pila_y_contexto(tmp_path: Path) -> None:
+    (tmp_path / "Ui").mkdir()
+    (tmp_path / "Ui" / "package.json").write_text(
+        '{"dependencies": {"react": "19", "vite": "7"}, "devDependencies": {"typescript": "5"}}', encoding="utf-8"
+    )
+    (tmp_path / "app.py").write_text("import sqlite3\nfrom http.server import HTTPServer\n", encoding="utf-8")
+    borrador = perfil_pisa.generar_borrador(tmp_path)
+    assert borrador["contexto"]["valor"] == "publico"
+    pila = borrador["pila"]
+    assert {"react", "vite"} <= set(pila["frameworks"])
+    assert "http.server" in pila["servidores"] and "sqlite" in pila["bases_de_datos"]
+    assert {"python", "typescript"} <= set(pila["lenguajes"])
+
+
+def test_cambiar_contexto_exige_justificacion(tmp_path: Path) -> None:
+    base = perfil_pisa.generar_borrador(tmp_path)
+    perfil = copy.deepcopy(base)
+    perfil["estado"] = "propuesto"
+    perfil["contexto"]["valor"] = "interno"
+    assert any("contexto" in e for e in perfil_pisa.validar_perfil(perfil, base))
+    perfil["contexto"].update(
+        justificacion="Servidor local en 127.0.0.1 documentado en el ADR-0002.",
+        explicacion_simple="Hace: marca el proyecto como herramienta local. Deberia: dejar de exigir un servidor de produccion.",
+    )
+    assert perfil_pisa.validar_perfil(perfil, base) == []
+    assert {"clave": "contexto", "antes": "publico", "despues": "interno"} in perfil_pisa.comparar_perfiles(base, perfil)
+    perfil["contexto"]["valor"] = "intergalactico"
+    assert perfil_pisa.validar_perfil(perfil, base)

@@ -110,9 +110,13 @@ CRITERIOS_VARIABLES: dict[str, dict[str, str]] = {
     },
 }
 
+CONTEXTOS = ("publico", "interno")
+CONTEXTO_POR_DEFECTO = "publico"  # el mas estricto; un proyecto local/interno lo declara en su perfil aprobado
 NOMBRE_PERFIL = "perfil_pisa.json"
 _RE_VALIDACION_BACK = re.compile(r"""\b(?:BaseModel|field_validator|model_validator|TypedDict|dataclass|zod|z\.object|Joi\.)\b""")
 _RE_ERRORES_BACK = re.compile(r"""(?:exception_handler|HTTPException|@app\.errorhandler|try\s*:)""")
+_RE_HTTP_SERVER_STDLIB = re.compile(r"""(?:\bfrom\s+http\.server\s+import\b|\bimport\s+http\.server\b|\bHTTPServer\s*\()""")
+_RE_MYISAM = re.compile(r"""\bENGINE\s*=\s*MyISAM\b""", re.IGNORECASE)
 _RE_SELECT_ASTERISCO = re.compile(r"""\bSELECT\s+\*(?!\w)""", re.IGNORECASE)
 _RE_CREATE_TABLE = re.compile(r"""\bCREATE\s+TABLE\b""", re.IGNORECASE)
 _RE_INDICE_O_PAGINACION = re.compile(
@@ -795,7 +799,7 @@ def _evaluar_dependencias_fijadas(
     )
 
 
-def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str, Any]]:
+def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]], contexto: str = CONTEXTO_POR_DEFECTO) -> list[dict[str, Any]]:
     tests_ev = [rel for _, rel in archivos if _es_archivo_test(rel)]
     manifiestos = [
         rel
@@ -828,6 +832,8 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
     ]
 
     ext_bd = _EXTENSIONES_BACK | {".sql", ".ts", ".js"}
+    http_server_ev = _buscar_patron(archivos, _RE_HTTP_SERVER_STDLIB, {".py"}, excluir_tests=True)
+    myisam_ev = _buscar_patron(archivos, _RE_MYISAM, ext_bd, excluir_tests=True, ignorar_comentarios=True)
     select_asterisco_ev = _buscar_patron(
         archivos, _RE_SELECT_ASTERISCO, ext_bd, excluir_tests=True, ignorar_comentarios=True
     )
@@ -1036,6 +1042,22 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
             2, metricas_ev[:5] if tiene_back else [],
         ),
         _pregunta(
+            "back_http_server_produccion", "back", "back",
+            "El proyecto evita http.server de la libreria estandar de Python como servidor en produccion?",
+            not http_server_ev or contexto == "interno",
+            "Sin http.server en uso." if not http_server_ev else "Usa http.server, aceptado porque el perfil declara un proyecto interno/local.",
+            "Usa http.server (solo controles basicos de seguridad segun la documentacion de Python); usar un servidor de produccion o declarar contexto interno en el perfil.",
+            3, http_server_ev[:5],
+        ),
+        _pregunta(
+            "back_mysql_innodb", "back", "back",
+            "Las tablas MySQL evitan el motor MyISAM (sin claves foraneas ni transacciones)?",
+            not myisam_ev,
+            "Sin tablas MyISAM.",
+            "Hay tablas con ENGINE=MyISAM; usar InnoDB.",
+            2, myisam_ev[:5],
+        ),
+        _pregunta(
             "back_cicd_despliegue", "back", "back",
             "Existe pipeline CI/CD o configuracion reproducible de despliegue?",
             bool(cicd_ev),
@@ -1195,6 +1217,54 @@ def _calcular_puntaje(preguntas: list[dict[str, Any]]) -> int:
     return max(0, min(100, round((ganado / total_peso) * 100)))
 
 
+_PILA_NPM = {
+    "react": "react", "next": "nextjs", "vue": "vue", "nuxt": "nuxt", "svelte": "svelte",
+    "@sveltejs/kit": "sveltekit", "@angular/core": "angular", "vite": "vite", "electron": "electron",
+    "express": "express", "fastify": "fastify", "@nestjs/core": "nestjs",
+}
+_PILA_PY = {"fastapi": "fastapi", "django": "django", "flask": "flask"}
+
+
+def detectar_pila(raiz: Path, archivos: list[tuple[Path, str]]) -> dict[str, list[str]]:
+    """Lenguajes, frameworks y motores de BD detectados por manifiestos e imports (solo lectura, sin ejecutar nada)."""
+    tecnologias: set[str] = set()
+    for ruta, rel in archivos:
+        nombre = Path(rel).name.lower()
+        if nombre == "package.json":
+            try:
+                datos = json.loads(ruta.read_text(encoding="utf-8", errors="replace"))
+            except ValueError:
+                continue
+            tecnologias.add("javascript")
+            dependencias = {**(datos.get("dependencies") or {}), **(datos.get("devDependencies") or {})}
+            tecnologias.update(valor for clave, valor in _PILA_NPM.items() if clave in dependencias)
+            if "typescript" in dependencias:
+                tecnologias.add("typescript")
+        elif nombre.startswith("requirements") or nombre == "pyproject.toml":
+            tecnologias.add("python")
+            texto = ruta.read_text(encoding="utf-8", errors="replace").lower()
+            tecnologias.update(valor for clave, valor in _PILA_PY.items() if re.search(rf"(?<![\w-]){clave}(?![\w-])", texto))
+    if _buscar_patron(archivos, _RE_HTTP_SERVER_STDLIB, {".py"}, excluir_tests=True, limite=1):
+        tecnologias.update({"python", "http.server"})
+    motores = {"sqlite": r"\bsqlite3\b", "postgresql": r"\b(?:psycopg2?|asyncpg)\b", "mysql": r"\b(?:mysql\.connector|pymysql|mysqlclient)\b"}
+    for motor, patron in motores.items():
+        if _buscar_patron(archivos, re.compile(patron, re.IGNORECASE), {".py", ".js", ".ts"}, excluir_tests=True, limite=1):
+            tecnologias.add(motor)
+    grupos = {
+        "lenguajes": {"python", "javascript", "typescript"},
+        "frameworks": set(_PILA_NPM.values()) | set(_PILA_PY.values()),
+        "servidores": {"http.server"},
+        "bases_de_datos": {"sqlite", "postgresql", "mysql"},
+    }
+    return {grupo: sorted(tecnologias & miembros) for grupo, miembros in grupos.items()}
+
+
+def _contexto_del_perfil(perfil: dict[str, Any]) -> str:
+    entrada = perfil.get("contexto")
+    valor = entrada.get("valor") if isinstance(entrada, dict) else None
+    return valor if valor in CONTEXTOS else CONTEXTO_POR_DEFECTO
+
+
 def _leer_perfil_aprobado(raiz: Path) -> dict[str, Any]:
     """Lee perfil_pisa.json; solo un perfil con estado 'aprobado' y JSON valido altera el examen."""
     archivo = raiz / NOMBRE_PERFIL
@@ -1253,12 +1323,13 @@ def ejecutar_examen_pisa(
     if perfil is None:
         perfil = _leer_perfil_aprobado(raiz)
     variables = _variables_del_perfil(perfil)
+    contexto = _contexto_del_perfil(perfil)
 
     archivos = _iterar_archivos(raiz, variables.get("limite_archivos_recorrido", VARIABLES_POR_DEFECTO["limite_archivos_recorrido"]))
     por_eje = {
         "documentacion": _evaluar_documentacion(raiz, archivos),
         "front": _evaluar_front(raiz, archivos, variables),
-        "back": _evaluar_back(raiz, archivos),
+        "back": _evaluar_back(raiz, archivos, contexto),
         "seguridad": _evaluar_seguridad(raiz, archivos),
     }
     por_eje = {eje: _aplicar_perfil_a_preguntas(lista, perfil) for eje, lista in por_eje.items()}
@@ -1296,5 +1367,7 @@ def ejecutar_examen_pisa(
         "aprobadas": aprobadas,
         "reprobadas": reprobadas,
         "perfil_aplicado": bool(perfil),
+        "contexto": contexto,
+        "pila": detectar_pila(raiz, archivos),
         "preguntas": preguntas,
     }
