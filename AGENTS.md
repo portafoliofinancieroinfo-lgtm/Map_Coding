@@ -31,3 +31,11 @@ Pilar de **Documentacion, Front y Back** de la familia Maps (`Map_Coding` + `Map
 - Documentacion viva: conservar `## Vision general` e `## Inventario detallado de pantallas y botones` en `Documentacion/1_PROGRAMA.md` (validado por `cohesion_y_poda`).
 - Toda la documentacion vive en `Documentacion/` (no existe `docs/`): decisiones en `Documentacion/adr/` y planes de trabajo en `Documentacion/planes/`.
 - Nunca exponer `.env`, `.db` ni claves privadas fuera de `Datos/`.
+
+## Pendientes y continuidad del trabajo
+- **Una sola fuente de verdad:** todo lo que queda por hacer vive en `Documentacion/planes/PENDIENTES.md`. No dejar pendientes solo en el chat ni dispersos en varios archivos.
+- **Cada pendiente** lleva: id (`P-001`), que hacer y por que, "hecho cuando" comprobable, estado (`abierto`, `en curso`, `bloqueado`) y fecha de alta.
+- **Los `TODO` en codigo** deben citar el id (`TODO(P-001): ...`); un `TODO` sin id no se acepta.
+- **Al cerrar una sesion** (o antes de un commit grande): actualizar `PENDIENTES.md` con lo hecho, lo que sigue y las decisiones o bloqueos. Al terminar un pendiente, borrarlo del archivo; el historial queda en git.
+- **Al empezar una sesion**, leer `PENDIENTES.md` antes de tocar codigo.
+- Mantenerlo corto: un pendiente vigente por linea de trabajo, sin notas viejas que confundan.
