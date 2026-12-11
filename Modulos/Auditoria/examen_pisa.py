@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 import re
@@ -64,6 +65,17 @@ _RE_INDICE_O_PAGINACION = re.compile(
     r"""(?:\bCREATE\s+(?:UNIQUE\s+)?INDEX\b|\bindex\s*=\s*True\b|@@index\b|\bLIMIT\b)""",
     re.IGNORECASE,
 )
+_LOCKFILES_DEPENDENCIAS = {
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "poetry.lock",
+    "uv.lock",
+    "Pipfile.lock",
+    "go.sum",
+    "Cargo.lock",
+}
+_RE_ESPECIFICADOR_PIP = re.compile(r"(?:===|==|>=|<=|~=|!=|>|<|@)")
 
 _RE_SECRETO_HARDCODED = re.compile(
     r"""(?:sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)"""
@@ -446,6 +458,68 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
     ]
 
 
+def _evaluar_dependencias_fijadas(
+    archivos: list[tuple[Path, str]],
+    manifiestos: list[str],
+) -> tuple[bool, str, str, list[str]]:
+    """Valida presencia de lockfiles o versiones acotadas en manifiestos."""
+    if not manifiestos:
+        return True, "Sin manifiestos de dependencias para validar.", "", []
+
+    lockfiles = [rel for _, rel in archivos if Path(rel).name in _LOCKFILES_DEPENDENCIAS]
+    if lockfiles:
+        return (
+            True,
+            f"Dependencias respaldadas por lockfile ({', '.join(lockfiles[:3])}).",
+            "",
+            lockfiles[:5],
+        )
+
+    manifiestos_set = set(manifiestos)
+    sin_fijar: list[str] = []
+    for ruta, rel in archivos:
+        if rel not in manifiestos_set:
+            continue
+        nombre = Path(rel).name
+        if nombre == "requirements.txt":
+            for raw in ruta.read_text(encoding="utf-8", errors="ignore").splitlines():
+                linea = re.sub(r"(?:^|\s+)#.*$", "", raw.strip()).strip()
+                if not linea or linea.startswith(("-r", "--")):
+                    continue
+                if not _RE_ESPECIFICADOR_PIP.search(linea) or re.search(r"==\s*\*", linea):
+                    sin_fijar.append(f"{rel}: {linea}")
+        elif nombre == "package.json":
+            try:
+                datos = json.loads(ruta.read_text(encoding="utf-8", errors="ignore"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if not isinstance(datos, dict):
+                continue
+            for seccion in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies"):
+                deps = datos.get(seccion)
+                if not isinstance(deps, dict):
+                    continue
+                for pkg, ver in deps.items():
+                    if not isinstance(ver, str):
+                        continue
+                    if ver.strip().lower() in {"*", "latest", ""}:
+                        sin_fijar.append(f"{rel}: {pkg}@{ver}")
+
+    if sin_fijar:
+        return (
+            False,
+            "",
+            f"Dependencias sin version fijada o con comodines abiertos: {', '.join(sin_fijar[:4])}.",
+            sin_fijar[:5],
+        )
+    return (
+        True,
+        "Dependencias en manifiestos con versiones acotadas sin comodines abiertos.",
+        "",
+        manifiestos[:4],
+    )
+
+
 def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str, Any]]:
     tests_ev = [rel for _, rel in archivos if _es_archivo_test(rel)]
     manifiestos = [
@@ -493,6 +567,7 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
         else []
     )
     indices_ok = (not tiene_bd) or bool(indices_pag_ev)
+    dep_ok, dep_msg_ok, dep_msg_fail, dep_ev = _evaluar_dependencias_fijadas(archivos, manifiestos)
 
     return [
         _pregunta(
@@ -566,6 +641,14 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
             "Indices/paginacion presentes en BD." if tiene_bd else "Sin archivos .sql ni CREATE TABLE; chequeo de indices/paginacion no aplica.",
             "Se detecto esquema/consultas BD sin indices ni paginacion (LIMIT).",
             3, indices_pag_ev[:5] if tiene_bd else [],
+        ),
+        _pregunta(
+            "back_dependencias_fijadas", "back", "back",
+            "Las dependencias cuentan con lockfile o versiones acotadas sin comodines abiertos?",
+            dep_ok,
+            dep_msg_ok,
+            dep_msg_fail,
+            3, dep_ev,
         ),
     ]
 
