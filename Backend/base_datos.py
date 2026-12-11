@@ -32,6 +32,35 @@ def migrar_bd_legado(destino: Path) -> None:
             aux.unlink()
 
 
+def _migracion_1_columnas_referentes(conn: sqlite3.Connection) -> None:
+    """Agrega a referentes_web las columnas posteriores al esquema original (idempotente)."""
+    cols_ref = {fila[1] for fila in conn.execute("PRAGMA table_info(referentes_web)").fetchall()}
+    nuevas = (
+        ("etiquetas_json", "ALTER TABLE referentes_web ADD COLUMN etiquetas_json TEXT NOT NULL DEFAULT '[]'"),
+        ("captura_archivo", "ALTER TABLE referentes_web ADD COLUMN captura_archivo TEXT NOT NULL DEFAULT ''"),
+        ("guardado", "ALTER TABLE referentes_web ADD COLUMN guardado INTEGER NOT NULL DEFAULT 0"),
+        ("contexto_app", "ALTER TABLE referentes_web ADD COLUMN contexto_app TEXT NOT NULL DEFAULT 'general'"),
+    )
+    for columna, sentencia in nuevas:
+        if columna not in cols_ref:
+            conn.execute(sentencia)
+
+
+# Migraciones ordenadas (version, funcion). Para cambiar el esquema: agregar una al final.
+MIGRACIONES = ((1, _migracion_1_columnas_referentes),)
+
+
+def aplicar_migraciones(conn: sqlite3.Connection) -> int:
+    """Aplica las migraciones pendientes segun PRAGMA user_version y devuelve la version final."""
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    for numero, migracion in MIGRACIONES:
+        if numero > version:
+            migracion(conn)
+            conn.execute(f"PRAGMA user_version = {int(numero)}")
+            version = numero
+    return version
+
+
 def inicializar_bd(db_path: Path | None = None) -> Path:
     """Crea la base de datos SQLite y aplica Backend/esquema.sql."""
     rutas.asegurar_directorios()
@@ -45,17 +74,7 @@ def inicializar_bd(db_path: Path | None = None) -> Path:
         conn.execute("PRAGMA busy_timeout=5000;")
         with conn:
             conn.executescript(esquema_sql)
-            cols_ref = {
-                fila[1] for fila in conn.execute("PRAGMA table_info(referentes_web)").fetchall()
-            }
-            if "etiquetas_json" not in cols_ref:
-                conn.execute("ALTER TABLE referentes_web ADD COLUMN etiquetas_json TEXT NOT NULL DEFAULT '[]'")
-            if "captura_archivo" not in cols_ref:
-                conn.execute("ALTER TABLE referentes_web ADD COLUMN captura_archivo TEXT NOT NULL DEFAULT ''")
-            if "guardado" not in cols_ref:
-                conn.execute("ALTER TABLE referentes_web ADD COLUMN guardado INTEGER NOT NULL DEFAULT 0")
-            if "contexto_app" not in cols_ref:
-                conn.execute("ALTER TABLE referentes_web ADD COLUMN contexto_app TEXT NOT NULL DEFAULT 'general'")
+            aplicar_migraciones(conn)
     finally:
         conn.close()
     return destino
