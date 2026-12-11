@@ -298,3 +298,15 @@ def test_back_respaldos_sin_y_con_backup(tmp_path: Path) -> None:
     )
     con_respaldo = _buscar_pregunta(tmp_path, "back_respaldos", alcance=["back"])
     assert con_respaldo["aprobado"] is True
+
+
+def test_back_auditoria_dependencias_sin_y_con_dependabot(tmp_path: Path) -> None:
+    (tmp_path / "requirements.txt").write_text("requests==2.32.0\n", encoding="utf-8")
+
+    sin_auditoria = _buscar_pregunta(tmp_path, "back_auditoria_dependencias", alcance=["back"])
+    assert sin_auditoria["aprobado"] is False
+
+    (tmp_path / ".github").mkdir()
+    (tmp_path / ".github" / "dependabot.yml").write_text("version: 2\nupdates: []\n", encoding="utf-8")
+    con_auditoria = _buscar_pregunta(tmp_path, "back_auditoria_dependencias", alcance=["back"])
+    assert con_auditoria["aprobado"] is True

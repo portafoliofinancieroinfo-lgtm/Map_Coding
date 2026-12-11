@@ -89,6 +89,11 @@ _RE_RESPALDO_BD = re.compile(
     r"""(?:\.backup\s*\(|\bVACUUM\s+INTO\b|\bpg_dump\b|\bmysqldump\b|\bmongodump\b)""",
     re.IGNORECASE,
 )
+_RE_AUDITORIA_DEPS = re.compile(
+    r"""(?:\bpip-audit\b|\bnpm\s+audit\b|\byarn\s+audit\b|\bpnpm\s+audit\b|\bosv-scanner\b|\bsafety\s+check\b|\bsnyk\b|\btrivy\b|\bcargo\s+audit\b|\bgovulncheck\b)""",
+    re.IGNORECASE,
+)
+_ARCHIVOS_ACTUALIZACION_DEPS = {"dependabot.yml", "dependabot.yaml", "renovate.json", ".renovaterc", ".renovaterc.json"}
 _LOCKFILES_DEPENDENCIAS = {
     "package-lock.json",
     "pnpm-lock.yaml",
@@ -780,6 +785,29 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
         else []
     )
     respaldo_ok = (not tiene_bd) or bool(respaldo_ev)
+    auditoria_deps_ev = [
+        rel
+        for _, rel in archivos
+        if Path(rel).name in _ARCHIVOS_ACTUALIZACION_DEPS
+    ]
+    # .github suele quedar fuera del recorrido: se leen aparte workflows y dependabot.
+    dir_github = raiz / ".github"
+    if dir_github.is_dir():
+        for p in sorted(dir_github.rglob("*")):
+            if not p.is_file():
+                continue
+            rel_gh = p.relative_to(raiz).as_posix()
+            if p.name in _ARCHIVOS_ACTUALIZACION_DEPS:
+                auditoria_deps_ev.append(rel_gh)
+            elif p.suffix.lower() in {".yml", ".yaml"} and any(
+                _RE_AUDITORIA_DEPS.search(linea) for linea in _leer_lineas_seguras(p)
+            ):
+                auditoria_deps_ev.append(rel_gh)
+    auditoria_deps_ev += _buscar_patron(
+        archivos, _RE_AUDITORIA_DEPS, {".yml", ".yaml", ".sh", ".ps1", ".json", ".toml"}, excluir_tests=True, ignorar_comentarios=True
+    )
+    auditoria_deps_ev = list(dict.fromkeys(auditoria_deps_ev))
+    auditoria_deps_ok = (not manifiestos) or bool(auditoria_deps_ev)
     dep_ok, dep_msg_ok, dep_msg_fail, dep_ev = _evaluar_dependencias_fijadas(archivos, manifiestos)
     tiene_back = any(r.suffix.lower() in _EXTENSIONES_BACK and not _es_archivo_test(rel) for r, rel in archivos)
     obs_ev = (
@@ -895,6 +923,14 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
             "Mecanismo de respaldo de BD detectado." if tiene_bd else "Sin BD detectada; chequeo de respaldos no aplica.",
             "Hay BD pero no se detecto ningun mecanismo de respaldo.",
             2, respaldo_ev[:5] if tiene_bd else [],
+        ),
+        _pregunta(
+            "back_auditoria_dependencias", "back", "back",
+            "Hay auditoria o actualizacion automatica de dependencias (pip-audit, npm audit, osv-scanner, dependabot, renovate)?",
+            auditoria_deps_ok,
+            "Auditoria o actualizacion de dependencias detectada." if manifiestos else "Sin manifiestos; chequeo de auditoria de dependencias no aplica.",
+            "Hay manifiestos de dependencias pero no se detecto auditoria de vulnerabilidades ni dependabot/renovate.",
+            2, auditoria_deps_ev[:5] if manifiestos else [],
         ),
         _pregunta(
             "back_dependencias_fijadas", "back", "back",
