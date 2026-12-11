@@ -16,3 +16,36 @@ Cada limite numerico debe poder responder: de donde sale, por que ese valor y cu
 
 ## Regla para el perfil
 El borrador del perfil muestra el `criterio` de cada variable (`CRITERIOS_VARIABLES`). Un perfil solo puede subir un limite con el criterio de esta tabla mas la documentacion del proyecto. Un limite sin fuente no se puede usar como argumento ni a favor ni en contra: hay que fundamentarlo primero.
+
+## Investigacion por pila (2026-12-11)
+Informe de investigacion profunda "Limites de Calidad por Pila" (Downloads, no versionado). Revisado con espiritu critico: lo que sigue es lo que se adopta, con la fuerza real de cada fuente. Comprobado aparte: la afirmacion de NN/g sobre los "7 items" ([NN/g](https://www.nngroup.com/videos/number-items-navigation-menu/): "no es 7, pese al mito") y las Soft Navigations de Chrome 151 ([web.dev](https://web.dev/articles/vitals-spa-faq), [Chrome](https://developer.chrome.com/docs/web-platform/soft-navigations)).
+
+### Variable nueva: contexto del proyecto
+El informe separa **publico** (usuarios en movil y red lenta) de **interno/local** (localhost, panel, Electron). Casi todos los limites de red cambian: en local, el presupuesto de transferencia y la compresion HTTP son falsos positivos; siguen valiendo la interactividad (INP <= 200 ms) y la seguridad. El perfil debe declarar `contexto: publico | interno` (Map_Coding: interno/local) y los limites de red se evaluan segun el.
+
+### Reglas por pila que se adoptan (fuente fuerte: documentacion oficial o norma)
+| Si el proyecto usa... | Regla | Fuente |
+|---|---|---|
+| Cualquier SPA publica | JS inicial <= 170 KB comprimidos (~415-567 KB sin comprimir); el aviso de Vite (500 kB sin comprimir) es el techo, no el objetivo. En interno, 500-750 kB sin comprimir es aceptable. | [web.dev](https://web.dev/articles/performance-budgets-101), [Vite](https://vite.dev/config/build-options) |
+| Next.js App Router | `largePageDataBytes` (128 kB) no aplica; el presupuesto cliente se mide solo sobre lo que alcanza `"use client"`. | [Next.js](https://nextjs.org/docs/messages/large-page-data) |
+| Angular | Defecto de `angular.json`: initial 500 kB / 1 MB; en publico movil, 250/500 kB o main 170/250 kB. `inlineCritical` no cuenta como estilo inline (con nonce o hash). | [angular.dev](https://angular.dev/tools/cli/build), [web.dev](https://web.dev/articles/performance-budgets-with-the-angular-cli) |
+| CSP estricta (`style-src 'self'`) | Cero `style=""` estaticos sin nonce/hash; se eximen valores dinamicos y plantillas de correo. CSS-in-JS en runtime (styled-components) choca con CSP. | [OWASP CSP](https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html) |
+| Python `http.server` | Prohibido en produccion (solo controles basicos de seguridad). Sirve para desarrollo y herramientas locales. | [Python](https://docs.python.org/3/library/http.server.html) |
+| Cualquier backend | Logs estructurados en JSON, sin secretos ni PII (CWE-93). En Fastify v5 el logger viene desactivado: exigir `logger: true`. | [OWASP Logging](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html), [Fastify](https://fastify.dev/docs/latest/Reference/Logging/) |
+| SQLite | WAL solo en disco local (no sobre red); respaldo con la Online Backup API (incluye `-wal`); migraciones complejas con tabla temporal e `integrity_check`. | [SQLite WAL](https://www.sqlite.org/wal.html), [Backup](https://www.sqlite.org/backup.html) |
+| MySQL | Motor InnoDB (no MyISAM) y `mysqldump --single-transaction`. | Informe (fuente secundaria: reforzar con la documentacion de MySQL antes de implementar) |
+| SPA publica con graficos, editores o mapas (chart.js, echarts, monaco, codemirror, leaflet, mapbox) | No van en el chunk inicial: importacion dinamica. Se exige la ubicacion, no un peso. | Heuristica (el informe no encontro pesos verificados) |
+| Electron / localhost | El limite de transferencia no aplica (assets empaquetados); cuenta la fluidez (60 fps, trabajo pesado fuera del hilo principal). | [Electron](https://electronjs.org/docs/latest/tutorial/performance) |
+
+### Reclasificaciones respecto a lo decidido antes
+- **Vistas de navegacion (7):** el limite no es una norma; NN/g lo refuta para menus. Se conserva solo como **decision de diseno de Map_Coding** (consolidar espacios), no como criterio externo ni valido para otros proyectos. En otros proyectos el chequeo correcto es de visibilidad y contraste, no de conteo.
+- **`MAX_CHUNK_JS_KB` 500:** coherente con el informe para publico. Para un proyecto interno el informe tolera hasta 750; el 500 sigue siendo un buen valor por defecto.
+- **Bundle total 2048 KB:** el informe no lo contradice; confirma el factor sin comprimir/comprimido (gzip ~0,30-0,41x). Pasa a depender del contexto.
+
+### Limites sin fuente fiable (siguen siendo heuristica; solo advertencia, nunca bloqueo)
+Peso por imagen (orientativo: hero > 150-200 KB), numero de fuentes (> 4 WOFF2), `SELECT *` (sin norma; eximir migraciones), umbral de metricas y trazas por framework (exigir desde >= 2 servicios), numero de pruebas UI (cobertura orientativa 60/75/90 %, [Google](https://testing.googleblog.com/2020/08/code-coverage-best-practices.html)), peso en KB de librerias de graficos/editores/mapas.
+
+### Cautelas sobre el informe
+- Varias cifras de pesos de librerias (moment, lodash, joi, axios) vienen de blogs secundarios; sirven de orden de magnitud, no para fallar un examen por un numero exacto.
+- Etiquetas "NORMA" generosas: WOFF2 en web.dev es una recomendacion, y Core Web Vitals son umbrales de Google, no de un organismo de estandares.
+- Los datos de HTTP Archive (medianas) describen lo habitual, no lo recomendable.
