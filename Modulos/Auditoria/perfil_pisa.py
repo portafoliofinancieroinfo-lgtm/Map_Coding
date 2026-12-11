@@ -44,7 +44,10 @@ def generar_borrador(ruta_proyecto: Path | str) -> dict[str, Any]:
         "generado_en": date.today().isoformat(),
         "fuentes": fuentes,
         "lineas_base": {"estilos_inline": _contar_estilos_inline(raiz)},
-        "variables": {nombre: {"valor": valor} for nombre, valor in VARIABLES_POR_DEFECTO.items()},
+        "variables": {
+            nombre: {"valor": valor, "criterio": examen_pisa.CRITERIOS_VARIABLES.get(nombre, {})}
+            for nombre, valor in VARIABLES_POR_DEFECTO.items()
+        },
         "preguntas": preguntas,
         "suelo": suelo,
     }

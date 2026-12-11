@@ -22,12 +22,12 @@ def test_check_rendimiento_bundle_dentro_de_limite(tmp_path: Path) -> None:
 def test_check_rendimiento_chunk_js_excede_limite(tmp_path: Path) -> None:
     dist = tmp_path / "dist"
     dist.mkdir(parents=True)
-    (dist / "pesado.js").write_bytes(b"a" * (760 * 1024))
+    (dist / "pesado.js").write_bytes(b"a" * (560 * 1024))
 
     ok, detalle = auditor._check_rendimiento(tmp_path)
     assert ok is False
     assert "pesado.js" in detalle
-    assert "750" in detalle
+    assert "500" in detalle
 
 
 def test_check_rendimiento_bundle_total_excede_limite(tmp_path: Path) -> None:

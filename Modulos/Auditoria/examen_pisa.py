@@ -28,7 +28,12 @@ _EXTENSIONES_BACK = {".py", ".go", ".rs", ".java", ".kt", ".rb", ".php", ".cs"}
 _EXTENSIONES_CODIGO = _EXTENSIONES_FRONT | _EXTENSIONES_BACK | {".json", ".yaml", ".yml", ".toml", ".sql"}
 
 _RE_VAR_CSS = re.compile(r"--[a-zA-Z0-9_-]{2,}\s*:")
-_RE_INLINE_STYLE = re.compile(r"""(?:style\s*=\s*\{\{|style\s*=\s*["'][^"']+["'])""")
+# Solo cuenta estilos inline estaticos: objeto con valores literales en una linea, atributo HTML o objeto
+# multilinea (shortcut: un objeto multilinea se asume estatico, un analisis AST lo distinguiria). Los de valor dinamico no cuentan.
+_RE_INLINE_STYLE = re.compile(
+    r"""(?:style\s*=\s*\{\{(?:\s*\w+\s*:\s*(?:-?\d+(?:\.\d+)?|"[^"]*"|'[^']*')\s*,?)+\s*\}\}"""
+    r"""|style\s*=\s*\{\{\s*$|style\s*=\s*["'][^"']+["'])"""
+)
 _RE_A11Y = re.compile(r"""\b(?:aria-[a-z-]+|alt\s*=|htmlFor\s*=|for\s*=)""")
 _RE_ERROR_UI = re.compile(r"""(?:role\s*=\s*["']alert["']|ErrorBoundary|error\s*&&|setError\(|catch\s*\()""")
 _RE_RESPONSIVE = re.compile(r"""(?:@media\s*\(|sm:|md:|lg:|xl:)""")
@@ -86,6 +91,25 @@ VARIABLES_POR_DEFECTO: dict[str, int] = {
     "limite_asset_kb": 500,
     "limite_archivos_recorrido": 800,
 }
+# Criterio de cada limite (detalle y fuentes: Documentacion/planes/criterios_limites_pisa.md).
+CRITERIOS_VARIABLES: dict[str, dict[str, str]] = {
+    "limite_inline_max": {
+        "tipo": "heuristica propia",
+        "fuente": "https://content-security-policy.com/examples/allow-inline-style",
+        "razon": "Los estilos inline estaticos debilitan la CSP y no se pueden tematizar; solo cuentan los estaticos. El numero no tiene norma.",
+    },
+    "limite_asset_kb": {
+        "tipo": "referencia de herramienta",
+        "fuente": "https://v4.vite.dev/config/build-options",
+        "razon": "Aviso por defecto de Vite: 500 kB sin comprimir por chunk, ligado al tiempo de ejecucion.",
+    },
+    "limite_archivos_recorrido": {
+        "tipo": "operativo",
+        "fuente": "",
+        "razon": "Tope de seguridad del escaner para no recorrer arboles enormes; no mide calidad ni puntua.",
+    },
+}
+
 NOMBRE_PERFIL = "perfil_pisa.json"
 _RE_VALIDACION_BACK = re.compile(r"""\b(?:BaseModel|field_validator|model_validator|TypedDict|dataclass|zod|z\.object|Joi\.)\b""")
 _RE_ERRORES_BACK = re.compile(r"""(?:exception_handler|HTTPException|@app\.errorhandler|try\s*:)""")

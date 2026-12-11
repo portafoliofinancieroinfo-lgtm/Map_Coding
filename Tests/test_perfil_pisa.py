@@ -187,3 +187,26 @@ def test_deriva_ignora_perfiles_no_aprobados(proyecto: Path) -> None:
     (proyecto / "AGENTS.md").write_text("# Reglas nuevas\n", encoding="utf-8")
     tipos = {h["tipo"] for h in detectar_deriva_egm(proyecto)["hallazgos"]}
     assert "perfil_pisa_desactualizado" not in tipos
+
+
+def test_borrador_trae_criterio_de_cada_variable(proyecto: Path) -> None:
+    variables = perfil_pisa.generar_borrador(proyecto)["variables"]
+    for nombre, entrada in variables.items():
+        assert entrada["criterio"]["tipo"] and entrada["criterio"]["razon"], nombre
+
+
+def test_inline_solo_cuenta_estilos_estaticos(tmp_path: Path) -> None:
+    from Modulos.Auditoria import examen_pisa
+
+    (tmp_path / "Ui" / "Src").mkdir(parents=True)
+    (tmp_path / "Ui" / "Src" / "A.tsx").write_text(
+        'const a = <div style={{ margin: 4 }} />;\n'
+        'const b = <div style={{ width: ancho }} />;\n'
+        'const c = <div style={{ background: item.muestra }} />;\n',
+        encoding="utf-8",
+    )
+    archivo = tmp_path / "Ui" / "Src" / "A.tsx"
+    lineas = examen_pisa._buscar_patron(
+        [(archivo, "Ui/Src/A.tsx")], examen_pisa._RE_INLINE_STYLE, {".tsx"}, limite=100
+    )
+    assert len(lineas) == 1
