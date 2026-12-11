@@ -81,6 +81,10 @@ _RE_INDICE_O_PAGINACION = re.compile(
     r"""(?:\bCREATE\s+(?:UNIQUE\s+)?INDEX\b|\bindex\s*=\s*True\b|@@index\b|\bLIMIT\b)""",
     re.IGNORECASE,
 )
+_RE_MIGRACIONES = re.compile(
+    r"""(?:\balembic\b|\bflyway\b|\bliquibase\b|\bprisma\s+migrate\b|\bknex\.migrate\b|PRAGMA\s+user_version|\bschema_version\b|\bversion_esquema\b|django\.db\.migrations)""",
+    re.IGNORECASE,
+)
 _LOCKFILES_DEPENDENCIAS = {
     "package-lock.json",
     "pnpm-lock.yaml",
@@ -758,6 +762,14 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
         else []
     )
     indices_ok = (not tiene_bd) or bool(indices_pag_ev)
+    migraciones_ev = [
+        rel for _, rel in archivos if re.search(r"(?:^|/)(?:migrations|migraciones)/", rel.replace("\\", "/"), re.IGNORECASE)
+    ] + (
+        _buscar_patron(archivos, _RE_MIGRACIONES, ext_bd, excluir_tests=True, ignorar_comentarios=True)
+        if tiene_bd
+        else []
+    )
+    migraciones_ok = (not tiene_bd) or bool(migraciones_ev)
     dep_ok, dep_msg_ok, dep_msg_fail, dep_ev = _evaluar_dependencias_fijadas(archivos, manifiestos)
     tiene_back = any(r.suffix.lower() in _EXTENSIONES_BACK and not _es_archivo_test(rel) for r, rel in archivos)
     obs_ev = (
@@ -857,6 +869,14 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
             "Indices/paginacion presentes en BD." if tiene_bd else "Sin archivos .sql ni CREATE TABLE; chequeo de indices/paginacion no aplica.",
             "Se detecto esquema/consultas BD sin indices ni paginacion (LIMIT).",
             3, indices_pag_ev[:5] if tiene_bd else [],
+        ),
+        _pregunta(
+            "back_migraciones", "back", "back",
+            "El esquema BD se versiona con migraciones (carpeta migrations/, alembic, PRAGMA user_version, schema_version)?",
+            migraciones_ok,
+            "Migraciones o version de esquema detectadas." if tiene_bd else "Sin BD detectada; chequeo de migraciones no aplica.",
+            "Hay esquema BD sin migraciones versionadas (ALTER TABLE ad hoc sin control de version).",
+            2, migraciones_ev[:5] if tiene_bd else [],
         ),
         _pregunta(
             "back_dependencias_fijadas", "back", "back",

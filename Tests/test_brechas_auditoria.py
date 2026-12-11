@@ -273,3 +273,15 @@ def test_front_i18n_sin_y_con_intl(tmp_path: Path) -> None:
     )
     con_i18n = _buscar_pregunta(tmp_path, "front_i18n", alcance=["front"])
     assert con_i18n["aprobado"] is True
+
+
+def test_back_migraciones_sin_y_con_version_de_esquema(tmp_path: Path) -> None:
+    (tmp_path / "esquema.sql").write_text("CREATE TABLE t (id INTEGER);\n", encoding="utf-8")
+
+    sin_mig = _buscar_pregunta(tmp_path, "back_migraciones", alcance=["back"])
+    assert sin_mig["aprobado"] is False
+
+    (tmp_path / "migrations").mkdir()
+    (tmp_path / "migrations" / "0001_inicial.sql").write_text("CREATE TABLE t (id INTEGER);\n", encoding="utf-8")
+    con_mig = _buscar_pregunta(tmp_path, "back_migraciones", alcance=["back"])
+    assert con_mig["aprobado"] is True

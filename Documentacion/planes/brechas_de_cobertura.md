@@ -8,7 +8,6 @@ Los chequeos son sobre todo de presencia (regex o existencia de archivos), no de
 
 | Tema | Que habria que revisar |
 |---|---|
-| Migraciones de BD | Versionado del esquema, migraciones reversibles (hoy solo hay indices y paginacion) |
 | Respaldos | Copia y restauracion de la base de datos |
 | Vulnerabilidades y licencias de dependencias | Auditoria de CVEs (pip-audit, npm audit) y licencias (hoy solo se revisan lockfiles y versiones fijadas) |
 | Pruebas de UI / E2E | Existencia y calidad de pruebas de interfaz (hoy `back_tests` solo mira que existan tests) |
@@ -25,6 +24,7 @@ Los chequeos son sobre todo de presencia (regex o existencia de archivos), no de
 | Observabilidad | `back_observabilidad_logs` (logger configurado) | Logs estructurados con contexto, alertas |
 | CI/CD y despliegue | `back_cicd_despliegue` (workflow o Dockerfile) | Que el pipeline corra lint, tests y build |
 | Internacionalizacion | `front_i18n`: libreria i18n, `Intl`/`toLocale*String` o `<html lang>` | Textos externalizados en catalogos, un idioma alterno real |
+| Migraciones de BD | `back_migraciones`: carpeta `migrations/`, alembic, `PRAGMA user_version` o `schema_version` | Migraciones reversibles y que realmente se apliquen en orden |
 | Sello: reglas pendientes | P09, R09 y R10 quedan como pendientes de IA o de render (`pendientes_ia`, `pendientes_render`) | Evaluarlas sin depender de IA o de Playwright |
 
 ## Cubierto (referencia)
