@@ -116,6 +116,11 @@ NOMBRE_PERFIL = "perfil_pisa.json"
 _RE_VALIDACION_BACK = re.compile(r"""\b(?:BaseModel|field_validator|model_validator|TypedDict|dataclass|zod|z\.object|Joi\.)\b""")
 _RE_ERRORES_BACK = re.compile(r"""(?:exception_handler|HTTPException|@app\.errorhandler|try\s*:)""")
 _RE_HTTP_SERVER_STDLIB = re.compile(r"""(?:\bfrom\s+http\.server\s+import\b|\bimport\s+http\.server\b|\bHTTPServer\s*\()""")
+_RE_IMPORT_LIB_DOMINIO = re.compile(
+    r"""^\s*import\b[^;\n]*\bfrom\s+["'](?:chart\.js(?:/auto)?|echarts|monaco-editor|@monaco-editor/react|codemirror|@codemirror/[\w-]+|leaflet|react-leaflet|mapbox-gl)["']"""
+)
+_RE_FASTIFY = re.compile(r"""(?:from\s+["']fastify["']|require\s*\(\s*["']fastify["']\s*\))""")
+_RE_FASTIFY_LOGGER = re.compile(r"""\blogger(?:Instance)?\s*:\s*(?!false\b)[\w{]""")
 _RE_MYISAM = re.compile(r"""\bENGINE\s*=\s*MyISAM\b""", re.IGNORECASE)
 _RE_SELECT_ASTERISCO = re.compile(r"""\bSELECT\s+\*(?!\w)""", re.IGNORECASE)
 _RE_CREATE_TABLE = re.compile(r"""\bCREATE\s+TABLE\b""", re.IGNORECASE)
@@ -480,6 +485,7 @@ def _evaluar_front(
     raiz: Path,
     archivos: list[tuple[Path, str]],
     variables: dict[str, int] | None = None,
+    contexto: str = CONTEXTO_POR_DEFECTO,
 ) -> list[dict[str, Any]]:
     valores = {**VARIABLES_POR_DEFECTO, **(variables or {})}
     max_inline = valores["limite_inline_max"]
@@ -615,7 +621,11 @@ def _evaluar_front(
             assets_pesados_ev.append(f"{rel} ({tam // 1024} KB)")
             if len(assets_pesados_ev) >= 8:
                 break
-    opt_ev = imports_pesados_ev + assets_pesados_ev
+    # En un proyecto interno/local los assets viajan empaquetados, no por red lenta: el peso no es error (ver criterios_limites_pisa.md).
+    opt_ev = imports_pesados_ev + ([] if contexto == "interno" else assets_pesados_ev)
+    libs_dominio_ev = _buscar_patron(
+        archivos_front, _RE_IMPORT_LIB_DOMINIO, {".tsx", ".jsx", ".ts", ".js", ".vue", ".svelte"}, excluir_tests=True
+    )
 
     tooling_ev = [
         rel
@@ -701,6 +711,14 @@ def _evaluar_front(
             f"Sin imports pesados sin tree-shaking ni assets sobredimensionados (> {limite_asset_kb} KB).",
             f"Se detectaron imports pesados o assets > {limite_asset_kb} KB ({len(opt_ev)} hallazgos).",
             3, opt_ev[:5],
+        ),
+        _pregunta(
+            "front_libs_dominio_lazy", "front", "front",
+            "Las librerias de graficos, editores y mapas (chart.js, echarts, monaco, codemirror, leaflet, mapbox) se cargan de forma diferida?",
+            not libs_dominio_ev or contexto == "interno",
+            "Sin importaciones estaticas de librerias pesadas de dominio." if not libs_dominio_ev else "Importadas de forma estatica, aceptado porque el perfil declara un proyecto interno/local.",
+            "Importacion estatica de una libreria pesada de dominio: cargarla con import() o lazy() fuera del chunk inicial.",
+            2, libs_dominio_ev[:5],
         ),
         _pregunta(
             "front_seo_metadatos", "front", "front",
@@ -833,6 +851,10 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]], contexto: str = 
 
     ext_bd = _EXTENSIONES_BACK | {".sql", ".ts", ".js"}
     http_server_ev = _buscar_patron(archivos, _RE_HTTP_SERVER_STDLIB, {".py"}, excluir_tests=True)
+    usa_fastify = bool(_buscar_patron(archivos, _RE_FASTIFY, {".js", ".ts", ".mjs", ".cjs"}, excluir_tests=True, limite=1))
+    fastify_logger_ok = (not usa_fastify) or bool(
+        _buscar_patron(archivos, _RE_FASTIFY_LOGGER, {".js", ".ts", ".mjs", ".cjs"}, excluir_tests=True, limite=1)
+    )
     myisam_ev = _buscar_patron(archivos, _RE_MYISAM, ext_bd, excluir_tests=True, ignorar_comentarios=True)
     select_asterisco_ev = _buscar_patron(
         archivos, _RE_SELECT_ASTERISCO, ext_bd, excluir_tests=True, ignorar_comentarios=True
@@ -1048,6 +1070,14 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]], contexto: str = 
             "Sin http.server en uso." if not http_server_ev else "Usa http.server, aceptado porque el perfil declara un proyecto interno/local.",
             "Usa http.server (solo controles basicos de seguridad segun la documentacion de Python); usar un servidor de produccion o declarar contexto interno en el perfil.",
             3, http_server_ev[:5],
+        ),
+        _pregunta(
+            "back_fastify_logger", "back", "back",
+            "Si se usa Fastify, el logger (Pino) esta activado con logger: true o loggerInstance?",
+            fastify_logger_ok,
+            "Fastify con logger activado." if usa_fastify else "No se usa Fastify; no aplica.",
+            "Fastify trae el logger desactivado por defecto (logger: false); activarlo en la creacion del servidor.",
+            2, [],
         ),
         _pregunta(
             "back_mysql_innodb", "back", "back",
@@ -1328,7 +1358,7 @@ def ejecutar_examen_pisa(
     archivos = _iterar_archivos(raiz, variables.get("limite_archivos_recorrido", VARIABLES_POR_DEFECTO["limite_archivos_recorrido"]))
     por_eje = {
         "documentacion": _evaluar_documentacion(raiz, archivos),
-        "front": _evaluar_front(raiz, archivos, variables),
+        "front": _evaluar_front(raiz, archivos, variables, contexto),
         "back": _evaluar_back(raiz, archivos, contexto),
         "seguridad": _evaluar_seguridad(raiz, archivos),
     }

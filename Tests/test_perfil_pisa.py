@@ -263,3 +263,39 @@ def test_cambiar_contexto_exige_justificacion(tmp_path: Path) -> None:
     assert {"clave": "contexto", "antes": "publico", "despues": "interno"} in perfil_pisa.comparar_perfiles(base, perfil)
     perfil["contexto"]["valor"] = "intergalactico"
     assert perfil_pisa.validar_perfil(perfil, base)
+
+
+def _pregunta_front(ruta: Path, qid: str, perfil: dict) -> dict:
+    from Modulos.Auditoria.examen_pisa import ejecutar_examen_pisa
+
+    res = ejecutar_examen_pisa(ruta, alcance=["front"], perfil=perfil)
+    return next(q for q in res["preguntas"] if q["id"] == qid)
+
+
+def test_fastify_sin_logger_falla_y_con_logger_pasa(tmp_path: Path) -> None:
+    (tmp_path / "server.js").write_text("const f = require('fastify')();\n", encoding="utf-8")
+    assert _pregunta_back(tmp_path, "back_fastify_logger")["aprobado"] is False
+    (tmp_path / "server.js").write_text("const f = require('fastify')({ logger: true });\n", encoding="utf-8")
+    assert _pregunta_back(tmp_path, "back_fastify_logger")["aprobado"] is True
+    (tmp_path / "server.js").write_text("const f = require('fastify')({ logger: false });\n", encoding="utf-8")
+    assert _pregunta_back(tmp_path, "back_fastify_logger")["aprobado"] is False
+
+
+def test_libs_de_dominio_estaticas_fallan_en_publico_y_pasan_en_interno(tmp_path: Path) -> None:
+    (tmp_path / "Ui" / "Src").mkdir(parents=True)
+    (tmp_path / "Ui" / "Src" / "Grafico.tsx").write_text("import Chart from 'chart.js/auto';\n", encoding="utf-8")
+    assert _pregunta_front(tmp_path, "front_libs_dominio_lazy", {})["aprobado"] is False
+    interno = {"estado": "aprobado", "contexto": {"valor": "interno"}}
+    assert _pregunta_front(tmp_path, "front_libs_dominio_lazy", interno)["aprobado"] is True
+    (tmp_path / "Ui" / "Src" / "Grafico.tsx").write_text("const C = lazy(() => import('chart.js/auto'));\n", encoding="utf-8")
+    assert _pregunta_front(tmp_path, "front_libs_dominio_lazy", {})["aprobado"] is True
+
+
+def test_assets_pesados_no_son_error_en_proyecto_interno(tmp_path: Path) -> None:
+    (tmp_path / "public").mkdir()
+    (tmp_path / "Ui" / "Src").mkdir(parents=True)
+    (tmp_path / "Ui" / "Src" / "App.tsx").write_text("export const A = () => null;\n", encoding="utf-8")
+    (tmp_path / "public" / "foto.png").write_bytes(b"0" * (600 * 1024))
+    pid = "front_optimizacion_assets_y_imports"
+    assert _pregunta_front(tmp_path, pid, {})["aprobado"] is False
+    assert _pregunta_front(tmp_path, pid, {"estado": "aprobado", "contexto": {"valor": "interno"}})["aprobado"] is True
