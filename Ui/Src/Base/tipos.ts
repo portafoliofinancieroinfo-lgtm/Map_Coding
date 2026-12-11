@@ -941,3 +941,28 @@ export interface MundoResumen {
   decisiones: number;
   propuestas: number;
 }
+
+export interface CambioPerfilPisa {
+  clave: string;
+  antes: unknown;
+  despues: unknown;
+}
+
+export interface EntradaPerfilPisa {
+  justificacion?: string;
+  explicacion_simple?: string;
+}
+
+export interface PropuestaPisa {
+  id: number;
+  proyecto_ruta: string;
+  huella: string;
+  creado_en?: string;
+  cambios: CambioPerfilPisa[];
+  perfil: {
+    variables?: Record<string, EntradaPerfilPisa>;
+    preguntas?: Record<string, EntradaPerfilPisa>;
+  };
+}
+
+export type DecisionPisa = "aprobada" | "rechazada";

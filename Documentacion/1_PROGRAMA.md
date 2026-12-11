@@ -58,10 +58,11 @@ Organizados en `ELEMENTOS_NAV` (vigilados por `cohesion_y_poda` con `MAX_VISTAS_
   - Scorecard 0-100 (`POST /api/codigo/puntaje-proyecto`): tarjetas de `Puntaje Global`, `Documentación y Estructura`, `Front`, `Back`, `Seguridad (OWASP)` y el cuarto eje `Originalidad (Sello)` con desglose por nivel (`piso`, `reflejo`, `acabado`) y lista de hallazgos (`id`, `nivel`, `archivo:linea`, `como_arreglar`).
   - Examen PISA y propuestas de Frontend interactivas.
 - **6. Mundo (`Ui/Src/Modulos/Mundo/Mundo.tsx`):**
-  - Sub-pestanas: `Referentes`, `Documentos`, `Hallazgos`, `Decisiones`, `Propuestas`.
+  - Sub-pestanas: `Referentes`, `Documentos`, `Hallazgos`, `Decisiones`, `Propuestas` y `Propuestas PISA` (`Ui/Src/Modulos/Mundo/PropuestasPisaPanel.tsx`).
   - Tarjetas de resumen: `Referentes`, `Documentos`, `Hallazgos abiertos`, `Decisiones`, `Propuestas`.
   - Banner informativo de modo solo lectura (`BloqueoModoIa`) cuando no hay IA conectada, manteniendo visibles las pestanas y registros guardados.
   - Acciones: boton `Actualizar` (`GET /api/mundo/resumen` y `GET /api/mundo/{tipo}`) y boton `Eliminar` con confirmacion inline (`DELETE /api/mundo/{tipo}/{id}`).
+  - Pestana `Propuestas PISA` (`GET /api/pisa/propuestas`): botones `Actualizar propuestas`, `Aprobar`/`Rechazar` por propuesta (solo marcan en pantalla) y `Copiar decisiones para IA`, que copia el texto con ids, huellas y decisiones para pegarlo en el chat; la IA aplica con `pisa_propuestas_aplicar` y borra la propuesta.
 
 ## Seguridad y convenciones
 - Defensa DNS rebinding y CSRF local: validacion manual de cabeceras `Host`, `Origin` y `Sec-Fetch-Site` en `Api/servidor.py` restringida a `localhost` y `127.0.0.1`.

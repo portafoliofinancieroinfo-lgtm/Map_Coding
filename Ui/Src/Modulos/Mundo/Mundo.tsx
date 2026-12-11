@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Scale,
   Trash2,
+  ClipboardCheck,
 } from "lucide-react";
 import { BloqueoModoIa } from "../../Base/BloqueoModoIa";
 import {
@@ -16,6 +17,7 @@ import {
   obtenerResumenMundo,
 } from "../../Base/api";
 import { Aviso } from "../../Base/componentes";
+import { PropuestasPisaPanel } from "./PropuestasPisaPanel";
 import type {
   EstadoIa,
   MundoDecision,
@@ -142,6 +144,7 @@ export function Mundo({
   const [error, setError] = useState<string | null>(null);
   const [confirmandoId, setConfirmandoId] = useState<number | null>(null);
   const [eliminandoId, setEliminandoId] = useState<number | null>(null);
+  const [verPropuestasPisa, setVerPropuestasPisa] = useState(false);
 
   const proyectoActivo = rutaApp.trim() || undefined;
 
@@ -256,7 +259,10 @@ export function Mundo({
             key={tarjeta.clave}
             type="button"
             className={`mundo-tarjeta-conteo ${tabActiva === tarjeta.tab ? "activa" : ""}`}
-            onClick={() => setTabActiva(tarjeta.tab)}
+            onClick={() => {
+              setVerPropuestasPisa(false);
+              setTabActiva(tarjeta.tab);
+            }}
           >
             <span className="mundo-conteo-valor">{tarjeta.valor}</span>
             <span className="mundo-conteo-etiqueta">{tarjeta.etiqueta}</span>
@@ -267,7 +273,7 @@ export function Mundo({
       <div className="grupo-chips mundo-tabs" role="tablist" aria-label="Categorias de Mundo">
         {PESTANAS_MUNDO.map((tab) => {
           const Icono = tab.icono;
-          const activa = tabActiva === tab.id;
+          const activa = !verPropuestasPisa && tabActiva === tab.id;
           return (
             <button
               key={tab.id}
@@ -275,17 +281,33 @@ export function Mundo({
               role="tab"
               aria-selected={activa}
               className={`chip-formato ${activa ? "activo" : ""}`}
-              onClick={() => setTabActiva(tab.id)}
+              onClick={() => {
+                setVerPropuestasPisa(false);
+                setTabActiva(tab.id);
+              }}
             >
               <Icono size={14} aria-hidden="true" />
               <span>{tab.etiqueta}</span>
             </button>
           );
         })}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={verPropuestasPisa}
+          className={`chip-formato ${verPropuestasPisa ? "activo" : ""}`}
+          onClick={() => setVerPropuestasPisa(true)}
+        >
+          <ClipboardCheck size={14} aria-hidden="true" />
+          <span>Propuestas PISA</span>
+        </button>
       </div>
 
       {error && <Aviso tipo="alerta">{error}</Aviso>}
 
+      {verPropuestasPisa && <PropuestasPisaPanel rutaApp={rutaApp} />}
+
+      {!verPropuestasPisa && (
       <section className="mundo-lista-panel" aria-label={pestanaInfo.etiqueta}>
         {cargando ? (
           <p className="mundo-estado-vacio">Cargando {pestanaInfo.etiqueta.toLowerCase()}…</p>
@@ -362,6 +384,7 @@ export function Mundo({
           </div>
         )}
       </section>
+      )}
     </div>
   );
 }

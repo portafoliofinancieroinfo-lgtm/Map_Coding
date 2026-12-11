@@ -49,6 +49,7 @@ import type {
   SolicitudPuntajeProyecto,
   TemplateExtraido,
   TipoReferente,
+  PropuestaPisa,
   TipoRegistroMundo,
   TokensFrontend,
 } from "./tipos";
@@ -818,4 +819,14 @@ export function registrarDecisionMundo(entrada: {
     },
     "POST"
   );
+}
+
+export async function listarPropuestasPisa(
+  rutaApp?: string
+): Promise<ResultadoApi<PropuestaPisa[]>> {
+  const consulta = rutaApp ? `?ruta_app=${encodeURIComponent(rutaApp)}` : "";
+  const resultado = await llamarApi<{ propuestas: PropuestaPisa[] }>(
+    `/api/pisa/propuestas${consulta}`
+  );
+  return transformar(resultado, (datos) => datos.propuestas ?? []);
 }
