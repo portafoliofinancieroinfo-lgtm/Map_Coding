@@ -31,6 +31,31 @@ _RE_INLINE_STYLE = re.compile(r"""(?:style\s*=\s*\{\{|style\s*=\s*["'][^"']+["']
 _RE_A11Y = re.compile(r"""\b(?:aria-[a-z-]+|alt\s*=|htmlFor\s*=|for\s*=)""")
 _RE_ERROR_UI = re.compile(r"""(?:role\s*=\s*["']alert["']|ErrorBoundary|error\s*&&|setError\(|catch\s*\()""")
 _RE_RESPONSIVE = re.compile(r"""(?:@media\s*\(|sm:|md:|lg:|xl:)""")
+_RE_CARGA_DIFERIDA = re.compile(
+    r"""(?:React\.lazy\s*\(|\blazy\s*\(|\bSuspense\b|\bdynamic\s*\(|\bimport\s*\(|loading\s*=\s*["']lazy["']|\bfetchPriority\b|\bfetchpriority\b)"""
+)
+_RE_IMPORT_PESADO_FRONT = re.compile(
+    r"""(?:import\s+\w+\s+from\s+["'](?:lodash|moment)["']|import\s+\*\s+as\s+\w+\s+from\s+["'](?:lodash|moment|rxjs|antd|@mui/material)["']|require\s*\(\s*["'](?:lodash|moment)["']\s*\))"""
+)
+_EXTENSIONES_ASSETS_ESTATICOS = {
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".webp",
+    ".avif",
+    ".svg",
+    ".ico",
+    ".bmp",
+    ".tiff",
+    ".mp4",
+    ".webm",
+    ".woff",
+    ".woff2",
+    ".ttf",
+    ".otf",
+}
+_LIMITE_ASSET_BYTES = 500 * 1024
 _RE_VALIDACION_BACK = re.compile(r"""\b(?:BaseModel|field_validator|model_validator|TypedDict|dataclass|zod|z\.object|Joi\.)\b""")
 _RE_ERRORES_BACK = re.compile(r"""(?:exception_handler|HTTPException|@app\.errorhandler|try\s*:)""")
 
@@ -275,6 +300,16 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
                 "La interfaz contempla reglas responsive (@media o breakpoints)?",
                 True, "Sin archivos frontend.", "", 3, [],
             ),
+            _pregunta(
+                "front_carga_diferida", "front", "front",
+                "El frontend usa carga diferida o code splitting?",
+                True, "Sin archivos frontend.", "", 3, [],
+            ),
+            _pregunta(
+                "front_optimizacion_assets_y_imports", "front", "front",
+                "El frontend evita imports pesados sin tree-shaking y assets > 500 KB?",
+                True, "Sin archivos frontend.", "", 3, [],
+            ),
         ]
 
     tokens_ev = _buscar_patron(archivos_front, _RE_VAR_CSS, {".css", ".scss", ".html"})
@@ -282,6 +317,37 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
     a11y_ev = _buscar_patron(archivos_front, _RE_A11Y, {".tsx", ".jsx", ".html", ".htm", ".vue", ".svelte"})
     err_ev = _buscar_patron(archivos_front, _RE_ERROR_UI, {".tsx", ".jsx", ".ts", ".js", ".vue", ".svelte"})
     resp_ev = _buscar_patron(archivos_front, _RE_RESPONSIVE, {".css", ".scss", ".tsx", ".jsx", ".html"})
+    carga_ev = _buscar_patron(
+        archivos_front,
+        _RE_CARGA_DIFERIDA,
+        {".tsx", ".jsx", ".ts", ".js", ".html", ".vue", ".svelte"},
+    )
+    imports_pesados_ev = _buscar_patron(
+        archivos_front,
+        _RE_IMPORT_PESADO_FRONT,
+        {".tsx", ".jsx", ".ts", ".js", ".vue", ".svelte"},
+        excluir_tests=True,
+    )
+    assets_pesados_ev: list[str] = []
+    for ruta, rel in archivos:
+        rel_norm = rel.replace("\\", "/").lower()
+        en_carpeta_assets = (
+            rel_norm.startswith("public/")
+            or "/public/" in rel_norm
+            or rel_norm.startswith("assets/")
+            or "/assets/" in rel_norm
+        )
+        if not en_carpeta_assets or ruta.suffix.lower() not in _EXTENSIONES_ASSETS_ESTATICOS:
+            continue
+        try:
+            tam = ruta.stat().st_size
+        except OSError:
+            continue
+        if tam > _LIMITE_ASSET_BYTES:
+            assets_pesados_ev.append(f"{rel} ({tam // 1024} KB)")
+            if len(assets_pesados_ev) >= 8:
+                break
+    opt_ev = imports_pesados_ev + assets_pesados_ev
 
     tooling_ev = [
         rel
@@ -351,6 +417,22 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
             "Reglas responsive detectadas.",
             "Sin media queries ni breakpoints responsive detectados.",
             3, resp_ev[:5],
+        ),
+        _pregunta(
+            "front_carga_diferida", "front", "front",
+            "Se utiliza carga diferida o code splitting (lazy, Suspense, dynamic, import(), loading='lazy')?",
+            bool(carga_ev),
+            "Uso de carga diferida o code splitting detectado.",
+            "No se detecto carga diferida (React.lazy, Suspense, dynamic, import(), loading='lazy' o fetchPriority).",
+            3, carga_ev[:5],
+        ),
+        _pregunta(
+            "front_optimizacion_assets_y_imports", "front", "front",
+            "Se evitan imports pesados sin tree-shaking (lodash/moment) y assets estaticos > 500 KB?",
+            not opt_ev,
+            "Sin imports pesados sin tree-shaking ni assets sobredimensionados (> 500 KB).",
+            f"Se detectaron imports pesados o assets > 500 KB ({len(opt_ev)} hallazgos).",
+            3, opt_ev[:5],
         ),
     ]
 
