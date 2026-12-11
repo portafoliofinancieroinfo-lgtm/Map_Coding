@@ -78,7 +78,8 @@ def leer_config(mapa):
         raise Fallo("%s no es un mapa instalado (falta motor/mapa.json). Usa: instalar RUTA_PROYECTO" % mapa)
     try:
         c = json.loads(leer(archivo).lstrip("\ufeff"))
-        textos = lambda v: isinstance(v, list) and all(isinstance(x, str) for x in v)
+        def textos(v):
+            return isinstance(v, list) and all(isinstance(x, str) for x in v)
         c.setdefault("tokens", None)
         c.setdefault("ignorar", [])
         c.setdefault("url_app", None)
@@ -110,7 +111,8 @@ def recorrer(mapa, config):
     raiz = (mapa / config["raiz"]).resolve()
     if not raiz.is_dir():
         raise Fallo("La raíz del proyecto no existe: %s" % raiz)
-    ignorado = lambda rel: any(fnmatch.fnmatchcase(rel, p) for p in config["ignorar"])
+    def ignorado(rel):
+        return any(fnmatch.fnmatchcase(rel, p) for p in config["ignorar"])
     for carpeta, subcarpetas, nombres in os.walk(str(raiz)):
         subcarpetas[:] = [
             d for d in subcarpetas
@@ -226,7 +228,8 @@ def revisar_modulos(mapa, archivos):
     """Valida archivos objetos/*.js. Devuelve (errores, avisos, [(archivo, objeto)])."""
     raiz = mapa / leer_config(mapa)["raiz"]
     errores, avisos, objetos, vistos = [], [], [], {}
-    texto = lambda d, k: isinstance(d.get(k), str) and d[k].strip() != ""
+    def texto(d, k):
+        return isinstance(d.get(k), str) and d[k].strip() != ""
     for archivo in archivos:
         donde = "objetos/" + archivo.name
         try:
@@ -278,7 +281,8 @@ def revisar_pantallas(mapa, archivos):
     raiz = mapa / leer_config(mapa)["raiz"]
     errores, avisos, registros = [], [], []
     vistos_pan, vistos_dlg = {}, {}
-    texto = lambda d, k: isinstance(d.get(k), str) and d[k].strip() != ""
+    def texto(d, k):
+        return isinstance(d.get(k), str) and d[k].strip() != ""
     for archivo in archivos:
         donde = "pantallas/" + archivo.name
         try:
@@ -1396,7 +1400,8 @@ def relaciones(mapa, config, reparto, deps):
     """Datos de motor/relaciones.js: qué usa cada archivo del front, a qué rutas del back llama y dónde están."""
     raiz = (mapa / config["raiz"]).resolve()
     apps = reparto["apps"]
-    propio = lambda rel: any(rel.startswith(a["id"] + "/") for a in apps)
+    def propio(rel):
+        return any(rel.startswith(a["id"] + "/") for a in apps)
     archivos = {}
     for rel in sorted(deps, key=lambda r: (propio(r), r)):  # primero lo compartido: define los data-slot
         texto = leer_codigo(raiz / rel)
@@ -2282,15 +2287,15 @@ def verificar(mapa, solo_back=False):
             print("[FALLO] %s (%.1fs): %s" % (nombre, time.monotonic() - t0, e))
             continue
         dt = time.monotonic() - t0
-        lineas = [l.strip() for l in buf.getvalue().splitlines() if l.strip()]
+        lineas = [linea.strip() for linea in buf.getvalue().splitlines() if linea.strip()]
         resumen = lineas[-1] if lineas else "ok"
         if rc == 0:
             print("[OK] %s (%.1fs): %s" % (nombre, dt, resumen))
         else:
             fallos += 1
             print("[FALLO] %s (%.1fs): %s" % (nombre, dt, resumen))
-            for l in lineas[-15:]:
-                print("  " + l)
+            for linea in lineas[-15:]:
+                print("  " + linea)
 
     return 1 if fallos else 0
 
