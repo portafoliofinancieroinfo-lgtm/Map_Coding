@@ -40,6 +40,10 @@ _RE_SEO_META = re.compile(
     r"""(?:<meta\b[^>]*name\s*=\s*["'](?:description|viewport)["']|\bdescription\s*:)""",
     re.IGNORECASE,
 )
+_RE_I18N = re.compile(
+    r"""(?:\bi18next\b|\breact-intl\b|\bvue-i18n\b|\b@lingui\b|\bformatjs\b|\buseTranslation\b|\bIntl\.\w+|\btoLocale\w*String\s*\(|<html\b[^>]*\blang\s*=)""",
+    re.IGNORECASE,
+)
 _RE_ROUTING_O_ESTADO = re.compile(
     r"""(?:\bBrowserRouter\b|\bcreateBrowserRouter\b|\bRoutes\b|\bRoute\b|\buseNavigate\b|\buseLocation\b|\buseSearchParams\b|\buseRouter\b|\bcreateContext\b|\buseReducer\b|\buseState\b|\bzustand\b|\bvue-router\b)"""
 )
@@ -476,6 +480,11 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
                 "La UI contempla gestion de estado/rutas y estados de carga/vacio?",
                 True, "Sin archivos frontend.", "", 3, [],
             ),
+            _pregunta(
+                "front_i18n", "front", "front",
+                "La UI contempla internacionalizacion (libreria i18n, Intl o idioma declarado)?",
+                True, "Sin archivos frontend.", "", 2, [],
+            ),
         ]
 
     tokens_ev = _buscar_patron(archivos_front, _RE_VAR_CSS, {".css", ".scss", ".html"})
@@ -500,6 +509,7 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
     carga_vacio_ev = _buscar_patron(archivos_front, _RE_CARGA_O_VACIO, ext_ui_script, excluir_tests=True)
     estado_ok = (not tiene_ui_script) or (bool(estado_ev) and bool(carga_vacio_ev))
     estado_routing_ev = list(dict.fromkeys(estado_ev + carga_vacio_ev))[:5]
+    i18n_ev = _buscar_patron(archivos_front, _RE_I18N, ext_ui_script | {".html", ".htm"}, excluir_tests=True)
     imports_pesados_ev = _buscar_patron(
         archivos_front,
         _RE_IMPORT_PESADO_FRONT,
@@ -627,6 +637,14 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
             "Gestion de estado/routing y estados de carga/vacio detectados." if tiene_ui_script else "Sin scripts UI interactivos.",
             "Falta gestion explicita de estado/routing o estados de carga/vacio en componentes UI.",
             3, estado_routing_ev,
+        ),
+        _pregunta(
+            "front_i18n", "front", "front",
+            "La UI contempla internacionalizacion (libreria i18n, Intl/toLocale*String o <html lang>)?",
+            (not tiene_ui_script) or bool(i18n_ev),
+            "Internacionalizacion o idioma declarado detectado." if tiene_ui_script else "Sin scripts UI interactivos.",
+            "No se detecto libreria i18n, Intl/toLocale*String ni <html lang>.",
+            2, i18n_ev[:5],
         ),
     ]
 

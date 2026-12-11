@@ -258,3 +258,18 @@ def test_front_estado_y_routing_sin_y_con_estados(tmp_path: Path) -> None:
     )
     con_estado = _buscar_pregunta(tmp_path, "front_estado_y_routing", alcance=["front"])
     assert con_estado["aprobado"] is True
+
+
+def test_front_i18n_sin_y_con_intl(tmp_path: Path) -> None:
+    app = tmp_path / "App.tsx"
+    app.write_text("export function App() { return <main>Hola</main>; }\n", encoding="utf-8")
+
+    sin_i18n = _buscar_pregunta(tmp_path, "front_i18n", alcance=["front"])
+    assert sin_i18n["aprobado"] is False
+
+    app.write_text(
+        "export function App() { return <main>{new Intl.NumberFormat('es-CO').format(1)}</main>; }\n",
+        encoding="utf-8",
+    )
+    con_i18n = _buscar_pregunta(tmp_path, "front_i18n", alcance=["front"])
+    assert con_i18n["aprobado"] is True

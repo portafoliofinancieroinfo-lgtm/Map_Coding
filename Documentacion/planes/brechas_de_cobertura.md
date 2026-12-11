@@ -8,7 +8,6 @@ Los chequeos son sobre todo de presencia (regex o existencia de archivos), no de
 
 | Tema | Que habria que revisar |
 |---|---|
-| Internacionalizacion | Textos externalizados, formatos de fecha y moneda, idiomas |
 | Migraciones de BD | Versionado del esquema, migraciones reversibles (hoy solo hay indices y paginacion) |
 | Respaldos | Copia y restauracion de la base de datos |
 | Vulnerabilidades y licencias de dependencias | Auditoria de CVEs (pip-audit, npm audit) y licencias (hoy solo se revisan lockfiles y versiones fijadas) |
@@ -25,6 +24,7 @@ Los chequeos son sobre todo de presencia (regex o existencia de archivos), no de
 | Rendimiento | Carga diferida, assets y imports pesados, rendimiento de BD, tiempos de carga en `auditor_ui_externa` | Mediciones reales bajo carga |
 | Observabilidad | `back_observabilidad_logs` (logger configurado) | Logs estructurados con contexto, alertas |
 | CI/CD y despliegue | `back_cicd_despliegue` (workflow o Dockerfile) | Que el pipeline corra lint, tests y build |
+| Internacionalizacion | `front_i18n`: libreria i18n, `Intl`/`toLocale*String` o `<html lang>` | Textos externalizados en catalogos, un idioma alterno real |
 | Sello: reglas pendientes | P09, R09 y R10 quedan como pendientes de IA o de render (`pendientes_ia`, `pendientes_render`) | Evaluarlas sin depender de IA o de Playwright |
 
 ## Cubierto (referencia)
