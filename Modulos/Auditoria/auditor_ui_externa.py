@@ -333,6 +333,7 @@ def _analizar_proporciones(url_app: str | None, incluir_proporciones: bool) -> d
             "disponible": True,
             "motivo": "No solicitado o sin url_app local.",
             "viewports": [],
+            "tiempos_carga": None,
         }
 
     try:
@@ -343,17 +344,20 @@ def _analizar_proporciones(url_app: str | None, incluir_proporciones: bool) -> d
             "disponible": False,
             "motivo": "Playwright no esta instalado en el entorno.",
             "viewports": [],
+            "tiempos_carga": None,
         }
 
     viewports_res: list[dict[str, Any]] = []
+    tiempos_carga: dict[str, Any] | None = None
     try:
         with sync_playwright() as pw:
             navegador = pw.chromium.launch(headless=True)
             try:
                 pagina = navegador.new_page()
-                for ancho, alto in _VIEWPORTS:
+                for idx, (ancho, alto) in enumerate(_VIEWPORTS):
                     pagina.set_viewport_size({"width": ancho, "height": alto})
-                    pagina.goto(url_app, wait_until="domcontentloaded", timeout=10000)
+                    espera = "load" if idx == 0 else "domcontentloaded"
+                    pagina.goto(url_app, wait_until=espera, timeout=10000)
                     medicion = pagina.evaluate(
                         """() => {
                             const sw = document.documentElement.scrollWidth;
@@ -369,6 +373,25 @@ def _analizar_proporciones(url_app: str | None, incluir_proporciones: bool) -> d
                             return { scrollWidth: sw, innerWidth: iw, recortados };
                         }"""
                     )
+                    if idx == 0:
+                        tiempos_carga = pagina.evaluate(
+                            """() => {
+                                const nav = performance.getEntriesByType('navigation')[0];
+                                const paints = performance.getEntriesByType('paint');
+                                const fcp = paints.find((p) => p.name === 'first-contentful-paint');
+                                const recursos = performance.getEntriesByType('resource');
+                                const bytes = recursos.reduce((acc, r) => acc + (r.transferSize || 0), 0)
+                                    + (nav ? (nav.transferSize || 0) : 0);
+                                return {
+                                    dom_content_loaded_ms: nav ? Math.round(Math.max(0, nav.domContentLoadedEventEnd - nav.startTime)) : 0,
+                                    load_ms: nav ? Math.round(Math.max(0, nav.loadEventEnd - nav.startTime)) : 0,
+                                    fcp_ms: fcp ? Math.round(fcp.startTime) : null,
+                                    ttfb_ms: nav ? Math.round(Math.max(0, nav.responseStart - nav.requestStart)) : 0,
+                                    total_recursos: recursos.length,
+                                    tamano_transferido_kb: Math.round((bytes / 1024) * 10) / 10,
+                                };
+                            }"""
+                        )
                     desborde = medicion["scrollWidth"] > medicion["innerWidth"]
                     viewports_res.append({
                         "viewport": f"{ancho}x{alto}",
@@ -385,6 +408,7 @@ def _analizar_proporciones(url_app: str | None, incluir_proporciones: bool) -> d
             "disponible": True,
             "motivo": f"No se pudo auditar {url_app}: {exc}",
             "viewports": [],
+            "tiempos_carga": None,
         }
 
     return {
@@ -392,6 +416,7 @@ def _analizar_proporciones(url_app: str | None, incluir_proporciones: bool) -> d
         "disponible": True,
         "motivo": "Auditoria responsive completada.",
         "viewports": viewports_res,
+        "tiempos_carga": tiempos_carga,
     }
 
 
@@ -478,7 +503,27 @@ def _construir_checks(
                 return False, f"Desborde o recorte detectado en viewports: {', '.join(fallos)}."
             return True, f"Proporciones OK en {len(proporciones['viewports'])} viewports."
 
+        def _chk_tiempos_carga() -> tuple[bool, str]:
+            tiempos = proporciones.get("tiempos_carga")
+            if not proporciones.get("ejecutado") or not tiempos:
+                return True, f"Informativo: {proporciones['motivo']}"
+            dcl = tiempos["dom_content_loaded_ms"]
+            load = tiempos["load_ms"]
+            fcp = tiempos.get("fcp_ms")
+            ttfb = tiempos["ttfb_ms"]
+            recursos = tiempos["total_recursos"]
+            tamano_kb = tiempos["tamano_transferido_kb"]
+            partes = [f"DCL={dcl}ms", f"Load={load}ms", f"TTFB={ttfb}ms"]
+            if fcp is not None:
+                partes.append(f"FCP={fcp}ms")
+            partes.append(f"{recursos} recursos ({tamano_kb} KB)")
+            resumen = ", ".join(partes)
+            if dcl > 3000 or (fcp is not None and fcp > 2500):
+                return False, f"Carga lenta ({resumen}; umbrales DCL<=3000ms, FCP<=2500ms)."
+            return True, f"Tiempos de carga OK ({resumen})."
+
         checks.append(_medir_ui("ui_proporciones_responsive", _chk_proporciones))
+        checks.append(_medir_ui("ui_tiempos_carga", _chk_tiempos_carga))
 
     return checks
 

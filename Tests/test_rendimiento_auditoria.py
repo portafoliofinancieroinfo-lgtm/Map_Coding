@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 from unittest.mock import patch
 
-from Modulos.Auditoria import auditor
+from Modulos.Auditoria import auditor, auditor_ui_externa
 
 
 def test_check_rendimiento_bundle_dentro_de_limite(tmp_path: Path) -> None:
@@ -85,3 +85,88 @@ def test_check_rendimiento_integrado_en_auditoria_externa_y_propia(tmp_path: Pat
     checks_propia = {c["nombre"]: c for c in res_propia["checks"]}
     assert "rendimiento_artefactos" in checks_propia
     assert checks_propia["rendimiento_artefactos"]["ok"] is True
+
+
+def test_ui_tiempos_carga_informativo_si_no_ejecutado(tmp_path: Path) -> None:
+    (tmp_path / "App.tsx").write_text("export function App() { return <div />; }\n", encoding="utf-8")
+    res = auditor_ui_externa.ejecutar_auditoria_ui(
+        ruta_app=str(tmp_path),
+        url_app=None,
+        incluir_proporciones=True,
+    )
+    checks = {c["nombre"]: c for c in res["checks"]}
+    assert "ui_tiempos_carga" in checks
+    assert checks["ui_tiempos_carga"]["ok"] is True
+    assert "Informativo:" in checks["ui_tiempos_carga"]["detalle"]
+
+
+def test_ui_tiempos_carga_dentro_de_umbral(tmp_path: Path) -> None:
+    (tmp_path / "App.tsx").write_text("export function App() { return <div />; }\n", encoding="utf-8")
+    proporciones_mock = {
+        "ejecutado": True,
+        "disponible": True,
+        "motivo": "Auditoria responsive completada.",
+        "viewports": [
+            {
+                "viewport": "1440x900",
+                "desborde_horizontal": False,
+                "scroll_width": 1440,
+                "inner_width": 1440,
+                "zonas_recortadas": [],
+            }
+        ],
+        "tiempos_carga": {
+            "dom_content_loaded_ms": 420,
+            "load_ms": 680,
+            "fcp_ms": 310,
+            "ttfb_ms": 45,
+            "total_recursos": 8,
+            "tamano_transferido_kb": 142.5,
+        },
+    }
+    with patch(
+        "Modulos.Auditoria.auditor_ui_externa._analizar_proporciones",
+        return_value=proporciones_mock,
+    ):
+        res = auditor_ui_externa.ejecutar_auditoria_ui(
+            ruta_app=str(tmp_path),
+            url_app="http://127.0.0.1:5173",
+            incluir_proporciones=True,
+        )
+    checks = {c["nombre"]: c for c in res["checks"]}
+    assert "ui_tiempos_carga" in checks
+    assert checks["ui_tiempos_carga"]["ok"] is True
+    assert "DCL=420ms" in checks["ui_tiempos_carga"]["detalle"]
+    assert "FCP=310ms" in checks["ui_tiempos_carga"]["detalle"]
+    assert "142.5 KB" in checks["ui_tiempos_carga"]["detalle"]
+
+
+def test_ui_tiempos_carga_lento_excede_umbral() -> None:
+    css_muerto = {"archivos_css": 0, "total_definidos": 0, "total_muertos": 0, "clases_muertas": [], "ids_muertos": []}
+    duplicados = {"total_duplicados": 0, "nombres_repetidos": [], "similitud_estructural": []}
+    paridad = {"ok": True, "asimetrias": [], "fuentes_detectadas": [], "reglas_globales_etiquetas": []}
+    usos = {"etiquetas_crudas": {}, "usos_compartidos": 0}
+    proporciones_lentas = {
+        "ejecutado": True,
+        "disponible": True,
+        "motivo": "Auditoria responsive completada.",
+        "viewports": [],
+        "tiempos_carga": {
+            "dom_content_loaded_ms": 3450,
+            "load_ms": 4100,
+            "fcp_ms": 1800,
+            "ttfb_ms": 120,
+            "total_recursos": 24,
+            "tamano_transferido_kb": 980.0,
+        },
+    }
+    checks = {
+        c["nombre"]: c
+        for c in auditor_ui_externa._construir_checks(
+            css_muerto, duplicados, paridad, usos, proporciones_lentas, incluir_proporciones=True
+        )
+    }
+    assert checks["ui_tiempos_carga"]["ok"] is False
+    assert "Carga lenta" in checks["ui_tiempos_carga"]["detalle"]
+    assert "DCL=3450ms" in checks["ui_tiempos_carga"]["detalle"]
+
