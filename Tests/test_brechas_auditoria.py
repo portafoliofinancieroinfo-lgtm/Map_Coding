@@ -310,3 +310,14 @@ def test_back_auditoria_dependencias_sin_y_con_dependabot(tmp_path: Path) -> Non
     (tmp_path / ".github" / "dependabot.yml").write_text("version: 2\nupdates: []\n", encoding="utf-8")
     con_auditoria = _buscar_pregunta(tmp_path, "back_auditoria_dependencias", alcance=["back"])
     assert con_auditoria["aprobado"] is True
+
+
+def test_front_pruebas_ui_sin_y_con_spec(tmp_path: Path) -> None:
+    (tmp_path / "App.tsx").write_text("export function App() { return <main>Hola</main>; }\n", encoding="utf-8")
+
+    sin_pruebas = _buscar_pregunta(tmp_path, "front_pruebas_ui", alcance=["front"])
+    assert sin_pruebas["aprobado"] is False
+
+    (tmp_path / "App.test.tsx").write_text("test('ok', () => {});\n", encoding="utf-8")
+    con_pruebas = _buscar_pregunta(tmp_path, "front_pruebas_ui", alcance=["front"])
+    assert con_pruebas["aprobado"] is True

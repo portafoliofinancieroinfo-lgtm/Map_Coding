@@ -44,6 +44,10 @@ _RE_I18N = re.compile(
     r"""(?:\bi18next\b|\breact-intl\b|\bvue-i18n\b|\b@lingui\b|\bformatjs\b|\buseTranslation\b|\bIntl\.\w+|\btoLocale\w*String\s*\(|<html\b[^>]*\blang\s*=)""",
     re.IGNORECASE,
 )
+_RE_PRUEBAS_UI = re.compile(
+    r"""(?:\bvitest\b|\bjest\b|@playwright/test|\bcypress\b|@testing-library|\bmocha\b|\bkarma\b)""",
+    re.IGNORECASE,
+)
 _RE_ROUTING_O_ESTADO = re.compile(
     r"""(?:\bBrowserRouter\b|\bcreateBrowserRouter\b|\bRoutes\b|\bRoute\b|\buseNavigate\b|\buseLocation\b|\buseSearchParams\b|\buseRouter\b|\bcreateContext\b|\buseReducer\b|\buseState\b|\bzustand\b|\bvue-router\b)"""
 )
@@ -498,6 +502,11 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
                 "La UI contempla internacionalizacion (libreria i18n, Intl o idioma declarado)?",
                 True, "Sin archivos frontend.", "", 2, [],
             ),
+            _pregunta(
+                "front_pruebas_ui", "front", "front",
+                "La UI tiene pruebas automatizadas (vitest, jest, playwright, cypress o archivos .test/.spec)?",
+                True, "Sin archivos frontend.", "", 3, [],
+            ),
         ]
 
     tokens_ev = _buscar_patron(archivos_front, _RE_VAR_CSS, {".css", ".scss", ".html"})
@@ -522,6 +531,19 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
     carga_vacio_ev = _buscar_patron(archivos_front, _RE_CARGA_O_VACIO, ext_ui_script, excluir_tests=True)
     estado_ok = (not tiene_ui_script) or (bool(estado_ev) and bool(carga_vacio_ev))
     estado_routing_ev = list(dict.fromkeys(estado_ev + carga_vacio_ev))[:5]
+    pruebas_ui_ev = [
+        rel
+        for r, rel in archivos_front
+        if r.suffix.lower() in ext_ui_script
+        and "fixtures" not in rel.lower().replace("\\", "/").split("/")
+        and (
+            re.search(r"\.(?:test|spec)\.", Path(rel).name, re.IGNORECASE)
+            or {"__tests__", "e2e"} & set(rel.lower().replace("\\", "/").split("/"))
+        )
+    ]
+    pruebas_ui_ev += _buscar_patron(
+        [(r, rel) for r, rel in archivos if Path(rel).name == "package.json"], _RE_PRUEBAS_UI
+    )
     i18n_ev = _buscar_patron(archivos_front, _RE_I18N, ext_ui_script | {".html", ".htm"}, excluir_tests=True)
     imports_pesados_ev = _buscar_patron(
         archivos_front,
@@ -658,6 +680,14 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
             "Internacionalizacion o idioma declarado detectado." if tiene_ui_script else "Sin scripts UI interactivos.",
             "No se detecto libreria i18n, Intl/toLocale*String ni <html lang>.",
             2, i18n_ev[:5],
+        ),
+        _pregunta(
+            "front_pruebas_ui", "front", "front",
+            "La UI tiene pruebas automatizadas (vitest, jest, playwright, cypress o archivos .test/.spec)?",
+            (not tiene_ui_script) or bool(pruebas_ui_ev),
+            "Pruebas de UI detectadas." if tiene_ui_script else "Sin scripts UI interactivos.",
+            "No se detectaron pruebas de UI (runner en package.json ni archivos .test/.spec).",
+            3, pruebas_ui_ev[:5],
         ),
     ]
 
