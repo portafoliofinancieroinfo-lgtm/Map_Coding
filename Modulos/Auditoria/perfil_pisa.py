@@ -127,12 +127,28 @@ def comparar_perfiles(anterior: dict[str, Any], nuevo: dict[str, Any]) -> list[d
     return cambios
 
 
+def fuentes_desactualizadas(ruta_proyecto: Path | str, perfil: dict[str, Any]) -> list[str]:
+    """Fuentes documentales cuyo contenido cambio (o desaparecio) desde que se aprobo el perfil."""
+    raiz = Path(ruta_proyecto).expanduser().resolve()
+    cambiadas: list[str] = []
+    for rel, huella in (perfil.get("fuentes") or {}).items():
+        archivo = raiz / rel
+        if not archivo.is_file() or _hash_fuente(archivo) != huella:
+            cambiadas.append(rel)
+    return sorted(cambiadas)
+
+
 def cargar_perfil(ruta_proyecto: Path | str) -> dict[str, Any] | None:
     """Lee perfil_pisa.json del proyecto; devuelve None si no existe."""
     archivo = Path(ruta_proyecto).expanduser().resolve() / NOMBRE_ARCHIVO
     if not archivo.is_file():
         return None
     return json.loads(archivo.read_text(encoding="utf-8"))
+
+
+def cargar_perfil_aprobado(ruta_proyecto: Path | str) -> dict[str, Any]:
+    """Perfil con estado 'aprobado' y JSON valido, o {} (la misma regla que aplica el examen)."""
+    return examen_pisa._leer_perfil_aprobado(Path(ruta_proyecto).expanduser().resolve())
 
 
 def guardar_perfil(ruta_proyecto: Path | str, perfil: dict[str, Any], base: dict[str, Any] | None = None) -> Path:

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from Backend.rutas import RAIZ
+from Modulos.Auditoria import perfil_pisa
 
 DIRECTORIOS_EGM_OBLIGATORIOS: tuple[str, ...] = (
     "Api",
@@ -205,6 +206,19 @@ def detectar_deriva_egm(raiz: Path | None = None) -> dict[str, Any]:
                         "detalle": f"No menciona el submodulo real 'Modulos/{mod}'.",
                     }
                 )
+
+    # 5. Perfil del Examen PISA aprobado frente a la documentacion que lo origino
+    perfil = perfil_pisa.cargar_perfil_aprobado(raiz_real)
+    if perfil:
+        for fuente in perfil_pisa.fuentes_desactualizadas(raiz_real, perfil):
+            hallazgos.append(
+                {
+                    "severidad": "Major",
+                    "tipo": "perfil_pisa_desactualizado",
+                    "archivo": fuente,
+                    "detalle": "Cambio despues de aprobar perfil_pisa.json; revisa si el perfil sigue vigente (skill map-coding-pisa-perfil).",
+                }
+            )
 
     blockers = sum(1 for h in hallazgos if h["severidad"] == "Blocker")
     return {

@@ -165,3 +165,25 @@ def test_el_perfil_no_puede_relajar_el_suelo_de_seguridad(proyecto: Path) -> Non
 def test_perfil_danado_se_ignora(proyecto: Path) -> None:
     (proyecto / perfil_pisa.NOMBRE_ARCHIVO).write_text("{no es json", encoding="utf-8")
     assert _pregunta(proyecto, "front_responsive") is not None
+
+
+def test_deriva_avisa_cuando_las_fuentes_cambian_despues_de_aprobar(proyecto: Path) -> None:
+    from Modulos.Auditoria.deriva_egm import detectar_deriva_egm
+
+    _con_perfil(proyecto, "aprobado", lambda p: None)
+    antes = [h for h in detectar_deriva_egm(proyecto)["hallazgos"] if h["tipo"] == "perfil_pisa_desactualizado"]
+    assert antes == []
+
+    (proyecto / "AGENTS.md").write_text("# Reglas nuevas\n", encoding="utf-8")
+    despues = [h for h in detectar_deriva_egm(proyecto)["hallazgos"] if h["tipo"] == "perfil_pisa_desactualizado"]
+    assert [h["archivo"] for h in despues] == ["AGENTS.md"]
+    assert despues[0]["severidad"] == "Major"
+
+
+def test_deriva_ignora_perfiles_no_aprobados(proyecto: Path) -> None:
+    from Modulos.Auditoria.deriva_egm import detectar_deriva_egm
+
+    _con_perfil(proyecto, "propuesto", lambda p: None)
+    (proyecto / "AGENTS.md").write_text("# Reglas nuevas\n", encoding="utf-8")
+    tipos = {h["tipo"] for h in detectar_deriva_egm(proyecto)["hallazgos"]}
+    assert "perfil_pisa_desactualizado" not in tipos
