@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import {
   Activity,
   BookOpen,
@@ -33,14 +33,17 @@ import type {
   TipoReferente,
   VistaEstudio,
 } from "./Base/tipos";
-import { Analisis } from "./Modulos/Analisis/Analisis";
-import { EntornoBackend } from "./Modulos/Codigo/EntornoBackend";
-import { ReferentesArquitectura } from "./Modulos/Codigo/ReferentesArquitectura";
-import { Documentacion } from "./Modulos/Documentacion/Documentacion";
-import { MapaVisual } from "./Modulos/Mapa/MapaVisual";
-import { Mundo } from "./Modulos/Mundo/Mundo";
-import { Referentes } from "./Modulos/Referentes/Referentes";
 import { MUESTRAS_TEMA } from "./Base/paletas";
+import { VistaDiferida } from "./Base/VistaDiferida";
+
+// Cada espacio se descarga la primera vez que se abre (ver Base/VistaDiferida.tsx).
+const Analisis = lazy(() => import("./Modulos/Analisis/Analisis").then((m) => ({ default: m.Analisis })));
+const EntornoBackend = lazy(() => import("./Modulos/Codigo/EntornoBackend").then((m) => ({ default: m.EntornoBackend })));
+const ReferentesArquitectura = lazy(() => import("./Modulos/Codigo/ReferentesArquitectura").then((m) => ({ default: m.ReferentesArquitectura })));
+const Documentacion = lazy(() => import("./Modulos/Documentacion/Documentacion").then((m) => ({ default: m.Documentacion })));
+const MapaVisual = lazy(() => import("./Modulos/Mapa/MapaVisual").then((m) => ({ default: m.MapaVisual })));
+const Mundo = lazy(() => import("./Modulos/Mundo/Mundo").then((m) => ({ default: m.Mundo })));
+const Referentes = lazy(() => import("./Modulos/Referentes/Referentes").then((m) => ({ default: m.Referentes })));
 
 const ELEMENTOS_NAV: Array<{
   id: VistaEstudio;
@@ -337,15 +340,15 @@ export function App() {
         </header>
 
         <section className="cuerpo-vista">
-          <div hidden={vista !== "mapa"}>
+          <VistaDiferida activa={vista === "mapa"}>
             <MapaVisual />
-          </div>
+          </VistaDiferida>
 
-          <div hidden={vista !== "documentacion"}>
+          <VistaDiferida activa={vista === "documentacion"}>
             <Documentacion />
-          </div>
+          </VistaDiferida>
 
-          <div hidden={vista !== "front"}>
+          <VistaDiferida activa={vista === "front"}>
             <Referentes
               referentes={referentes}
               cargando={cargandoInicial}
@@ -363,9 +366,9 @@ export function App() {
                 void cargarDatosEstudio();
               }}
             />
-          </div>
+          </VistaDiferida>
 
-          <div hidden={vista !== "back"}>
+          <VistaDiferida activa={vista === "back"}>
             <div className="grupo-chips" style={{ marginBottom: 14 }}>
               <button
                 type="button"
@@ -388,15 +391,15 @@ export function App() {
             <div hidden={tabBack !== "entorno"}>
               <EntornoBackend />
             </div>
-          </div>
+          </VistaDiferida>
 
-          <div hidden={vista !== "analisis"}>
+          <VistaDiferida activa={vista === "analisis"}>
             <Analisis estadoIa={estadoIa} />
-          </div>
+          </VistaDiferida>
 
-          <div hidden={vista !== "mundo"}>
+          <VistaDiferida activa={vista === "mundo"}>
             <Mundo rutaApp={rutaApp} estadoIa={estadoIa} />
-          </div>
+          </VistaDiferida>
         </section>
       </main>
     </div>
