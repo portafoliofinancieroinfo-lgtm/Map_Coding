@@ -22,7 +22,7 @@ Los chequeos son sobre todo de presencia (regex o existencia de archivos), no de
 | CI/CD y despliegue | `back_cicd_despliegue` (workflow o Dockerfile) | Que el pipeline corra lint, tests y build |
 | Internacionalizacion | `front_i18n`: libreria i18n, `Intl`/`toLocale*String` o `<html lang>` | Textos externalizados en catalogos, un idioma alterno real |
 | Migraciones de BD | `back_migraciones`: carpeta `migrations/`, alembic, `PRAGMA user_version` o `schema_version` | Migraciones reversibles y que se apliquen en orden |
-| Respaldos | `back_respaldos`: `Connection.backup`, `VACUUM INTO`, `pg_dump`, `mysqldump` | Que el respaldo se ejecute programado y que se pruebe la restauracion (`respaldar_bd` existe pero nada la invoca) |
+| Respaldos | `back_respaldos`: `Connection.backup`, `VACUUM INTO`, `pg_dump`, `mysqldump` | Que el respaldo se ejecute programado (hoy es manual con `python -m Backend.respaldo`) |
 | Vulnerabilidades de dependencias | `back_auditoria_dependencias`: pip-audit, npm audit, osv-scanner, dependabot o renovate | Que el pipeline falle ante una vulnerabilidad alta |
 | Pruebas de UI | `front_pruebas_ui`: runner en `package.json` o archivos `.test`/`.spec` (fuera de fixtures) | Calidad y cobertura de las pruebas; E2E |
 | Sello: reglas pendientes | P09, R09 y R10 quedan pendientes de IA o de render (`pendientes_ia`, `pendientes_render`) | Evaluarlas sin depender de IA o de Playwright |
