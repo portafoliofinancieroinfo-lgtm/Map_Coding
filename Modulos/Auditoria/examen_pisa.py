@@ -58,6 +58,12 @@ _EXTENSIONES_ASSETS_ESTATICOS = {
 _LIMITE_ASSET_BYTES = 500 * 1024
 _RE_VALIDACION_BACK = re.compile(r"""\b(?:BaseModel|field_validator|model_validator|TypedDict|dataclass|zod|z\.object|Joi\.)\b""")
 _RE_ERRORES_BACK = re.compile(r"""(?:exception_handler|HTTPException|@app\.errorhandler|try\s*:)""")
+_RE_SELECT_ASTERISCO = re.compile(r"""\bSELECT\s+\*(?!\w)""", re.IGNORECASE)
+_RE_CREATE_TABLE = re.compile(r"""\bCREATE\s+TABLE\b""", re.IGNORECASE)
+_RE_INDICE_O_PAGINACION = re.compile(
+    r"""(?:\bCREATE\s+(?:UNIQUE\s+)?INDEX\b|\bindex\s*=\s*True\b|@@index\b|\bLIMIT\b)""",
+    re.IGNORECASE,
+)
 
 _RE_SECRETO_HARDCODED = re.compile(
     r"""(?:sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)"""
@@ -126,6 +132,7 @@ def _buscar_patron(
     extensiones: set[str] | None = None,
     excluir_tests: bool = False,
     limite: int = 8,
+    ignorar_comentarios: bool = False,
 ) -> list[str]:
     hallazgos: list[str] = []
     for ruta, rel in archivos:
@@ -136,6 +143,8 @@ def _buscar_patron(
         if rel.endswith("Modulos/Auditoria/examen_pisa.py"):
             continue
         for idx, linea in enumerate(_leer_lineas_seguras(ruta), start=1):
+            if ignorar_comentarios and linea.lstrip().startswith(("#", "--", "//", "/*", "*")):
+                continue
             if patron.search(linea):
                 hallazgos.append(f"{rel}:{idx}")
                 if len(hallazgos) >= limite:
@@ -469,6 +478,22 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
         if Path(rel).name in {"pyproject.toml", "ruff.toml", ".ruff.toml", "mypy.ini", ".golangci.yml", "pytest.ini"}
     ]
 
+    ext_bd = _EXTENSIONES_BACK | {".sql", ".ts", ".js"}
+    select_asterisco_ev = _buscar_patron(
+        archivos, _RE_SELECT_ASTERISCO, ext_bd, excluir_tests=True, ignorar_comentarios=True
+    )
+    archivos_sql = [rel for _, rel in archivos if Path(rel).suffix.lower() == ".sql" and not _es_archivo_test(rel)]
+    tablas_ev = _buscar_patron(
+        archivos, _RE_CREATE_TABLE, ext_bd, excluir_tests=True, limite=3, ignorar_comentarios=True
+    )
+    tiene_bd = bool(archivos_sql or tablas_ev)
+    indices_pag_ev = (
+        _buscar_patron(archivos, _RE_INDICE_O_PAGINACION, ext_bd, excluir_tests=True, ignorar_comentarios=True)
+        if tiene_bd
+        else []
+    )
+    indices_ok = (not tiene_bd) or bool(indices_pag_ev)
+
     return [
         _pregunta(
             "back_tests", "back", "back",
@@ -525,6 +550,22 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
             "Configuracion de calidad backend presente.",
             "Falta pyproject.toml, ruff.toml o pytest.ini.",
             3, lint_back_ev[:4],
+        ),
+        _pregunta(
+            "back_consultas_sin_select_asterisco", "back", "back",
+            "Las consultas SQL en backend evitan SELECT * sobredimensionados?",
+            not select_asterisco_ev,
+            "Sin consultas SELECT * en codigo backend/SQL.",
+            f"Se detectaron consultas SELECT * ({len(select_asterisco_ev)} hallazgos); especificar columnas explicitas.",
+            3, select_asterisco_ev[:5],
+        ),
+        _pregunta(
+            "back_indices_o_paginacion", "back", "back",
+            "El esquema o consultas BD contemplan indices (CREATE INDEX/index=True/@@index) o paginacion (LIMIT)?",
+            indices_ok,
+            "Indices/paginacion presentes en BD." if tiene_bd else "Sin archivos .sql ni CREATE TABLE; chequeo de indices/paginacion no aplica.",
+            "Se detecto esquema/consultas BD sin indices ni paginacion (LIMIT).",
+            3, indices_pag_ev[:5] if tiene_bd else [],
         ),
     ]
 

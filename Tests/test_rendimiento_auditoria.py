@@ -1,4 +1,4 @@
-"""Tests de rendimiento frontend para el Examen PISA en Modulos.Auditoria.examen_pisa."""
+"""Tests de rendimiento frontend y backend para el Examen PISA en Modulos.Auditoria.examen_pisa."""
 
 from __future__ import annotations
 
@@ -85,3 +85,71 @@ def test_rendimiento_front_sin_carga_diferida_reprueba(tmp_path: Path) -> None:
     preguntas = _por_id(proyecto)
     assert preguntas["front_carga_diferida"]["aprobado"] is False
     assert preguntas["front_carga_diferida"]["evidencia"] == []
+
+
+def test_rendimiento_back_sin_bd_aprueba_ambos_checks(tmp_path: Path) -> None:
+    proyecto = tmp_path / "back_sin_bd"
+    (proyecto / "Backend").mkdir(parents=True)
+    (proyecto / "Backend" / "servicio.py").write_text(
+        "# SELECT * FROM ignorado_en_comentario\n"
+        "def calcular(x: int) -> int:\n"
+        "    return x * 2\n",
+        encoding="utf-8",
+    )
+
+    preguntas = _por_id(proyecto)
+    assert preguntas["back_consultas_sin_select_asterisco"]["aprobado"] is True
+    assert preguntas["back_consultas_sin_select_asterisco"]["evidencia"] == []
+    assert preguntas["back_indices_o_paginacion"]["aprobado"] is True
+    assert preguntas["back_indices_o_paginacion"]["evidencia"] == []
+
+
+def test_rendimiento_back_detecta_select_asterisco_y_excluye_tests(tmp_path: Path) -> None:
+    proyecto = tmp_path / "back_select_ast"
+    (proyecto / "Backend").mkdir(parents=True)
+    (proyecto / "Tests").mkdir(parents=True)
+    (proyecto / "Backend" / "repo.py").write_text(
+        "SQL = 'SELECT * FROM usuarios WHERE activo = 1'\n",
+        encoding="utf-8",
+    )
+    (proyecto / "Tests" / "test_repo.py").write_text(
+        "SQL_TEST = 'SELECT * FROM usuarios'\n",
+        encoding="utf-8",
+    )
+
+    preguntas = _por_id(proyecto)
+    assert preguntas["back_consultas_sin_select_asterisco"]["aprobado"] is False
+    assert preguntas["back_consultas_sin_select_asterisco"]["evidencia"] == ["Backend/repo.py:1"]
+
+
+def test_rendimiento_back_con_indices_y_limit_aprueba(tmp_path: Path) -> None:
+    proyecto = tmp_path / "back_con_indices"
+    (proyecto / "Backend").mkdir(parents=True)
+    (proyecto / "Backend" / "esquema.sql").write_text(
+        "CREATE TABLE usuarios (id INTEGER PRIMARY KEY, correo TEXT);\n"
+        "CREATE INDEX idx_usuarios_correo ON usuarios(correo);\n",
+        encoding="utf-8",
+    )
+    (proyecto / "Backend" / "repo.py").write_text(
+        "Q = 'SELECT id, correo FROM usuarios LIMIT 20'\n",
+        encoding="utf-8",
+    )
+
+    preguntas = _por_id(proyecto)
+    assert preguntas["back_consultas_sin_select_asterisco"]["aprobado"] is True
+    assert preguntas["back_indices_o_paginacion"]["aprobado"] is True
+    assert any("esquema.sql:2" in ev for ev in preguntas["back_indices_o_paginacion"]["evidencia"])
+
+
+def test_rendimiento_back_sin_indices_con_create_table_reprueba(tmp_path: Path) -> None:
+    proyecto = tmp_path / "back_sin_indices"
+    (proyecto / "Backend").mkdir(parents=True)
+    (proyecto / "Backend" / "esquema.sql").write_text(
+        "CREATE TABLE pedidos (id INTEGER PRIMARY KEY, total REAL);\n",
+        encoding="utf-8",
+    )
+
+    preguntas = _por_id(proyecto)
+    assert preguntas["back_indices_o_paginacion"]["aprobado"] is False
+    assert preguntas["back_indices_o_paginacion"]["evidencia"] == []
+
