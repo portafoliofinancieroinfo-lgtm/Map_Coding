@@ -21,6 +21,7 @@ Usa esta skill cuando haya que crear o ajustar el `perfil_pisa.json` de un proye
    - Umbral por defecto irreal para ese tipo de proyecto (p. ej. un panel interno con cientos de estilos inline): sube `variables.limite_inline_max` con la linea base y el plan de migracion como justificacion.
    - Pregunta que no aplica (sin UI publica, sin SEO): `preguntas.<id>.aplica = false`.
    - Peso distinto porque el proyecto lo prioriza segun su documentacion.
+   **Criterio:** un perfil adapta el examen al tipo de proyecto, no esconde deuda. Antes de subir un umbral, busca que dice la documentacion del proyecto (si la doc llama defecto a esa practica, el umbral no se sube) y la buena practica del area. Si el chequeo falla por deuda real, no lo relajes: registrala en `Documentacion/planes/PENDIENTES.md`. Nunca elijas un numero solo para que el examen apruebe.
    Si no hay motivo documentado, **no cambies nada**: una propuesta con pocos cambios es mejor que una larga.
 4. **Armar la propuesta:** parte del borrador, pon `estado: "propuesto"` y, en cada variable o pregunta cambiada, agrega:
    - `justificacion`: por que, con la fuente (archivo y seccion) o la linea base. Minimo 10 caracteres.
