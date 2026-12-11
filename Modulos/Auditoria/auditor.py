@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from Modulos.Auditoria import examen_pisa
+
 from Backend import base_datos, rutas
 from Modulos.Auditoria import auditor_ui_externa, deriva_egm
 
@@ -21,6 +23,7 @@ TIMEOUT_PYTEST = 60
 TIMEOUT_UI = 90
 MAX_VISTAS_NAV = 7
 MAX_CHUNK_JS_KB = 500.0  # aviso por defecto de Vite (v4.vite.dev/config/build-options); ver planes/criterios_limites_pisa.md
+MAX_CHUNK_JS_INTERNO_KB = 750.0  # proyecto interno/local: rango 500-750 kB sin comprimir segun planes/criterios_limites_pisa.md
 MAX_TOTAL_BUNDLE_KB = 2048.0  # heuristica propia: ~600 KB comprimidos, bajo el objetivo de 1600 KiB de Lighthouse
 MAX_FUENTE_KB = 150.0  # heuristica propia, sin presupuesto externo encontrado
 _EXTENSIONES_BUNDLE = {".js", ".css"}
@@ -190,6 +193,8 @@ def _check_rendimiento(destino: Path) -> tuple[bool, str]:
     """Mide peso de bundles dist/build, legibilidad de BD SQLite o tamano de fuentes."""
     problemas: list[str] = []
     resumenes: list[str] = []
+    interno = examen_pisa._contexto_del_perfil(examen_pisa._leer_perfil_aprobado(destino)) == "interno"
+    limite_chunk = MAX_CHUNK_JS_INTERNO_KB if interno else MAX_CHUNK_JS_KB
 
     archivos_bundle: list[Path] = []
     for carpeta in (destino / "dist", destino / "Ui" / "dist", destino / "build"):
@@ -203,9 +208,9 @@ def _check_rendimiento(destino: Path) -> tuple[bool, str]:
         archivos_js = [p for p in archivos_bundle if p.suffix.lower() == ".js"]
         mayor_js = max(archivos_js, key=lambda p: p.stat().st_size, default=None)
         mayor_js_kb = round(mayor_js.stat().st_size / 1024, 1) if mayor_js else 0.0
-        if mayor_js is not None and mayor_js_kb > MAX_CHUNK_JS_KB:
+        if mayor_js is not None and mayor_js_kb > limite_chunk:
             problemas.append(
-                f"Chunk JS excede limite ({mayor_js.name}: {mayor_js_kb} KB > {int(MAX_CHUNK_JS_KB)} KB)"
+                f"Chunk JS excede limite ({mayor_js.name}: {mayor_js_kb} KB > {int(limite_chunk)} KB)"
             )
         if total_kb > MAX_TOTAL_BUNDLE_KB:
             problemas.append(f"Bundle total excede limite ({total_kb} KB > {int(MAX_TOTAL_BUNDLE_KB)} KB)")

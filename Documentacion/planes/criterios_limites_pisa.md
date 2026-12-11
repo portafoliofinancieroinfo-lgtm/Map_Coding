@@ -49,3 +49,11 @@ Peso por imagen (orientativo: hero > 150-200 KB), numero de fuentes (> 4 WOFF2),
 - Varias cifras de pesos de librerias (moment, lodash, joi, axios) vienen de blogs secundarios; sirven de orden de magnitud, no para fallar un examen por un numero exacto.
 - Etiquetas "NORMA" generosas: WOFF2 en web.dev es una recomendacion, y Core Web Vitals son umbrales de Google, no de un organismo de estandares.
 - Los datos de HTTP Archive (medianas) describen lo habitual, no lo recomendable.
+
+### Reglas por pila sin chequeo automatico (decision al cerrar P-006)
+No se implementan como regla del examen porque el codigo fuente no basta para decidirlas; las aplica la IA al proponer el perfil, citando este documento:
+- **Next.js `use client`:** el examen no mide el bundle, solo busca patrones; el presupuesto cliente se evalua con `next build --analyze`.
+- **Angular `inlineCritical`:** el CSS critico lo genera la compilacion, no esta en el codigo fuente, asi que no cuenta como estilo inline.
+- **SQLite WAL sobre red:** depende de donde se despliega el archivo, no del codigo.
+- **Logs JSON estructurados:** `back_observabilidad_logs` detecta que hay logger; el formato JSON se revisa al proponer el perfil.
+Implementado: chunk JS de hasta 750 KB en proyectos `interno` (`MAX_CHUNK_JS_INTERNO_KB`).

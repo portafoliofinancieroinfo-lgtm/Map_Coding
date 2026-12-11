@@ -170,3 +170,14 @@ def test_ui_tiempos_carga_lento_excede_umbral() -> None:
     assert "Carga lenta" in checks["ui_tiempos_carga"]["detalle"]
     assert "DCL=3450ms" in checks["ui_tiempos_carga"]["detalle"]
 
+
+
+def test_check_rendimiento_chunk_interno_tolera_hasta_750(tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir(parents=True)
+    (dist / "medio.js").write_bytes(b"a" * (600 * 1024))
+    assert auditor._check_rendimiento(tmp_path)[0] is False
+    (tmp_path / "perfil_pisa.json").write_text(
+        '{"estado": "aprobado", "contexto": {"valor": "interno"}}', encoding="utf-8"
+    )
+    assert auditor._check_rendimiento(tmp_path)[0] is True
