@@ -35,6 +35,18 @@ _RE_RESPONSIVE = re.compile(r"""(?:@media\s*\(|sm:|md:|lg:|xl:)""")
 _RE_CARGA_DIFERIDA = re.compile(
     r"""(?:React\.lazy\s*\(|\blazy\s*\(|\bSuspense\b|\bdynamic\s*\(|\bimport\s*\(|loading\s*=\s*["']lazy["']|\bfetchPriority\b|\bfetchpriority\b)"""
 )
+_RE_SEO_TITLE = re.compile(r"""(?:<title\b|document\.title\s*=|\bmetadata\s*[:=])""", re.IGNORECASE)
+_RE_SEO_META = re.compile(
+    r"""(?:<meta\b[^>]*name\s*=\s*["'](?:description|viewport)["']|\bdescription\s*:)""",
+    re.IGNORECASE,
+)
+_RE_ROUTING_O_ESTADO = re.compile(
+    r"""(?:\bBrowserRouter\b|\bcreateBrowserRouter\b|\bRoutes\b|\bRoute\b|\buseNavigate\b|\buseLocation\b|\buseSearchParams\b|\buseRouter\b|\bcreateContext\b|\buseReducer\b|\buseState\b|\bzustand\b|\bvue-router\b)"""
+)
+_RE_CARGA_O_VACIO = re.compile(
+    r"""(?:cargando|loading|isLoading|vacio|empty|sinResultados|noData)""",
+    re.IGNORECASE,
+)
 _RE_IMPORT_PESADO_FRONT = re.compile(
     r"""(?:import\s+\w+\s+from\s+["'](?:lodash|moment)["']|import\s+\*\s+as\s+\w+\s+from\s+["'](?:lodash|moment|rxjs|antd|@mui/material)["']|require\s*\(\s*["'](?:lodash|moment)["']\s*\))"""
 )
@@ -454,6 +466,16 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
                 "El frontend evita imports pesados sin tree-shaking y assets > 500 KB?",
                 True, "Sin archivos frontend.", "", 3, [],
             ),
+            _pregunta(
+                "front_seo_metadatos", "front", "front",
+                "La app web incluye titulo y metadatos SEO/viewport?",
+                True, "Sin archivos frontend.", "", 2, [],
+            ),
+            _pregunta(
+                "front_estado_y_routing", "front", "front",
+                "La UI contempla gestion de estado/rutas y estados de carga/vacio?",
+                True, "Sin archivos frontend.", "", 3, [],
+            ),
         ]
 
     tokens_ev = _buscar_patron(archivos_front, _RE_VAR_CSS, {".css", ".scss", ".html"})
@@ -466,6 +488,18 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
         _RE_CARGA_DIFERIDA,
         {".tsx", ".jsx", ".ts", ".js", ".html", ".vue", ".svelte"},
     )
+    archivos_html = [rel for r, rel in archivos_front if r.suffix.lower() in {".html", ".htm"}]
+    seo_title_ev = _buscar_patron(archivos_front, _RE_SEO_TITLE, {".html", ".htm", ".tsx", ".jsx", ".ts", ".js"})
+    seo_meta_ev = _buscar_patron(archivos_front, _RE_SEO_META, {".html", ".htm", ".tsx", ".jsx", ".ts", ".js"})
+    seo_ok = (not archivos_html) or (bool(seo_title_ev) and bool(seo_meta_ev))
+    seo_ev = list(dict.fromkeys(seo_title_ev + seo_meta_ev))[:5]
+
+    ext_ui_script = {".tsx", ".jsx", ".ts", ".js", ".vue", ".svelte"}
+    tiene_ui_script = any(r.suffix.lower() in ext_ui_script and not _es_archivo_test(rel) for r, rel in archivos_front)
+    estado_ev = _buscar_patron(archivos_front, _RE_ROUTING_O_ESTADO, ext_ui_script, excluir_tests=True)
+    carga_vacio_ev = _buscar_patron(archivos_front, _RE_CARGA_O_VACIO, ext_ui_script, excluir_tests=True)
+    estado_ok = (not tiene_ui_script) or (bool(estado_ev) and bool(carga_vacio_ev))
+    estado_routing_ev = list(dict.fromkeys(estado_ev + carga_vacio_ev))[:5]
     imports_pesados_ev = _buscar_patron(
         archivos_front,
         _RE_IMPORT_PESADO_FRONT,
@@ -577,6 +611,22 @@ def _evaluar_front(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[st
             "Sin imports pesados sin tree-shaking ni assets sobredimensionados (> 500 KB).",
             f"Se detectaron imports pesados o assets > 500 KB ({len(opt_ev)} hallazgos).",
             3, opt_ev[:5],
+        ),
+        _pregunta(
+            "front_seo_metadatos", "front", "front",
+            "El HTML o punto de entrada incluye titulo y metadatos SEO/viewport?",
+            seo_ok,
+            "Titulo y metadatos SEO/viewport detectados." if archivos_html else "Sin documento HTML de entrada; metadatos no requeridos.",
+            "Falta <title> o <meta name='description'|'viewport'> en el HTML de entrada.",
+            2, seo_ev,
+        ),
+        _pregunta(
+            "front_estado_y_routing", "front", "front",
+            "La UI contempla gestion de estado/routing y estados explicitos de carga o vacio?",
+            estado_ok,
+            "Gestion de estado/routing y estados de carga/vacio detectados." if tiene_ui_script else "Sin scripts UI interactivos.",
+            "Falta gestion explicita de estado/routing o estados de carga/vacio en componentes UI.",
+            3, estado_routing_ev,
         ),
     ]
 

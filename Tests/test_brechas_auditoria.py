@@ -225,3 +225,36 @@ def test_back_cicd_despliegue_sin_y_con_workflow(tmp_path: Path) -> None:
     con_ci = _buscar_pregunta(tmp_path, "back_cicd_despliegue", alcance=["back"])
     assert con_ci["aprobado"] is True
     assert ".github/workflows/ci.yml" in con_ci["evidencia"]
+
+
+def test_front_seo_metadatos_sin_y_con_meta(tmp_path: Path) -> None:
+    html = tmp_path / "index.html"
+    html.write_text("<html><body><h1>Hola</h1></body></html>", encoding="utf-8")
+
+    sin_seo = _buscar_pregunta(tmp_path, "front_seo_metadatos", alcance=["front"])
+    assert sin_seo["aprobado"] is False
+
+    html.write_text(
+        "<html><head><title>App</title><meta name='description' content='Desc'></head><body></body></html>",
+        encoding="utf-8",
+    )
+    con_seo = _buscar_pregunta(tmp_path, "front_seo_metadatos", alcance=["front"])
+    assert con_seo["aprobado"] is True
+
+
+def test_front_estado_y_routing_sin_y_con_estados(tmp_path: Path) -> None:
+    app = tmp_path / "App.tsx"
+    app.write_text("export function App() { return <main>Hola</main>; }\n", encoding="utf-8")
+
+    sin_estado = _buscar_pregunta(tmp_path, "front_estado_y_routing", alcance=["front"])
+    assert sin_estado["aprobado"] is False
+
+    app.write_text(
+        "export function App() {\n"
+        "  const [isLoading] = useState(false);\n"
+        "  return <main>{isLoading ? 'Cargando' : 'Listo'}</main>;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    con_estado = _buscar_pregunta(tmp_path, "front_estado_y_routing", alcance=["front"])
+    assert con_estado["aprobado"] is True
