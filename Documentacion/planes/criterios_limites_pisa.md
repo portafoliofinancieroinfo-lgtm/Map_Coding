@@ -57,3 +57,6 @@ No se implementan como regla del examen porque el codigo fuente no basta para de
 - **SQLite WAL sobre red:** depende de donde se despliega el archivo, no del codigo.
 - **Logs JSON estructurados:** `back_observabilidad_logs` detecta que hay logger; el formato JSON se revisa al proponer el perfil.
 Implementado: chunk JS de hasta 750 KB en proyectos `interno` (`MAX_CHUNK_JS_INTERNO_KB`).
+
+### `SELECT *` (aplicado al cerrar P-003)
+Sin norma en SQLite, PostgreSQL ni MySQL; heuristica. El examen solo marca `SELECT *` en **listados** (varias filas): el dano real es traer columnas anchas y acoplarse al esquema. Leer una fila (por id, `LIMIT 1` o `fetchone`) para serializarla entera esta exento. Map_Coding tenia unos 40; 15 eran listados y ahora usan columnas explicitas (mismo resultado).

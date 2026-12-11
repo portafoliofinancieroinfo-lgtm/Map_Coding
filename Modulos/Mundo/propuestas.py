@@ -72,7 +72,7 @@ def listar_propuestas(proyecto_ruta: str, limite: int = 50) -> list[dict[str, An
     with base_datos.obtener_conexion() as conn:
         filas = conn.execute(
             """
-            SELECT * FROM mundo_propuestas
+            SELECT id, proyecto_ruta, titulo, resumen, html_saneado, estado, creado_en, actualizado_en FROM mundo_propuestas
             WHERE proyecto_ruta = ?
             ORDER BY actualizado_en DESC, id DESC
             LIMIT ?

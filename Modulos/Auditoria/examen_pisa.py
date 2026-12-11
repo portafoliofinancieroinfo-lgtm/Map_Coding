@@ -267,6 +267,37 @@ def _buscar_patron(
     return hallazgos
 
 
+_RE_LECTURA_UNA_FILA = re.compile(r"""\bWHERE\b[^;]*?\bid\s*=|\bLIMIT\s+1\b""", re.IGNORECASE | re.DOTALL)
+_RE_PRIMER_FETCH = re.compile(r"""\.fetch(one|all)\s*\(""")
+
+
+def _select_asterisco_en_listados(archivos: list[tuple[Path, str]], extensiones: set[str]) -> list[str]:
+    """SELECT * que devuelve varias filas. Leer una sola fila (por id, LIMIT 1 o fetchone) para serializarla entera no cuenta.
+
+    Criterio en planes/criterios_limites_pisa.md: el daño real es traer columnas anchas en listados y acoplarse al esquema.
+    shortcut: la consulta se acota por comillas en lineas vecinas; un SQL armado por partes puede escapar, usar un parser SQL si hace falta.
+    """
+    candidatos = _buscar_patron(archivos, _RE_SELECT_ASTERISCO, extensiones, excluir_tests=True, limite=100_000, ignorar_comentarios=True)
+    rutas = {rel: ruta for ruta, rel in archivos}
+    listados: list[str] = []
+    for hallazgo in candidatos:
+        rel, _, numero = hallazgo.rpartition(":")
+        lineas = _leer_lineas_seguras(rutas[rel])
+        inicio = int(numero) - 1
+        consulta = [lineas[inicio]]
+        if lineas[inicio].count('"') < 2:  # SQL de varias lineas: sigue hasta el cierre del bloque
+            for linea in lineas[inicio + 1 : inicio + 9]:
+                consulta.append(linea)
+                if '"""' in linea:
+                    break
+        sql = "\n".join(consulta)
+        primer_fetch = _RE_PRIMER_FETCH.search("\n".join(lineas[inicio : inicio + 13]))
+        una_fila = bool(_RE_LECTURA_UNA_FILA.search(sql)) or bool(primer_fetch and primer_fetch.group(1) == "one")
+        if not una_fila:
+            listados.append(hallazgo)
+    return listados
+
+
 def _pregunta(
     qid: str,
     eje: str,
@@ -856,9 +887,7 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]], contexto: str = 
         _buscar_patron(archivos, _RE_FASTIFY_LOGGER, {".js", ".ts", ".mjs", ".cjs"}, excluir_tests=True, limite=1)
     )
     myisam_ev = _buscar_patron(archivos, _RE_MYISAM, ext_bd, excluir_tests=True, ignorar_comentarios=True)
-    select_asterisco_ev = _buscar_patron(
-        archivos, _RE_SELECT_ASTERISCO, ext_bd, excluir_tests=True, ignorar_comentarios=True
-    )
+    select_asterisco_ev = _select_asterisco_en_listados(archivos, ext_bd)
     archivos_sql = [rel for _, rel in archivos if Path(rel).suffix.lower() == ".sql" and not _es_archivo_test(rel)]
     tablas_ev = _buscar_patron(
         archivos, _RE_CREATE_TABLE, ext_bd, excluir_tests=True, limite=3, ignorar_comentarios=True
@@ -1001,10 +1030,10 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]], contexto: str = 
         ),
         _pregunta(
             "back_consultas_sin_select_asterisco", "back", "back",
-            "Las consultas SQL en backend evitan SELECT * sobredimensionados?",
+            "Los listados SQL del backend evitan SELECT * (columnas explicitas)?",
             not select_asterisco_ev,
-            "Sin consultas SELECT * en codigo backend/SQL.",
-            f"Se detectaron consultas SELECT * ({len(select_asterisco_ev)} hallazgos); especificar columnas explicitas.",
+            "Sin listados con SELECT * en codigo backend/SQL.",
+            f"Se detectaron listados con SELECT * ({len(select_asterisco_ev)} hallazgos); especificar columnas explicitas (leer una fila por id esta exento).",
             3, select_asterisco_ev[:5],
         ),
         _pregunta(

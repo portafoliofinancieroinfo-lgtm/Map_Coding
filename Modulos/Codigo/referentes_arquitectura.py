@@ -190,12 +190,12 @@ def listar_referentes_arquitectura(
     with base_datos.obtener_conexion(db_path) as conn:
         if tipo:
             filas = conn.execute(
-                "SELECT * FROM referentes_arquitectura WHERE tipo_proyecto = ? ORDER BY es_base DESC, id DESC",
+                "SELECT id, nombre, tipo_proyecto, patron, estructura_json, capas_json, patrones_json, ventajas_json, desventajas_json, cuando_usar, etiquetas_json, es_base, creado_en FROM referentes_arquitectura WHERE tipo_proyecto = ? ORDER BY es_base DESC, id DESC",
                 (tipo,),
             ).fetchall()
         else:
             filas = conn.execute(
-                "SELECT * FROM referentes_arquitectura ORDER BY es_base DESC, id DESC"
+                "SELECT id, nombre, tipo_proyecto, patron, estructura_json, capas_json, patrones_json, ventajas_json, desventajas_json, cuando_usar, etiquetas_json, es_base, creado_en FROM referentes_arquitectura ORDER BY es_base DESC, id DESC"
             ).fetchall()
     return [_serializar(f) for f in filas]
 

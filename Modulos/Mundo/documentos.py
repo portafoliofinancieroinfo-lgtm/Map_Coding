@@ -92,7 +92,7 @@ def listar_documentos(
             patron = f"%{termino}%"
             filas = conn.execute(
                 """
-                SELECT * FROM mundo_documentos
+                SELECT id, proyecto_ruta, referente_id, titulo, fuente_url, contenido_md, etiquetas_json, confianza, creado_en, actualizado_en FROM mundo_documentos
                 WHERE proyecto_ruta = ?
                   AND (titulo LIKE ? OR fuente_url LIKE ? OR contenido_md LIKE ?)
                 ORDER BY actualizado_en DESC, id DESC
@@ -103,7 +103,7 @@ def listar_documentos(
         else:
             filas = conn.execute(
                 """
-                SELECT * FROM mundo_documentos
+                SELECT id, proyecto_ruta, referente_id, titulo, fuente_url, contenido_md, etiquetas_json, confianza, creado_en, actualizado_en FROM mundo_documentos
                 WHERE proyecto_ruta = ?
                 ORDER BY actualizado_en DESC, id DESC
                 LIMIT ?

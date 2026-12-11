@@ -83,7 +83,7 @@ def listar_hallazgos(
         if estado_limpio:
             filas = conn.execute(
                 """
-                SELECT * FROM mundo_hallazgos
+                SELECT id, proyecto_ruta, titulo, descripcion, severidad, estado, archivo_relacionado, etiquetas_json, creado_en, actualizado_en FROM mundo_hallazgos
                 WHERE proyecto_ruta = ? AND estado = ?
                 ORDER BY actualizado_en DESC, id DESC
                 LIMIT ?
@@ -93,7 +93,7 @@ def listar_hallazgos(
         else:
             filas = conn.execute(
                 """
-                SELECT * FROM mundo_hallazgos
+                SELECT id, proyecto_ruta, titulo, descripcion, severidad, estado, archivo_relacionado, etiquetas_json, creado_en, actualizado_en FROM mundo_hallazgos
                 WHERE proyecto_ruta = ?
                 ORDER BY actualizado_en DESC, id DESC
                 LIMIT ?

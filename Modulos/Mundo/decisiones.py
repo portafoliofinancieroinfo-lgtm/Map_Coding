@@ -90,7 +90,7 @@ def listar_decisiones(
             patron = f"%{termino}%"
             filas = conn.execute(
                 """
-                SELECT * FROM mundo_decisiones
+                SELECT id, proyecto_ruta, titulo, contexto, decision, alternativas, consecuencias, estado, creado_en, actualizado_en FROM mundo_decisiones
                 WHERE proyecto_ruta = ?
                   AND (titulo LIKE ? OR contexto LIKE ? OR decision LIKE ?)
                 ORDER BY actualizado_en DESC, id DESC
@@ -101,7 +101,7 @@ def listar_decisiones(
         else:
             filas = conn.execute(
                 """
-                SELECT * FROM mundo_decisiones
+                SELECT id, proyecto_ruta, titulo, contexto, decision, alternativas, consecuencias, estado, creado_en, actualizado_en FROM mundo_decisiones
                 WHERE proyecto_ruta = ?
                 ORDER BY actualizado_en DESC, id DESC
                 LIMIT ?

@@ -242,7 +242,7 @@ def crear_template_extraido(
 def listar_templates_extraidos(db_path: Path | None = None) -> list[dict[str, Any]]:
     """Lista todos los templates extraidos ordenados por id descendente."""
     with base_datos.obtener_conexion(db_path) as conn:
-        filas = conn.execute("SELECT * FROM templates_extraidos ORDER BY id DESC").fetchall()
+        filas = conn.execute("SELECT id, nombre, fuente_url, licencia, etiquetas_json, html, css, js, assets_json, tokens_json, componentes_json, captura_archivo, creado_en FROM templates_extraidos ORDER BY id DESC").fetchall()
     return [_serializar_template(f) for f in filas]
 
 

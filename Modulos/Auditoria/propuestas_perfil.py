@@ -56,10 +56,10 @@ def listar(ruta_proyecto: Path | str | None = None) -> list[dict[str, Any]]:
         if ruta_proyecto:
             raiz = str(Path(ruta_proyecto).expanduser().resolve())
             filas = conn.execute(
-                "SELECT * FROM pisa_propuestas WHERE proyecto_ruta = ? ORDER BY id DESC LIMIT 200", (raiz,)
+                "SELECT id, proyecto_ruta, perfil_json, cambios_json, huella, creado_en FROM pisa_propuestas WHERE proyecto_ruta = ? ORDER BY id DESC LIMIT 200", (raiz,)
             ).fetchall()
         else:
-            filas = conn.execute("SELECT * FROM pisa_propuestas ORDER BY id DESC LIMIT 200").fetchall()
+            filas = conn.execute("SELECT id, proyecto_ruta, perfil_json, cambios_json, huella, creado_en FROM pisa_propuestas ORDER BY id DESC LIMIT 200").fetchall()
     return [_fila_a_dict(f) for f in filas]
 
 

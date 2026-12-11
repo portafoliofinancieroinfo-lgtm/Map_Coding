@@ -99,7 +99,7 @@ def listar_referentes(
             patron = f"%{termino}%"
             filas = conn.execute(
                 """
-                SELECT * FROM mundo_referentes
+                SELECT id, proyecto_ruta, url, titulo, categoria, notas, etiquetas_json, confianza, creado_en, actualizado_en FROM mundo_referentes
                 WHERE proyecto_ruta = ?
                   AND (url LIKE ? OR titulo LIKE ? OR categoria LIKE ? OR notas LIKE ?)
                 ORDER BY actualizado_en DESC, id DESC
@@ -110,7 +110,7 @@ def listar_referentes(
         else:
             filas = conn.execute(
                 """
-                SELECT * FROM mundo_referentes
+                SELECT id, proyecto_ruta, url, titulo, categoria, notas, etiquetas_json, confianza, creado_en, actualizado_en FROM mundo_referentes
                 WHERE proyecto_ruta = ?
                 ORDER BY actualizado_en DESC, id DESC
                 LIMIT ?

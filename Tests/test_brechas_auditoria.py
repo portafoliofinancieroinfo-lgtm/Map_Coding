@@ -333,3 +333,16 @@ def test_back_metricas_trazas_sin_y_con_endpoint(tmp_path: Path) -> None:
     srv.write_text("@app.get('/metrics')\ndef metricas():\n    return {}\n", encoding="utf-8")
     con_metricas = _buscar_pregunta_back(tmp_path, "back_metricas_trazas")
     assert con_metricas["aprobado"] is True
+
+
+def test_select_asterisco_solo_marca_listados(tmp_path: Path) -> None:
+    (tmp_path / "datos.py").write_text(
+        'def uno(c):\n    return c.execute("SELECT * FROM t WHERE id = ?", (1,)).fetchone()\n\n'
+        'def clave(c):\n    f = c.execute(\n        """\n        SELECT * FROM t\n        WHERE a = ? AND b = ?\n        """,\n        (1, 2),\n    ).fetchone()\n    return f\n',
+        encoding="utf-8",
+    )
+    assert _buscar_pregunta(tmp_path, "back_consultas_sin_select_asterisco", alcance=["back"])["aprobado"] is True
+    (tmp_path / "datos.py").write_text(
+        'def todos(c):\n    return c.execute("SELECT * FROM t ORDER BY id").fetchall()\n', encoding="utf-8"
+    )
+    assert _buscar_pregunta(tmp_path, "back_consultas_sin_select_asterisco", alcance=["back"])["aprobado"] is False

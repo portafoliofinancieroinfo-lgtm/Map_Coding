@@ -205,7 +205,7 @@ def listar_referentes(db_path: Path | None = None) -> list[dict[str, Any]]:
     """Devuelve todos los referentes registrados ordenados por fecha."""
     with base_datos.obtener_conexion(db_path) as conn:
         filas = conn.execute(
-            "SELECT * FROM referentes_web ORDER BY id DESC"
+            "SELECT id, nombre, origen, tipo, estado, resumen_json, etiquetas_json, captura_archivo, guardado, contexto_app, actualizado_en FROM referentes_web ORDER BY id DESC"
         ).fetchall()
     return [_serializar_referente(fila) for fila in filas]
 
