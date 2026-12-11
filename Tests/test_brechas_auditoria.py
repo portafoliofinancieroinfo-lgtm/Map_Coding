@@ -285,3 +285,16 @@ def test_back_migraciones_sin_y_con_version_de_esquema(tmp_path: Path) -> None:
     (tmp_path / "migrations" / "0001_inicial.sql").write_text("CREATE TABLE t (id INTEGER);\n", encoding="utf-8")
     con_mig = _buscar_pregunta(tmp_path, "back_migraciones", alcance=["back"])
     assert con_mig["aprobado"] is True
+
+
+def test_back_respaldos_sin_y_con_backup(tmp_path: Path) -> None:
+    (tmp_path / "esquema.sql").write_text("CREATE TABLE t (id INTEGER);\n", encoding="utf-8")
+
+    sin_respaldo = _buscar_pregunta(tmp_path, "back_respaldos", alcance=["back"])
+    assert sin_respaldo["aprobado"] is False
+
+    (tmp_path / "respaldo.py").write_text(
+        "def respaldar(origen, destino):\n    origen.backup(destino)\n", encoding="utf-8"
+    )
+    con_respaldo = _buscar_pregunta(tmp_path, "back_respaldos", alcance=["back"])
+    assert con_respaldo["aprobado"] is True

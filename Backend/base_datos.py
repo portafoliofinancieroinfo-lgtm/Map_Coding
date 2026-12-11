@@ -80,6 +80,20 @@ def inicializar_bd(db_path: Path | None = None) -> Path:
     return destino
 
 
+def respaldar_bd(destino_respaldo: Path, db_path: Path | None = None) -> Path:
+    """Copia consistente de la BD (incluye WAL) a destino_respaldo con la API de backup de SQLite."""
+    origen = db_path or rutas.DB_PATH
+    destino_respaldo.parent.mkdir(parents=True, exist_ok=True)
+    conn_origen = sqlite3.connect(origen)
+    conn_destino = sqlite3.connect(destino_respaldo)
+    try:
+        conn_origen.backup(conn_destino)
+    finally:
+        conn_destino.close()
+        conn_origen.close()
+    return destino_respaldo
+
+
 @contextmanager
 def obtener_conexion(db_path: Path | None = None) -> Iterator[sqlite3.Connection]:
     """Entrega una conexion SQLite con row_factory=sqlite3.Row y cierre seguro."""

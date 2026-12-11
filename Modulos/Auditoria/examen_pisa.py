@@ -85,6 +85,10 @@ _RE_MIGRACIONES = re.compile(
     r"""(?:\balembic\b|\bflyway\b|\bliquibase\b|\bprisma\s+migrate\b|\bknex\.migrate\b|PRAGMA\s+user_version|\bschema_version\b|\bversion_esquema\b|django\.db\.migrations)""",
     re.IGNORECASE,
 )
+_RE_RESPALDO_BD = re.compile(
+    r"""(?:\.backup\s*\(|\bVACUUM\s+INTO\b|\bpg_dump\b|\bmysqldump\b|\bmongodump\b)""",
+    re.IGNORECASE,
+)
 _LOCKFILES_DEPENDENCIAS = {
     "package-lock.json",
     "pnpm-lock.yaml",
@@ -770,6 +774,12 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
         else []
     )
     migraciones_ok = (not tiene_bd) or bool(migraciones_ev)
+    respaldo_ev = (
+        _buscar_patron(archivos, _RE_RESPALDO_BD, ext_bd | {".sh", ".ps1", ".yml", ".yaml"}, excluir_tests=True, ignorar_comentarios=True)
+        if tiene_bd
+        else []
+    )
+    respaldo_ok = (not tiene_bd) or bool(respaldo_ev)
     dep_ok, dep_msg_ok, dep_msg_fail, dep_ev = _evaluar_dependencias_fijadas(archivos, manifiestos)
     tiene_back = any(r.suffix.lower() in _EXTENSIONES_BACK and not _es_archivo_test(rel) for r, rel in archivos)
     obs_ev = (
@@ -877,6 +887,14 @@ def _evaluar_back(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str
             "Migraciones o version de esquema detectadas." if tiene_bd else "Sin BD detectada; chequeo de migraciones no aplica.",
             "Hay esquema BD sin migraciones versionadas (ALTER TABLE ad hoc sin control de version).",
             2, migraciones_ev[:5] if tiene_bd else [],
+        ),
+        _pregunta(
+            "back_respaldos", "back", "back",
+            "Existe un mecanismo de respaldo de la BD (Connection.backup, VACUUM INTO, pg_dump, mysqldump)?",
+            respaldo_ok,
+            "Mecanismo de respaldo de BD detectado." if tiene_bd else "Sin BD detectada; chequeo de respaldos no aplica.",
+            "Hay BD pero no se detecto ningun mecanismo de respaldo.",
+            2, respaldo_ev[:5] if tiene_bd else [],
         ),
         _pregunta(
             "back_dependencias_fijadas", "back", "back",

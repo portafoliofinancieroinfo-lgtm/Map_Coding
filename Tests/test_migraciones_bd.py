@@ -39,3 +39,17 @@ def test_bd_vieja_sin_columnas_migra_y_es_idempotente(tmp_path: Path) -> None:
 
     base_datos.inicializar_bd(db)  # segunda ejecucion: sin cambios ni errores
     assert _version(db) == base_datos.MIGRACIONES[-1][0]
+
+
+def test_respaldar_bd_copia_los_datos(tmp_path: Path) -> None:
+    db = base_datos.inicializar_bd(tmp_path / "origen.db")
+    with base_datos.obtener_conexion(db) as conn:
+        conn.execute("INSERT INTO referentes_web (nombre, origen) VALUES ('a', 'b')")
+
+    copia = base_datos.respaldar_bd(tmp_path / "copias" / "respaldo.db", db)
+
+    conn = sqlite3.connect(copia)
+    try:
+        assert conn.execute("SELECT nombre FROM referentes_web").fetchone()[0] == "a"
+    finally:
+        conn.close()
