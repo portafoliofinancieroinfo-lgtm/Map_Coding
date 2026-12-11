@@ -31,6 +31,7 @@ def test_auditoria_ejecutar_y_mcp(monkeypatch) -> None:
             "salud_datos",
             "cohesion_y_poda",
             "deriva_egm",
+            "rendimiento_artefactos",
             "ui_build",
         ]
         assert len(llamadas) == 2 and 0 <= datos["puntaje"] <= 100 and datos["timestamp"]

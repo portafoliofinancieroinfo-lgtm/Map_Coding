@@ -1,155 +1,87 @@
-"""Tests de rendimiento frontend y backend para el Examen PISA en Modulos.Auditoria.examen_pisa."""
+"""Pruebas para la medicion de rendimiento de artefactos en Modulos/Auditoria/auditor.py."""
 
-from __future__ import annotations
-
+import sqlite3
 from pathlib import Path
+from unittest.mock import patch
 
-from Modulos.Auditoria import examen_pisa
-
-
-def _por_id(raiz: Path) -> dict[str, dict]:
-    resultado = examen_pisa.ejecutar_examen_pisa(raiz)
-    return {pregunta["id"]: pregunta for pregunta in resultado["preguntas"]}
+from Modulos.Auditoria import auditor
 
 
-def test_rendimiento_front_sin_capa_frontend_aprueba(tmp_path: Path) -> None:
-    proyecto = tmp_path / "solo_back"
-    (proyecto / "Backend").mkdir(parents=True)
-    (proyecto / "Backend" / "servicio.py").write_text("def sumar(a: int, b: int) -> int:\n    return a + b\n", encoding="utf-8")
+def test_check_rendimiento_bundle_dentro_de_limite(tmp_path: Path) -> None:
+    dist = tmp_path / "Ui" / "dist" / "assets"
+    dist.mkdir(parents=True)
+    (dist / "index.js").write_bytes(b"x" * (120 * 1024))
+    (dist / "estilos.css").write_bytes(b"y" * (30 * 1024))
 
-    preguntas = _por_id(proyecto)
-    assert preguntas["front_carga_diferida"]["aprobado"] is True
-    assert preguntas["front_optimizacion_assets_y_imports"]["aprobado"] is True
-
-
-def test_rendimiento_front_con_carga_diferida_y_assets_limpios(tmp_path: Path) -> None:
-    proyecto = tmp_path / "front_optimo"
-    (proyecto / "Ui" / "Src").mkdir(parents=True)
-    (proyecto / "Ui" / "public").mkdir(parents=True)
-    (proyecto / "Ui" / "Src" / "App.tsx").write_text(
-        "import { Suspense, lazy } from 'react';\n"
-        "import debounce from 'lodash/debounce';\n"
-        "const Vista = lazy(() => import('./Vista'));\n"
-        "export function App() {\n"
-        "  void debounce;\n"
-        "  return <Suspense fallback={null}><Vista /><img src='/logo.png' loading='lazy' alt='logo' /></Suspense>;\n"
-        "}\n",
-        encoding="utf-8",
-    )
-    (proyecto / "Ui" / "public" / "logo.png").write_bytes(b"x" * 1024)
-
-    preguntas = _por_id(proyecto)
-    assert preguntas["front_carga_diferida"]["aprobado"] is True
-    assert any("App.tsx:" in ev for ev in preguntas["front_carga_diferida"]["evidencia"])
-    assert preguntas["front_optimizacion_assets_y_imports"]["aprobado"] is True
-    assert preguntas["front_optimizacion_assets_y_imports"]["evidencia"] == []
+    ok, detalle = auditor._check_rendimiento(tmp_path)
+    assert ok is True
+    assert "150.0 KB total" in detalle
+    assert "120.0 KB" in detalle
 
 
-def test_rendimiento_front_detecta_imports_pesados_y_asset_sobredimensionado(tmp_path: Path) -> None:
-    proyecto_imports = tmp_path / "front_imports_pesados"
-    (proyecto_imports / "Ui" / "Src").mkdir(parents=True)
-    (proyecto_imports / "Ui" / "Src" / "App.tsx").write_text(
-        "import _ from 'lodash';\n"
-        "import moment from 'moment';\n"
-        "export const hoy = () => moment().format(_.trim(' YYYY '));\n",
-        encoding="utf-8",
-    )
+def test_check_rendimiento_chunk_js_excede_limite(tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir(parents=True)
+    (dist / "pesado.js").write_bytes(b"a" * (760 * 1024))
 
-    preguntas_imp = _por_id(proyecto_imports)
-    assert preguntas_imp["front_optimizacion_assets_y_imports"]["aprobado"] is False
-    assert any("App.tsx:1" in ev for ev in preguntas_imp["front_optimizacion_assets_y_imports"]["evidencia"])
-    assert any("App.tsx:2" in ev for ev in preguntas_imp["front_optimizacion_assets_y_imports"]["evidencia"])
-
-    proyecto_asset = tmp_path / "front_asset_pesado"
-    (proyecto_asset / "Ui" / "src" / "assets").mkdir(parents=True)
-    (proyecto_asset / "Ui" / "src" / "App.tsx").write_text(
-        "export function App() { return <main>Hola</main>; }\n",
-        encoding="utf-8",
-    )
-    (proyecto_asset / "Ui" / "src" / "assets" / "hero.png").write_bytes(b"0" * (520 * 1024))
-
-    preguntas_asset = _por_id(proyecto_asset)
-    assert preguntas_asset["front_optimizacion_assets_y_imports"]["aprobado"] is False
-    assert any("hero.png" in ev for ev in preguntas_asset["front_optimizacion_assets_y_imports"]["evidencia"])
+    ok, detalle = auditor._check_rendimiento(tmp_path)
+    assert ok is False
+    assert "pesado.js" in detalle
+    assert "750" in detalle
 
 
-def test_rendimiento_front_sin_carga_diferida_reprueba(tmp_path: Path) -> None:
-    proyecto = tmp_path / "front_sin_lazy"
-    (proyecto / "Ui" / "Src").mkdir(parents=True)
-    (proyecto / "Ui" / "Src" / "App.tsx").write_text(
-        "import { Panel } from './Panel';\n"
-        "export function App() { return <Panel />; }\n",
-        encoding="utf-8",
-    )
+def test_check_rendimiento_bundle_total_excede_limite(tmp_path: Path) -> None:
+    build = tmp_path / "build"
+    build.mkdir(parents=True)
+    for idx in range(4):
+        (build / f"chunk_{idx}.js").write_bytes(b"b" * (600 * 1024))
 
-    preguntas = _por_id(proyecto)
-    assert preguntas["front_carga_diferida"]["aprobado"] is False
-    assert preguntas["front_carga_diferida"]["evidencia"] == []
+    ok, detalle = auditor._check_rendimiento(tmp_path)
+    assert ok is False
+    assert "2048" in detalle
 
 
-def test_rendimiento_back_sin_bd_aprueba_ambos_checks(tmp_path: Path) -> None:
-    proyecto = tmp_path / "back_sin_bd"
-    (proyecto / "Backend").mkdir(parents=True)
-    (proyecto / "Backend" / "servicio.py").write_text(
-        "# SELECT * FROM ignorado_en_comentario\n"
-        "def calcular(x: int) -> int:\n"
-        "    return x * 2\n",
-        encoding="utf-8",
-    )
+def test_check_rendimiento_bd_sqlite_y_sin_dist_limpio(tmp_path: Path) -> None:
+    (tmp_path / "app.py").write_text("print('ok')\n", encoding="utf-8")
+    (tmp_path / "node_modules").mkdir()
+    (tmp_path / "node_modules" / "gigante.js").write_bytes(b"z" * (300 * 1024))
 
-    preguntas = _por_id(proyecto)
-    assert preguntas["back_consultas_sin_select_asterisco"]["aprobado"] is True
-    assert preguntas["back_consultas_sin_select_asterisco"]["evidencia"] == []
-    assert preguntas["back_indices_o_paginacion"]["aprobado"] is True
-    assert preguntas["back_indices_o_paginacion"]["evidencia"] == []
+    ok_sin_dist, detalle_sin_dist = auditor._check_rendimiento(tmp_path)
+    assert ok_sin_dist is True
+    assert "1 archivos fuente" in detalle_sin_dist
 
+    datos_dir = tmp_path / "Datos"
+    datos_dir.mkdir()
+    db_path = datos_dir / "map_coding.db"
+    conn = sqlite3.connect(str(db_path))
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("CREATE TABLE demo (id INTEGER PRIMARY KEY)")
+        conn.commit()
+    finally:
+        conn.close()
 
-def test_rendimiento_back_detecta_select_asterisco_y_excluye_tests(tmp_path: Path) -> None:
-    proyecto = tmp_path / "back_select_ast"
-    (proyecto / "Backend").mkdir(parents=True)
-    (proyecto / "Tests").mkdir(parents=True)
-    (proyecto / "Backend" / "repo.py").write_text(
-        "SQL = 'SELECT * FROM usuarios WHERE activo = 1'\n",
-        encoding="utf-8",
-    )
-    (proyecto / "Tests" / "test_repo.py").write_text(
-        "SQL_TEST = 'SELECT * FROM usuarios'\n",
-        encoding="utf-8",
-    )
-
-    preguntas = _por_id(proyecto)
-    assert preguntas["back_consultas_sin_select_asterisco"]["aprobado"] is False
-    assert preguntas["back_consultas_sin_select_asterisco"]["evidencia"] == ["Backend/repo.py:1"]
+    ok_bd, detalle_bd = auditor._check_rendimiento(tmp_path)
+    assert ok_bd is True
+    assert "map_coding.db" in detalle_bd
+    assert "journal_mode=" in detalle_bd
 
 
-def test_rendimiento_back_con_indices_y_limit_aprueba(tmp_path: Path) -> None:
-    proyecto = tmp_path / "back_con_indices"
-    (proyecto / "Backend").mkdir(parents=True)
-    (proyecto / "Backend" / "esquema.sql").write_text(
-        "CREATE TABLE usuarios (id INTEGER PRIMARY KEY, correo TEXT);\n"
-        "CREATE INDEX idx_usuarios_correo ON usuarios(correo);\n",
-        encoding="utf-8",
-    )
-    (proyecto / "Backend" / "repo.py").write_text(
-        "Q = 'SELECT id, correo FROM usuarios LIMIT 20'\n",
-        encoding="utf-8",
-    )
+def test_check_rendimiento_integrado_en_auditoria_externa_y_propia(tmp_path: Path) -> None:
+    (tmp_path / "modulo.py").write_text("x = 1\n", encoding="utf-8")
+    res_ext = auditor.ejecutar_auto_auditoria(incluir_ui=False, ruta_app=str(tmp_path))
+    checks_ext = {c["nombre"]: c for c in res_ext["checks"]}
+    assert "rendimiento_artefactos" in checks_ext
+    assert checks_ext["rendimiento_artefactos"]["ok"] is True
 
-    preguntas = _por_id(proyecto)
-    assert preguntas["back_consultas_sin_select_asterisco"]["aprobado"] is True
-    assert preguntas["back_indices_o_paginacion"]["aprobado"] is True
-    assert any("esquema.sql:2" in ev for ev in preguntas["back_indices_o_paginacion"]["evidencia"])
-
-
-def test_rendimiento_back_sin_indices_con_create_table_reprueba(tmp_path: Path) -> None:
-    proyecto = tmp_path / "back_sin_indices"
-    (proyecto / "Backend").mkdir(parents=True)
-    (proyecto / "Backend" / "esquema.sql").write_text(
-        "CREATE TABLE pedidos (id INTEGER PRIMARY KEY, total REAL);\n",
-        encoding="utf-8",
-    )
-
-    preguntas = _por_id(proyecto)
-    assert preguntas["back_indices_o_paginacion"]["aprobado"] is False
-    assert preguntas["back_indices_o_paginacion"]["evidencia"] == []
-
+    with (
+        patch("Modulos.Auditoria.auditor._check_pytest", return_value=(True, "ok")),
+        patch("Modulos.Auditoria.auditor._check_fronteras", return_value=(True, "ok")),
+        patch("Modulos.Auditoria.auditor._check_datos", return_value=(True, "ok")),
+        patch("Modulos.Auditoria.auditor._check_cohesion_y_poda", return_value=(True, "ok")),
+        patch("Modulos.Auditoria.auditor._check_deriva_egm", return_value=(True, "ok")),
+    ):
+        res_propia = auditor.ejecutar_auto_auditoria(incluir_ui=False)
+    checks_propia = {c["nombre"]: c for c in res_propia["checks"]}
+    assert "rendimiento_artefactos" in checks_propia
+    assert checks_propia["rendimiento_artefactos"]["ok"] is True

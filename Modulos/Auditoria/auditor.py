@@ -3,6 +3,7 @@
 import ast
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import time
@@ -19,6 +20,14 @@ _ENV_ANIDADA = "MAP_CODING_AUDITORIA_ANIDADA"
 TIMEOUT_PYTEST = 60
 TIMEOUT_UI = 90
 MAX_VISTAS_NAV = 7
+MAX_CHUNK_JS_KB = 750.0
+MAX_TOTAL_BUNDLE_KB = 2048.0
+MAX_FUENTE_KB = 150.0
+_EXTENSIONES_BUNDLE = {".js", ".css"}
+_EXTENSIONES_FUENTE = {".py", ".ts", ".tsx", ".js", ".jsx"}
+_CARPETAS_IGNORAR_RENDIMIENTO = {
+    "node_modules", ".venv", "venv", "dist", "build", "__pycache__", ".git",
+}
 
 
 def _correr(comando: list[str] | str, cwd, timeout: int, shell: bool = False) -> tuple[bool, str]:
@@ -177,6 +186,77 @@ def _check_cohesion_y_poda() -> tuple[bool, str]:
     return (not problemas), ("Cohesion y poda OK." if not problemas else " | ".join(problemas))
 
 
+def _check_rendimiento(destino: Path) -> tuple[bool, str]:
+    """Mide peso de bundles dist/build, legibilidad de BD SQLite o tamano de fuentes."""
+    problemas: list[str] = []
+    resumenes: list[str] = []
+
+    archivos_bundle: list[Path] = []
+    for carpeta in (destino / "dist", destino / "Ui" / "dist", destino / "build"):
+        if carpeta.is_dir():
+            archivos_bundle.extend(
+                p for p in carpeta.rglob("*") if p.is_file() and p.suffix.lower() in _EXTENSIONES_BUNDLE
+            )
+
+    if archivos_bundle:
+        total_kb = round(sum(p.stat().st_size for p in archivos_bundle) / 1024, 1)
+        archivos_js = [p for p in archivos_bundle if p.suffix.lower() == ".js"]
+        mayor_js = max(archivos_js, key=lambda p: p.stat().st_size, default=None)
+        mayor_js_kb = round(mayor_js.stat().st_size / 1024, 1) if mayor_js else 0.0
+        if mayor_js is not None and mayor_js_kb > MAX_CHUNK_JS_KB:
+            problemas.append(
+                f"Chunk JS excede limite ({mayor_js.name}: {mayor_js_kb} KB > {int(MAX_CHUNK_JS_KB)} KB)"
+            )
+        if total_kb > MAX_TOTAL_BUNDLE_KB:
+            problemas.append(f"Bundle total excede limite ({total_kb} KB > {int(MAX_TOTAL_BUNDLE_KB)} KB)")
+        resumenes.append(
+            f"Bundle: {total_kb} KB total ({len(archivos_bundle)} archivos), mayor JS {mayor_js_kb} KB"
+        )
+
+    datos_dir = destino / "Datos"
+    db_principal = datos_dir / "map_coding.db"
+    dbs = [db_principal] if db_principal.is_file() else (sorted(datos_dir.glob("*.db")) if datos_dir.is_dir() else [])
+    if dbs:
+        db_path = dbs[0]
+        tamano_bytes = db_path.stat().st_size
+        tamano_txt = (
+            f"{tamano_bytes / (1024 * 1024):.2f} MB"
+            if tamano_bytes >= 1024 * 1024
+            else f"{tamano_bytes / 1024:.1f} KB"
+        )
+        conn: sqlite3.Connection | None = None
+        try:
+            conn = sqlite3.connect(str(db_path))
+            fila_jm = conn.execute("PRAGMA journal_mode").fetchone()
+            conn.execute("SELECT name FROM sqlite_master LIMIT 1").fetchall()
+            journal_mode = str(fila_jm[0]) if fila_jm else "desconocido"
+            resumenes.append(f"BD {db_path.name}: {tamano_txt}, journal_mode={journal_mode}")
+        except (sqlite3.Error, OSError) as exc:
+            problemas.append(f"BD {db_path.name} ilegible: {exc}")
+        finally:
+            if conn is not None:
+                conn.close()
+
+    if archivos_bundle or dbs:
+        return (not problemas), ("; ".join(problemas) if problemas else " | ".join(resumenes))
+
+    fuentes = [
+        p
+        for p in destino.rglob("*")
+        if p.is_file()
+        and p.suffix.lower() in _EXTENSIONES_FUENTE
+        and not (set(p.relative_to(destino).parts) & _CARPETAS_IGNORAR_RENDIMIENTO)
+    ]
+    excesos = [
+        f"{p.relative_to(destino)} ({round(p.stat().st_size / 1024, 1)} KB)"
+        for p in fuentes
+        if p.stat().st_size / 1024 > MAX_FUENTE_KB
+    ]
+    if excesos:
+        return False, f"Archivos fuente > {int(MAX_FUENTE_KB)} KB: {', '.join(excesos[:5])}"
+    return True, f"Sin dist/ ni .db; {len(fuentes)} archivos fuente <= {int(MAX_FUENTE_KB)} KB."
+
+
 def _medir(nombre: str, funcion: Callable[[], tuple[bool, str]]) -> dict[str, Any]:
     inicio = time.perf_counter()
     try:
@@ -206,6 +286,7 @@ def _auditar_externo(
         return True, "Estructura sin carpetas genericas prohibidas."
 
     checks.append(_medir("estructura_proyecto", _chk_estructura))
+    checks.append(_medir("rendimiento_artefactos", lambda: _check_rendimiento(ruta_destino)))
 
     if (ruta_destino / "Tests").exists() or (ruta_destino / "tests").exists() or (ruta_destino / "pytest.ini").exists():
         def _chk_pytest_ext() -> tuple[bool, str]:
@@ -288,6 +369,7 @@ def ejecutar_auto_auditoria(
             _medir("salud_datos", _check_datos),
             _medir("cohesion_y_poda", _check_cohesion_y_poda),
             _medir("deriva_egm", _check_deriva_egm),
+            _medir("rendimiento_artefactos", lambda: _check_rendimiento(destino)),
         ]
         if incluir_ui:
             checks.append(_medir("ui_build", _check_ui))
