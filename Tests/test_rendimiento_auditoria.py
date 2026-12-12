@@ -181,3 +181,25 @@ def test_check_rendimiento_chunk_interno_tolera_hasta_750(tmp_path: Path) -> Non
         '{"estado": "aprobado", "contexto": {"valor": "interno"}}', encoding="utf-8"
     )
     assert auditor._check_rendimiento(tmp_path)[0] is True
+
+
+def test_check_rendimiento_anidado_datos_local_y_dist(tmp_path: Path) -> None:
+    dist = tmp_path / "Apps" / "Web" / "dist" / "assets"
+    dist.mkdir(parents=True)
+    (dist / "app.js").write_bytes(b"x" * (80 * 1024))
+
+    bd = tmp_path / "Apps" / "Datos_local" / "usuarios" / "1" / "app.db"
+    bd.parent.mkdir(parents=True)
+    conn = sqlite3.connect(str(bd))
+    try:
+        conn.execute("CREATE TABLE items (id INTEGER PRIMARY KEY)")
+        conn.execute("INSERT INTO items VALUES (1)")
+        conn.commit()
+    finally:
+        conn.close()
+
+    ok, detalle = auditor._check_rendimiento(tmp_path)
+    assert ok is True
+    assert "80.0 KB" in detalle
+    assert "app.db" in detalle
+    assert "1 tablas" in detalle

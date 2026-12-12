@@ -189,20 +189,78 @@ def _check_cohesion_y_poda() -> tuple[bool, str]:
     return (not problemas), ("Cohesion y poda OK." if not problemas else " | ".join(problemas))
 
 
+_CARPETAS_IGNORAR_BD = {"Respaldos", "Testdata", "testdata", "node_modules", ".git", "_copias"}
+
+
+def _buscar_bundles(destino: Path) -> list[Path]:
+    carpetas = [c for c in (destino / "dist", destino / "Ui" / "dist", destino / "build") if c.is_dir()]
+    if not carpetas:
+        carpetas = [
+            p
+            for p in destino.rglob("dist")
+            if p.is_dir()
+            and not (set(p.parent.relative_to(destino).parts) & (_CARPETAS_IGNORAR_RENDIMIENTO | _CARPETAS_IGNORAR_BD))
+        ]
+    archivos: list[Path] = []
+    for carpeta in carpetas:
+        archivos.extend(p for p in carpeta.rglob("*") if p.is_file() and p.suffix.lower() in _EXTENSIONES_BUNDLE)
+    return archivos
+
+
+def _buscar_bds(destino: Path) -> list[Path]:
+    datos_dir = destino / "Datos"
+    db_principal = datos_dir / "map_coding.db"
+    if db_principal.is_file():
+        return [db_principal]
+    if datos_dir.is_dir():
+        directas = sorted(datos_dir.glob("*.db"))
+        if directas:
+            return directas
+    raices = [r for r in (destino / "Datos_local", destino / "Apps" / "Datos_local", datos_dir) if r.is_dir()]
+    encontradas: list[Path] = []
+    for raiz in raices:
+        for p in sorted(raiz.rglob("*.db")):
+            if not (set(p.relative_to(raiz).parts) & _CARPETAS_IGNORAR_BD):
+                encontradas.append(p)
+    return sorted(encontradas, key=lambda p: p.stat().st_size, reverse=True)
+
+
+def _medir_bd(db_path: Path) -> tuple[bool, str]:
+    tamano_bytes = db_path.stat().st_size
+    tamano_txt = (
+        f"{tamano_bytes / (1024 * 1024):.2f} MB"
+        if tamano_bytes >= 1024 * 1024
+        else f"{tamano_bytes / 1024:.1f} KB"
+    )
+    conn: sqlite3.Connection | None = None
+    try:
+        t0 = time.perf_counter()
+        conn = sqlite3.connect(str(db_path))
+        fila_jm = conn.execute("PRAGMA journal_mode").fetchone()
+        tablas = [
+            r[0]
+            for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall()
+        ]
+        if tablas:
+            conn.execute(f'SELECT COUNT(*) FROM "{tablas[0]}"').fetchone()
+        ms = (time.perf_counter() - t0) * 1000
+        journal_mode = str(fila_jm[0]) if fila_jm else "desconocido"
+        return True, f"BD {db_path.name}: {tamano_txt}, journal_mode={journal_mode}, {len(tablas)} tablas, {ms:.1f} ms"
+    except (sqlite3.Error, OSError) as exc:
+        return False, f"BD {db_path.name} ilegible: {exc}"
+    finally:
+        if conn is not None:
+            conn.close()
+
+
 def _check_rendimiento(destino: Path) -> tuple[bool, str]:
-    """Mide peso de bundles dist/build, legibilidad de BD SQLite o tamano de fuentes."""
+    """Mide peso de bundles dist/build, legibilidad/latencia de BD SQLite o tamano de fuentes."""
     problemas: list[str] = []
     resumenes: list[str] = []
     interno = examen_pisa._contexto_del_perfil(examen_pisa._leer_perfil_aprobado(destino)) == "interno"
     limite_chunk = MAX_CHUNK_JS_INTERNO_KB if interno else MAX_CHUNK_JS_KB
 
-    archivos_bundle: list[Path] = []
-    for carpeta in (destino / "dist", destino / "Ui" / "dist", destino / "build"):
-        if carpeta.is_dir():
-            archivos_bundle.extend(
-                p for p in carpeta.rglob("*") if p.is_file() and p.suffix.lower() in _EXTENSIONES_BUNDLE
-            )
-
+    archivos_bundle = _buscar_bundles(destino)
     if archivos_bundle:
         total_kb = round(sum(p.stat().st_size for p in archivos_bundle) / 1024, 1)
         archivos_js = [p for p in archivos_bundle if p.suffix.lower() == ".js"]
@@ -218,29 +276,13 @@ def _check_rendimiento(destino: Path) -> tuple[bool, str]:
             f"Bundle: {total_kb} KB total ({len(archivos_bundle)} archivos), mayor JS {mayor_js_kb} KB"
         )
 
-    datos_dir = destino / "Datos"
-    db_principal = datos_dir / "map_coding.db"
-    dbs = [db_principal] if db_principal.is_file() else (sorted(datos_dir.glob("*.db")) if datos_dir.is_dir() else [])
-    if dbs:
-        db_path = dbs[0]
-        tamano_bytes = db_path.stat().st_size
-        tamano_txt = (
-            f"{tamano_bytes / (1024 * 1024):.2f} MB"
-            if tamano_bytes >= 1024 * 1024
-            else f"{tamano_bytes / 1024:.1f} KB"
-        )
-        conn: sqlite3.Connection | None = None
-        try:
-            conn = sqlite3.connect(str(db_path))
-            fila_jm = conn.execute("PRAGMA journal_mode").fetchone()
-            conn.execute("SELECT name FROM sqlite_master LIMIT 1").fetchall()
-            journal_mode = str(fila_jm[0]) if fila_jm else "desconocido"
-            resumenes.append(f"BD {db_path.name}: {tamano_txt}, journal_mode={journal_mode}")
-        except (sqlite3.Error, OSError) as exc:
-            problemas.append(f"BD {db_path.name} ilegible: {exc}")
-        finally:
-            if conn is not None:
-                conn.close()
+    dbs = _buscar_bds(destino)
+    for db_path in dbs[:5]:
+        ok_bd, msg_bd = _medir_bd(db_path)
+        if ok_bd:
+            resumenes.append(msg_bd)
+        else:
+            problemas.append(msg_bd)
 
     if archivos_bundle or dbs:
         return (not problemas), ("; ".join(problemas) if problemas else " | ".join(resumenes))
