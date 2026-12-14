@@ -35,6 +35,7 @@ _RAIZ_CONFIG = re.compile(
     r"^(readme|license|licence|changelog|contributing|code_of_conduct|security|notice)(\..+)?$"
     r"|^(agents|claude|llms)\.(md|txt)$"
     r"|^(pyproject|setup|tox|pytest|package|package-lock|tsconfig.*|vite\.config.*|go|cargo|pom|build)\.(toml|cfg|ini|json|mod|sum|lock|xml|gradle|ts|js)$"
+    r"|^perfil_pisa\.json$"
     r"|^requirements.*\.txt$|^(dockerfile|makefile|procfile|justfile)$|^docker-compose.*\.ya?ml$"
     r"|^\.(gitignore|gitattributes|dockerignore|env\.example|editorconfig|coverage|prettierrc.*|eslintrc.*|npmrc|nvmrc)$"
     r"|^(yarn|pnpm)-lock\.ya?ml$|^\w*\.ya?ml$",

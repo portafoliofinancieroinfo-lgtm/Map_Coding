@@ -268,13 +268,13 @@ def test_examen_pisa_seguridad_siembra_base_y_proponer_frontends(tmp_path: Path,
         assert r_sembrar_1.status_code == 200
         s1 = r_sembrar_1.json()
         assert s1["ok"] is True
-        assert s1["insertados"] == 6
-        assert s1["total"] >= 6
+        assert s1["insertados"] == 10
+        assert s1["total"] >= 10
 
         r_sembrar_2 = cliente.post("/api/referentes/sembrar-base")
         assert r_sembrar_2.status_code == 200
         s2 = r_sembrar_2.json()
-        assert s2["insertados"] == 0 and s2["existentes"] == 6
+        assert s2["insertados"] == 0 and s2["existentes"] == 10
 
         r_prop = cliente.post(
             "/api/frontend/proponer-frontends",
