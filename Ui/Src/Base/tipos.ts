@@ -19,12 +19,6 @@ export interface ClienteIa {
   ultimo_latido?: string;
 }
 
-export interface EstadoIa {
-  conectada: boolean;
-  clientes: ClienteIa[];
-  config_mcp?: Record<string, unknown>;
-}
-
 export type ClaveColorPieza = "fondo" | "texto" | "primario" | "acento";
 export type ColoresPieza = Partial<Record<ClaveColorPieza, string>>;
 
@@ -207,11 +201,6 @@ export interface RespuestaCompararArquitecturas {
   opciones: ReferenteArquitectura[];
 }
 
-export interface HerramientaMcp {
-  nombre: string;
-  descripcion: string;
-}
-
 export interface RespuestaExportarKitWeb {
   ok: boolean;
   carpeta_salida: string;
@@ -376,15 +365,6 @@ export interface ArchivoDocumentacion {
   nombre: string;
   ruta: string;
   contenido: string;
-}
-
-export interface MotorMcp {
-  id: string;
-  nombre: string;
-  descripcion: string;
-  activo: boolean;
-  estado: string;
-  herramientas: string[];
 }
 
 export interface ResultadoElegirCarpeta {

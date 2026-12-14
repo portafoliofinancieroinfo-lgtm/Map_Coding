@@ -15,7 +15,6 @@ def _crear_repo_base(tmp_path: Path) -> None:
         "Documentacion",
         "Modulos",
         "Modulos/Auditoria",
-        "Modulos/Mcp",
         "Tests",
         "Ui",
         "Ui/Src/Base",
@@ -31,8 +30,8 @@ def _crear_repo_base(tmp_path: Path) -> None:
         "from http.server import ThreadingHTTPServer\n",
         encoding="utf-8",
     )
-    (tmp_path / "Modulos" / "Mcp" / "servidor_mcp.py").write_text(
-        "_CATALOGO_HERRAMIENTAS_MCP = [{'nombre': 'a'}, {'nombre': 'b'}]\n",
+    (tmp_path / "Api" / "rutas_demo.py").write_text(
+        'enrutador.ruta("GET", "/a")(fn_a)\nenrutador.ruta("POST", "/b")(fn_b)\n',
         encoding="utf-8",
     )
     (tmp_path / "Ui" / "Src" / "App.tsx").write_text(
@@ -40,16 +39,16 @@ def _crear_repo_base(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     (tmp_path / "Documentacion" / "1_PROGRAMA.md").write_text(
-        "## Vision general\n2 herramientas MCP en stdlib.\n"
+        "## Vision general\nServidor stdlib.\n"
         "## Inventario detallado de pantallas y botones\n",
         encoding="utf-8",
     )
     (tmp_path / "README.md").write_text(
-        "Cuenta con 2 espacios principales y 2 herramientas MCP.\n",
+        "Cuenta con 2 espacios principales.\n",
         encoding="utf-8",
     )
     (tmp_path / "AGENTS.md").write_text(
-        "Modulos/Auditoria y Modulos/Mcp.\n",
+        "Modulos/Auditoria.\n",
         encoding="utf-8",
     )
 
@@ -60,16 +59,16 @@ def test_deriva_egm_repo_limpio(tmp_path: Path) -> None:
     resultado = detectar_deriva_egm(tmp_path)
     assert resultado["ok"] is True
     assert resultado["hallazgos"] == []
-    assert resultado["resumen"]["herramientas_mcp_reales"] == 2
+    assert resultado["resumen"]["rutas_api_reales"] == 2
     assert resultado["resumen"]["stack_http_real"] == "stdlib"
 
 
 def test_deriva_egm_detecta_contradicciones_y_readme_faltante(tmp_path: Path) -> None:
-    """Detecta FastAPI desactualizado, conteo MCP/UI errado y README faltante."""
+    """Detecta FastAPI desactualizado, conteo UI errado y README faltante."""
     _crear_repo_base(tmp_path)
     (tmp_path / "Api" / "README.md").unlink()
     (tmp_path / "Documentacion" / "1_PROGRAMA.md").write_text(
-        "## Vision general\nFastAPI con 9 herramientas.\n"
+        "## Vision general\nFastAPI.\n"
         "## Inventario detallado de pantallas y botones\n",
         encoding="utf-8",
     )
@@ -83,34 +82,28 @@ def test_deriva_egm_detecta_contradicciones_y_readme_faltante(tmp_path: Path) ->
     assert resultado["ok"] is False
     assert "cobertura_readme" in tipos
     assert "deriva_stack" in tipos
-    assert "deriva_mcp" in tipos
     assert "deriva_ui" in tipos
 
 
 def test_deriva_egm_cubre_ramas_ast_fastapi_y_contratos(tmp_path: Path) -> None:
-    """Cubre AnnAssign MCP, stack fastapi, contrato 1_PROGRAMA, deriva_mcp en README y deriva_modulos."""
+    """Cubre stack fastapi, contrato 1_PROGRAMA y deriva_modulos."""
     _crear_repo_base(tmp_path)
-    (tmp_path / "Modulos" / "Mcp" / "servidor_mcp.py").write_text(
-        "_CATALOGO_HERRAMIENTAS_MCP: list[dict] = [{'nombre': 'a'}]\n",
-        encoding="utf-8",
-    )
     (tmp_path / "Backend" / "requirements.txt").write_text("fastapi>=0.110\n", encoding="utf-8")
     (tmp_path / "Documentacion" / "1_PROGRAMA.md").write_text(
         "Solo texto sin secciones obligatorias.\n",
         encoding="utf-8",
     )
     (tmp_path / "README.md").write_text(
-        "Cuenta con 2 espacios principales y 99 herramientas MCP.\n",
+        "Cuenta con 2 espacios principales.\n",
         encoding="utf-8",
     )
     (tmp_path / "AGENTS.md").write_text("Sin mencion de submodulos.\n", encoding="utf-8")
 
     resultado = detectar_deriva_egm(tmp_path)
     tipos = {h["tipo"] for h in resultado["hallazgos"]}
-    assert resultado["resumen"]["herramientas_mcp_reales"] == 1
+    assert resultado["resumen"]["rutas_api_reales"] == 2
     assert resultado["resumen"]["stack_http_real"] == "fastapi"
     assert "contrato_documentacion" in tipos
-    assert "deriva_mcp" in tipos
     assert "deriva_modulos" in tipos
 
 
@@ -123,13 +116,8 @@ def test_deriva_egm_archivos_ausentes_y_cli_main(tmp_path: Path, monkeypatch, ca
     res_vacio = detectar_deriva_egm(vacio)
     assert res_vacio["resumen"]["stack_http_real"] == "desconocido"
     assert res_vacio["resumen"]["espacios_ui_reales"] == []
-    assert res_vacio["resumen"]["herramientas_mcp_reales"] == 0
+    assert res_vacio["resumen"]["rutas_api_reales"] == 0
     assert res_vacio["resumen"]["submodulos_reales"] == []
-
-    # Caso sin _CATALOGO_HERRAMIENTAS_MCP en servidor_mcp.py
-    _crear_repo_base(tmp_path)
-    (tmp_path / "Modulos" / "Mcp" / "servidor_mcp.py").write_text("OTRA = 1\n", encoding="utf-8")
-    assert detectar_deriva_egm(tmp_path)["resumen"]["herramientas_mcp_reales"] == 0
 
     # CLI main con --json y modo texto / --strict
     _crear_repo_base(tmp_path)

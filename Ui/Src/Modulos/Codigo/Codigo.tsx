@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Cpu, FolderTree, ScanSearch } from "lucide-react";
-import type { EstadoIa } from "../../Base/tipos";
 import { AutoAnalisisPanel } from "./AutoAnalisisPanel";
 import { ExploradorCodigoPanel } from "./ExploradorCodigoPanel";
 import { GeneradorAppPanel } from "./GeneradorAppPanel";
@@ -9,11 +8,7 @@ export { AutoAnalisisPanel, ExploradorCodigoPanel, GeneradorAppPanel };
 
 type SubPestanaCodigo = "motores" | "automatico" | "explorador";
 
-export function Codigo({
-  estadoIa = { conectada: false, clientes: [] },
-}: {
-  estadoIa?: EstadoIa;
-}) {
+export function Codigo() {
   const [subPestana, setSubPestana] = useState<SubPestanaCodigo>("motores");
 
   return (
@@ -29,7 +24,7 @@ export function Codigo({
           <Cpu size={18} />
           <span className="subtab-texto">
             <strong>1. Generador de Apps</strong>
-            <small>Scaffolds estructurados, motores IA y MCP</small>
+            <small>Scaffolds estructurados y arquetipos</small>
           </span>
         </button>
 
@@ -62,7 +57,7 @@ export function Codigo({
         </button>
       </div>
 
-      {subPestana === "motores" && <GeneradorAppPanel estadoIa={estadoIa} />}
+      {subPestana === "motores" && <GeneradorAppPanel />}
       {subPestana === "automatico" && <AutoAnalisisPanel />}
       {subPestana === "explorador" && <ExploradorCodigoPanel />}
     </div>

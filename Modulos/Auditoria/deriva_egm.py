@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import json
 import re
 import sys
@@ -46,26 +45,16 @@ def _contar_espacios_ui(raiz: Path) -> list[str]:
     return re.findall(r'\bid:\s*"([a-z0-9_]+)"', bloque.group(1))
 
 
-def _contar_herramientas_mcp(raiz: Path) -> int:
-    """Cuenta las herramientas en _CATALOGO_HERRAMIENTAS_MCP usando AST."""
-    ruta = raiz / "Modulos" / "Mcp" / "servidor_mcp.py"
-    contenido = _leer_texto(ruta)
-    if not contenido:
+def _contar_rutas_api(raiz: Path) -> int:
+    """Cuenta las rutas HTTP registradas en Api/rutas_*.py."""
+    carpeta_api = raiz / "Api"
+    if not carpeta_api.is_dir():
         return 0
-    arbol = ast.parse(contenido, filename=str(ruta))
-    for nodo in arbol.body:
-        valor = None
-        if isinstance(nodo, ast.AnnAssign) and isinstance(nodo.target, ast.Name):
-            if nodo.target.id == "_CATALOGO_HERRAMIENTAS_MCP":
-                valor = nodo.value
-        elif isinstance(nodo, ast.Assign):
-            for objetivo in nodo.targets:
-                if isinstance(objetivo, ast.Name) and objetivo.id == "_CATALOGO_HERRAMIENTAS_MCP":
-                    valor = nodo.value
-                    break
-        if isinstance(valor, ast.List):
-            return len(valor.elts)
-    return 0
+    total = 0
+    for ruta in sorted(carpeta_api.glob("rutas_*.py")):
+        contenido = _leer_texto(ruta)
+        total += len(re.findall(r"\benrutador\.ruta\s*\(", contenido))
+    return total
 
 
 def _listar_submodulos_reales(raiz: Path) -> list[str]:
@@ -98,7 +87,7 @@ def detectar_deriva_egm(raiz: Path | None = None) -> dict[str, Any]:
 
     submodulos = _listar_submodulos_reales(raiz_real)
     espacios_ui = _contar_espacios_ui(raiz_real)
-    total_mcp = _contar_herramientas_mcp(raiz_real)
+    total_rutas = _contar_rutas_api(raiz_real)
     stack_http = _detectar_stack_http(raiz_real)
 
     # 1. Cobertura Peanuts & Hay de README.md
@@ -146,22 +135,7 @@ def detectar_deriva_egm(raiz: Path | None = None) -> dict[str, Any]:
                 }
             )
 
-        if total_mcp > 0:
-            match_mcp = re.search(r"\b(\d+)\s+herramientas\b", programa_md)
-            if match_mcp and int(match_mcp.group(1)) != total_mcp:
-                hallazgos.append(
-                    {
-                        "severidad": "Blocker",
-                        "tipo": "deriva_mcp",
-                        "archivo": "Documentacion/1_PROGRAMA.md",
-                        "detalle": (
-                            f"Declara {match_mcp.group(1)} herramientas MCP; "
-                            f"el catalogo real tiene {total_mcp}."
-                        ),
-                    }
-                )
-
-    # 3. Deriva en README.md raiz (espacios UI, MCP y Modulos/*)
+    # 3. Deriva en README.md raiz (espacios UI y Modulos/*)
     readme_raiz = _leer_texto(raiz_real / "README.md")
     if readme_raiz and espacios_ui:
         match_esp = re.search(r"\b(\d+)\s+espacios\s+principales\b", readme_raiz)
@@ -174,21 +148,6 @@ def detectar_deriva_egm(raiz: Path | None = None) -> dict[str, Any]:
                     "detalle": (
                         f"Declara {match_esp.group(1)} espacios principales; "
                         f"Ui/Src/App.tsx define {len(espacios_ui)} ({', '.join(espacios_ui)})."
-                    ),
-                }
-            )
-
-    if readme_raiz and total_mcp > 0:
-        match_mcp_raiz = re.search(r"\b(\d+)\s+herramientas\b", readme_raiz)
-        if match_mcp_raiz and int(match_mcp_raiz.group(1)) != total_mcp:
-            hallazgos.append(
-                {
-                    "severidad": "Blocker",
-                    "tipo": "deriva_mcp",
-                    "archivo": "README.md",
-                    "detalle": (
-                        f"Declara {match_mcp_raiz.group(1)} herramientas MCP; "
-                        f"el catalogo real tiene {total_mcp}."
                     ),
                 }
             )
@@ -228,7 +187,7 @@ def detectar_deriva_egm(raiz: Path | None = None) -> dict[str, Any]:
             "readme_faltantes": len(faltantes_readme),
             "submodulos_reales": submodulos,
             "espacios_ui_reales": espacios_ui,
-            "herramientas_mcp_reales": total_mcp,
+            "rutas_api_reales": total_rutas,
             "stack_http_real": stack_http,
             "total_hallazgos": len(hallazgos),
             "blockers": blockers,
@@ -259,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
             f"EGM Drift: {res['directorios_verificados']} dirs, "
             f"{res['readme_faltantes']} README faltantes, "
             f"{len(res['espacios_ui_reales'])} espacios UI, "
-            f"{res['herramientas_mcp_reales']} MCP, "
+            f"{res['rutas_api_reales']} rutas API, "
             f"stack={res['stack_http_real']}, "
             f"hallazgos={res['total_hallazgos']} (blockers={res['blockers']})"
         )

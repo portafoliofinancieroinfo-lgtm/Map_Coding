@@ -1,11 +1,8 @@
-"""Pruebas unitarias mockeadas para elevar cobertura de modulos clave y Api/mcp_stdio."""
+"""Pruebas unitarias mockeadas para elevar cobertura de modulos clave."""
 
 from __future__ import annotations
 
-import io
-import json
 from pathlib import Path
-import runpy
 import subprocess
 import sys
 import types
@@ -15,17 +12,7 @@ import pytest
 from Backend import base_datos, rutas
 from Modulos.Auditoria import auditor, auditor_ui_externa
 from Modulos.Codigo import explorador
-from Modulos.Mcp import servidor_mcp
 from Modulos.Referentes import catalogo_vivo, ingestor
-
-def test_api_mcp_stdio_entrypoint(monkeypatch) -> None:
-    """Ejecuta Api.mcp_stdio como __main__ con stdio e inicializar_bd mockeados."""
-    llamadas: list[str] = []
-    monkeypatch.setattr(base_datos, "inicializar_bd", lambda *a, **kw: llamadas.append("bd") or Path("tmp.db"))
-    monkeypatch.setattr(servidor_mcp, "ejecutar_stdio_mcp", lambda: llamadas.append("stdio"))
-
-    runpy.run_module("Api.mcp_stdio", run_name="__main__")
-    assert llamadas == ["bd", "stdio"]
 
 def test_explorador_completo(monkeypatch, tmp_path: Path) -> None:
     """Cubre arbol, lectura segura, entorno, validacion de carpeta, diffs y edicion."""
@@ -266,52 +253,6 @@ def test_auditor_ui_externa_ignora_route_tanstack_router(tmp_path: Path) -> None
     )
     checks = {c["nombre"]: c for c in auditor_ui_externa.auditar_ui_proyecto(tmp_path)}
     assert checks["ui_duplicados_jsx"]["ok"] is True
-
-def test_servidor_mcp_despacho_y_stdio(monkeypatch, tmp_path: Path) -> None:
-    """Cubre despacho JSON-RPC, ejecutores locales, errores y bucle stdio MCP."""
-    db_tmp = tmp_path / "mcp.db"
-    base_datos.inicializar_bd(db_tmp)
-    monkeypatch.setattr(rutas, "DB_PATH", db_tmp)
-
-    res_p = servidor_mcp._ejecutor_base_local("obtener_config_mcp_clientes", {})
-    assert res_p is not None and res_p["ok"] is True
-    assert "gemini_cli" in res_p and "claude_desktop" in res_p
-    assert servidor_mcp._ejecutor_base_local("otra", {}) is None
-
-    assert servidor_mcp.ejecutar_herramienta_mcp("no_existe")["ok"] is False
-    # Motor desactivado
-    monkeypatch.setattr(servidor_mcp, "_cargar_estado_motores_mcp", lambda: {"referentes": False})
-    assert "desactivado" in servidor_mcp.ejecutar_herramienta_mcp("analizar_referente", {"referente_id": 1})["error"]
-
-    monkeypatch.setattr(servidor_mcp, "_cargar_estado_motores_mcp", lambda: {"referentes": True, "general": True, "codigo": True})
-    assert servidor_mcp.ejecutar_herramienta_mcp("obtener_config_mcp_clientes")["ok"] is True
-    assert servidor_mcp.ejecutar_herramienta_mcp("explorar_proyecto", {}, ejecutores={"explorar_proyecto": lambda _a: "ok_str"})["resultado"] == "ok_str"
-    assert servidor_mcp.ejecutar_herramienta_mcp(
-        "explorar_proyecto",
-        {},
-        ejecutores={"explorar_proyecto": lambda _a: (_ for _ in ()).throw(ValueError("boom"))},
-    )["ok"] is False
-    assert servidor_mcp.ejecutar_herramienta_mcp("analizar_referente", {"referente_id": 1})["ok"] is False
-
-    # JSON-RPC
-    assert servidor_mcp.manejar_mensaje_mcp("invalido")["error"]["code"] == -32600  # type: ignore[arg-type]
-    assert servidor_mcp.manejar_mensaje_mcp({"jsonrpc": "2.0", "method": "initialize", "id": 1})["result"]["serverInfo"]["name"] == "map_coding_mcp"
-    assert servidor_mcp.manejar_mensaje_mcp({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
-    assert len(servidor_mcp.manejar_mensaje_mcp({"jsonrpc": "2.0", "method": "tools/list", "id": 2})["result"]["tools"]) > 0
-    assert servidor_mcp.manejar_mensaje_mcp({"jsonrpc": "2.0", "method": "tools/call", "id": 3, "params": {}})["error"]["code"] == -32602
-    assert servidor_mcp.manejar_mensaje_mcp({"jsonrpc": "2.0", "method": "tools/call", "id": 4, "params": {"name": "obtener_config_mcp_clientes", "arguments": {}}})["result"]["isError"] is False
-    assert servidor_mcp.manejar_mensaje_mcp({"jsonrpc": "2.0", "method": "metodo/raro", "id": 5})["error"]["code"] == -32601
-
-    # stdio loop
-    entrada = io.StringIO('\n{"jsonrpc":"2.0","method":"notifications/x"}\n{bad_json\n{"jsonrpc":"2.0","method":"initialize","id":9}\n')
-    salida = io.StringIO()
-    monkeypatch.setattr(sys, "stdin", entrada)
-    monkeypatch.setattr(sys, "stdout", salida)
-    servidor_mcp.ejecutar_stdio_mcp()
-    lineas_out = [json.loads(ln) for ln in salida.getvalue().strip().splitlines()]
-    assert len(lineas_out) == 2
-    assert lineas_out[0]["error"]["code"] == -32700
-    assert lineas_out[1]["id"] == 9
 
 def test_explorador_seguro_y_edicion(monkeypatch, tmp_path: Path) -> None:
     """Cubre validacion de rutas, archivos sensibles, diffs y selector de carpeta mockeado."""

@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from Api import rutas_auditoria
 from Api.servidor import enrutador
 from Backend import base_datos, rutas
 from Backend.colores import calcular_contraste_wcag
@@ -10,7 +11,6 @@ from Modulos.Auditoria.sello import (
     comparar_referentes_sello,
     evaluar_sello,
 )
-from Modulos.Mcp import servidor_mcp
 from Modulos.Mundo import decisiones, hallazgos, referentes
 from Modulos.Referentes import tokens as ref_tokens
 from Tests.test_api import ClienteEnProceso
@@ -312,14 +312,14 @@ def test_endpoints_sello_y_scorecard_originalidad(tmp_path: Path, monkeypatch) -
         assert isinstance(orig["hallazgos"], list)
 
 
-def test_mcp_sello_evaluar_y_comparar_referentes(tmp_path: Path, monkeypatch) -> None:
-    db_temporal = tmp_path / "test_sello_mcp.db"
+def test_sello_evaluar_endpoint_y_comparar_referentes(tmp_path: Path, monkeypatch) -> None:
+    db_temporal = tmp_path / "test_sello_cli.db"
     monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
     monkeypatch.setattr(rutas, "DATOS", tmp_path / "Datos")
     base_datos.inicializar_bd(db_temporal)
 
     proyecto = _crear_proyecto(
-        tmp_path / "app_mcp",
+        tmp_path / "app_sello",
         css=".card { color: #123456; }",
         tsx="export function A() { return <div>Hola</div>; }",
     )
@@ -330,8 +330,7 @@ def test_mcp_sello_evaluar_y_comparar_referentes(tmp_path: Path, monkeypatch) ->
         categoria="design-system",
     )
 
-    res_eval = servidor_mcp.ejecutar_herramienta_mcp(
-        "sello_evaluar",
+    res_eval = rutas_auditoria.ejecutar_auditoria_sello(
         {"ruta_app": str(proyecto), "guardar_hallazgos": True},
     )
     assert res_eval["ok"] is False
@@ -340,11 +339,8 @@ def test_mcp_sello_evaluar_y_comparar_referentes(tmp_path: Path, monkeypatch) ->
     guardados = hallazgos.listar_hallazgos(str(proyecto.resolve()))
     assert len(guardados) >= 1
 
-    res_comp = servidor_mcp.ejecutar_herramienta_mcp(
-        "sello_comparar_referentes",
-        {"ruta_app": str(proyecto)},
-    )
-    assert res_comp["ok"] is True
+    refs = referentes.listar_referentes(str(proyecto.resolve()))
+    res_comp = comparar_referentes_sello(str(proyecto.resolve()), refs)
     assert res_comp["informativo"] is True
     assert len(res_comp["comparaciones"]) == 1
 

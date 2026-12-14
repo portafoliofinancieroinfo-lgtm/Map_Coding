@@ -1,11 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { FolderGit2, FolderTree } from "lucide-react";
 import { generarAppEstructurada, obtenerArquetiposApp } from "../../Base/api";
-import { BloqueoModoIa } from "../../Base/BloqueoModoIa";
 import { Aviso, Ayuda, Paso } from "../../Base/componentes";
-import type { ArquetipoApp, EstadoIa, RespuestaGenerarApp } from "../../Base/tipos";
+import type { ArquetipoApp, RespuestaGenerarApp } from "../../Base/tipos";
 
-export function GeneradorAppPanel({ estadoIa }: { estadoIa: EstadoIa }) {
+export function GeneradorAppPanel() {
   const [arquetipos, setArquetipos] = useState<ArquetipoApp[]>([]);
   const [nombreApp, setNombreApp] = useState("MiApp");
   const [rutaDestino, setRutaDestino] = useState("C:\\Proyectos\\MiApp");
@@ -56,8 +55,7 @@ export function GeneradorAppPanel({ estadoIa }: { estadoIa: EstadoIa }) {
   }
 
   return (
-    <BloqueoModoIa estado={estadoIa}>
-      <Paso
+    <Paso
         numero={1}
         titulo="Generador de Apps Estructuradas"
         ayuda="Crea una estructura modular limpia en disco y enriquécela con arquitectura generada por el motor IA seleccionado."
@@ -185,6 +183,5 @@ export function GeneradorAppPanel({ estadoIa }: { estadoIa: EstadoIa }) {
           </div>
         )}
       </Paso>
-    </BloqueoModoIa>
   );
 }

@@ -4,7 +4,6 @@ from pathlib import Path
 
 from Api.servidor import enrutador
 from Backend import base_datos, rutas
-from Modulos.Mcp import servidor_mcp
 from Tests.test_api import ClienteEnProceso
 
 
@@ -152,17 +151,10 @@ def test_codigo_mapa_proyecto(tmp_path: Path, monkeypatch) -> None:
         resp_err = cliente.post("/api/codigo/mapa", json={"ruta_app": str(tmp_path / "no_existe")})
         assert resp_err.status_code == 400
 
-        # 5) Integracion en auto-analizar (cartografia_resumen) y herramienta MCP
+        # 5) Integracion en auto-analizar (cartografia_resumen)
         resp_auto = cliente.post("/api/codigo/auto-analizar", json={"ruta_app": str(proyecto)})
         assert resp_auto.status_code == 200
         assert resp_auto.json()["cartografia_resumen"]["total_endpoints_back"] == 2
-
-        mcp_res = servidor_mcp.ejecutar_herramienta_mcp(
-            "generar_mapa_proyecto",
-            {"ruta_app": str(proyecto), "filtro": "usuarios"},
-        )
-        assert mcp_res["ok"] is True
-        assert mcp_res["resumen"]["total_esquemas_sql"] == 1
 
 def test_estandares_diagnostico_y_puntaje_proyecto(tmp_path: Path, monkeypatch) -> None:
     """Valida estandares de documentacion, nuevos patrones, diagnostico de estructura y scorecard 3 pilares."""

@@ -89,30 +89,71 @@ def test_la_propuesta_no_se_modifica_al_listar(proyecto: Path) -> None:
     assert guardado["variables"]["limite_inline_max"]["valor"] == 40
 
 
-def test_flujo_mcp_proponer_listar_y_aplicar(proyecto: Path) -> None:
-    from Api import rutas_auditoria
-    from Modulos.Mcp import servidor_mcp
+def test_flujo_cli_pisa_proponer_listar_y_aplicar(proyecto: Path, capsys) -> None:
+    import json
+    from Api import cli, rutas_auditoria
 
-    enr = rutas_auditoria.Enrutador()
-    rutas_auditoria.registrar_rutas(enr)
-
-    borrador = servidor_mcp.ejecutar_herramienta_mcp("pisa_perfil_borrador", {"ruta_app": str(proyecto)})
+    assert cli.main(["auditoria", "pisa", "borrador", "--ruta-app", str(proyecto), "--json"]) == 0
+    borrador = json.loads(capsys.readouterr().out)
     assert borrador["ok"] is True
 
-    res = servidor_mcp.ejecutar_herramienta_mcp(
-        "pisa_perfil_proponer", {"ruta_app": str(proyecto), "perfil": _propuesta(proyecto)}
+    perfil_json = json.dumps(_propuesta(proyecto))
+    assert (
+        cli.main(
+            [
+                "auditoria",
+                "pisa",
+                "proponer",
+                "--ruta-app",
+                str(proyecto),
+                "--perfil-json",
+                perfil_json,
+                "--json",
+            ]
+        )
+        == 0
     )
+    res = json.loads(capsys.readouterr().out)
     assert res["ok"] is True
     assert rutas_auditoria.listar_propuestas_pisa_endpoint(str(proyecto))["propuestas"][0]["id"] == res["id"]
 
-    mala = servidor_mcp.ejecutar_herramienta_mcp(
-        "pisa_propuestas_aplicar", {"id": res["id"], "decision": "aprobada", "huella": "x"}
+    assert (
+        cli.main(
+            [
+                "auditoria",
+                "pisa",
+                "aplicar",
+                "--id",
+                str(res["id"]),
+                "--decision",
+                "aprobada",
+                "--huella",
+                "x",
+                "--json",
+            ]
+        )
+        == 1
     )
-    assert mala["ok"] is False
+    capsys.readouterr()
 
-    buena = servidor_mcp.ejecutar_herramienta_mcp(
-        "pisa_propuestas_aplicar", {"id": res["id"], "decision": "aprobada", "huella": res["huella"]}
+    assert (
+        cli.main(
+            [
+                "auditoria",
+                "pisa",
+                "aplicar",
+                "--id",
+                str(res["id"]),
+                "--decision",
+                "aprobada",
+                "--huella",
+                res["huella"],
+                "--json",
+            ]
+        )
+        == 0
     )
+    buena = json.loads(capsys.readouterr().out)
     assert buena["ok"] is True
     assert perfil_pisa.cargar_perfil(proyecto)["estado"] == "aprobado"
     assert rutas_auditoria.listar_propuestas_pisa_endpoint(str(proyecto))["propuestas"] == []

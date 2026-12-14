@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
-  BookOpen,
   Compass,
   FileText,
   Lightbulb,
@@ -10,7 +9,6 @@ import {
   Trash2,
   ClipboardCheck,
 } from "lucide-react";
-import { BloqueoModoIa } from "../../Base/BloqueoModoIa";
 import {
   eliminarRegistroMundo,
   listarMundo,
@@ -19,7 +17,6 @@ import {
 import { Aviso } from "../../Base/componentes";
 import { PropuestasPisaPanel } from "./PropuestasPisaPanel";
 import type {
-  EstadoIa,
   MundoDecision,
   MundoDocumento,
   MundoHallazgo,
@@ -132,10 +129,8 @@ function metadatosRegistro(tipo: TipoRegistroMundo, item: RegistroMundo): string
 
 export function Mundo({
   rutaApp = "",
-  estadoIa = { conectada: false, clientes: [] },
 }: {
   rutaApp: string;
-  estadoIa: EstadoIa;
 }) {
   const [tabActiva, setTabActiva] = useState<TipoRegistroMundo>("referentes");
   const [resumen, setResumen] = useState<MundoResumen>(RESUMEN_INICIAL);
@@ -223,18 +218,6 @@ export function Mundo({
 
   return (
     <div className="mundo-contenedor">
-      {!estadoIa.conectada && (
-        <div className="mundo-banner-ia">
-          <BloqueoModoIa estado={estadoIa} />
-          <p className="mundo-nota-lectura">
-            <BookOpen size={14} aria-hidden="true" />
-            <span>
-              Modo solo lectura activo: puedes consultar el historial guardado del proyecto mientras conectas la IA.
-            </span>
-          </p>
-        </div>
-      )}
-
       <div className="mundo-barra-superior">
         <div className="mundo-proyecto-info">
           <span className="mundo-proyecto-etiqueta">Proyecto activo</span>

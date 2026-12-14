@@ -1,0 +1,710 @@
+"""CLI unificada de Map_Coding (`python -m Api.cli`).
+
+Uso:
+    .venv\\Scripts\\python.exe -m Api.cli [--json] <grupo> <subcomando> ...
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any, Callable, Sequence
+
+from Api import cli_front, rutas_auditoria
+from Api.enrutador import ErrorHttp
+from Backend import base_datos, rutas
+from Modulos import Mapa as modulo_mapa
+from Modulos.Auditoria import (
+    deriva_egm,
+    examen_pisa,
+    perfil_pisa,
+    propuestas_perfil,
+)
+from Modulos.Codigo import explorador
+from Modulos.Mundo import (
+    conservacion,
+    decisiones,
+    documentos,
+    hallazgos,
+    propuestas,
+    referentes,
+    resumen,
+)
+
+
+def _parsear_lista_coma(valor: str | None) -> list[str]:
+    if not valor:
+        return []
+    return [parte.strip() for parte in valor.split(",") if parte.strip()]
+
+
+def _resolver_ruta(ruta_texto: str | None) -> str:
+    limpia = (ruta_texto or "").strip()
+    return str(Path(limpia).expanduser().resolve()) if limpia else str(rutas.RAIZ.resolve())
+
+
+def _resolver_proyecto(ruta_texto: str | None) -> str:
+    limpia = (ruta_texto or "").strip()
+    return limpia or str(rutas.RAIZ.resolve())
+
+
+def _leer_texto_o_archivo(valor: str, ruta_archivo: str, nombre_campo: str) -> str:
+    if ruta_archivo.strip():
+        return Path(ruta_archivo).expanduser().read_text(encoding="utf-8")
+    if valor:
+        return valor
+    raise ValueError(f"Debes indicar --{nombre_campo} o --{nombre_campo}-archivo.")
+
+
+def _cargar_json_o_archivo(valor: str) -> Any:
+    texto = valor.strip()
+    if texto.startswith("@"):
+        texto = Path(texto[1:]).expanduser().read_text(encoding="utf-8")
+    try:
+        return json.loads(texto)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"JSON invalido: {exc}") from exc
+
+
+# ---------------------------------------------------------------------------
+# Subgrupo: codigo
+# ---------------------------------------------------------------------------
+
+
+def _cmd_codigo_explorar(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.explorar_proyecto_codigo(
+        {"ruta_app": args.ruta_app, "profundidad": args.profundidad}
+    )
+
+
+def _cmd_codigo_leer(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.leer_archivo_codigo(
+        {"ruta_app": args.ruta_app, "ruta_relativa": args.ruta_relativa}
+    )
+
+
+def _cmd_codigo_editar(args: argparse.Namespace) -> dict[str, Any]:
+    return explorador.aplicar_edicion_archivo(
+        ruta_app=args.ruta_app or None,
+        ruta_relativa=args.ruta_relativa,
+        buscar=args.buscar,
+        reemplazar=args.reemplazar,
+        contenido_nuevo=args.contenido_nuevo,
+    )
+
+
+def _cmd_codigo_mapa(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.generar_mapa_codigo(
+        {"ruta_app": args.ruta_app, "filtro": args.filtro, "forzar": args.forzar}
+    )
+
+
+def _cmd_codigo_generar(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.generar_app_codigo(
+        {
+            "nombre": args.nombre,
+            "ruta_destino": args.ruta_destino,
+            "arquetipo": args.arquetipo,
+            "descripcion": args.descripcion,
+        }
+    )
+
+
+def _cmd_codigo_auto_analizar(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.auto_analizar_codigo({"ruta_app": args.ruta_app})
+
+
+def _cmd_codigo_estructura(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.diagnosticar_estructura_endpoint({"ruta_app": args.ruta_app})
+
+
+def _cmd_codigo_arq_listar(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.listar_referentes_arquitectura_endpoint(args.tipo_proyecto)
+
+
+def _cmd_codigo_arq_comparar(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.comparar_referentes_arquitectura_endpoint(
+        tipo_proyecto=args.tipo_proyecto,
+        escenario=args.escenario,
+    )
+
+
+def _cmd_codigo_bd(_args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.inspeccionar_bd_backend()
+
+
+def _cmd_codigo_entorno(_args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.estado_entorno_backend()
+
+
+# ---------------------------------------------------------------------------
+# Subgrupo: auditoria
+# ---------------------------------------------------------------------------
+
+
+def _cmd_auditoria_auto(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.ejecutar_auditoria(
+        {
+            "ruta_app": args.ruta_app,
+            "incluir_ui": args.incluir_ui,
+            "incluir_ui_profunda": args.incluir_ui_profunda,
+            "url_app": args.url_app,
+        }
+    )
+
+
+def _cmd_auditoria_ui(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.ejecutar_auditoria_ui(
+        {
+            "ruta_app": args.ruta_app,
+            "url_app": args.url_app,
+            "incluir_proporciones": args.incluir_proporciones,
+        }
+    )
+
+
+def _cmd_auditoria_sello(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.ejecutar_auditoria_sello(
+        {"ruta_app": args.ruta_app, "guardar_hallazgos": args.guardar_hallazgos}
+    )
+
+
+def _cmd_auditoria_sello_render(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.ejecutar_auditoria_sello_render(
+        {"url_app": args.url_app, "ruta_app": args.ruta_app}
+    )
+
+
+def _cmd_auditoria_pisa_examen(args: argparse.Namespace) -> dict[str, Any]:
+    alcance = _parsear_lista_coma(args.alcance) or None
+    return examen_pisa.ejecutar_examen_pisa(_resolver_ruta(args.ruta_app), alcance=alcance)
+
+
+def _cmd_auditoria_pisa_borrador(args: argparse.Namespace) -> dict[str, Any]:
+    return {"ok": True, "perfil": perfil_pisa.generar_borrador(_resolver_ruta(args.ruta_app))}
+
+
+def _cmd_auditoria_pisa_proponer(args: argparse.Namespace) -> dict[str, Any]:
+    perfil_obj = _cargar_json_o_archivo(args.perfil_json)
+    item = propuestas_perfil.proponer(_resolver_ruta(args.ruta_app), perfil_obj)
+    return {"ok": True, "id": item["id"], "huella": item["huella"], "cambios": item["cambios"]}
+
+
+def _cmd_auditoria_pisa_listar(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.listar_propuestas_pisa_endpoint(args.ruta_app)
+
+
+def _cmd_auditoria_pisa_aplicar(args: argparse.Namespace) -> dict[str, Any]:
+    resultado = propuestas_perfil.aplicar(args.id, args.decision, args.huella)
+    try:
+        decisiones.registrar_decision(
+            resultado["proyecto_ruta"],
+            titulo=f"Perfil PISA: propuesta {resultado['id']} {resultado['decision']}",
+            decision=f"El usuario marco la propuesta como {resultado['decision']} y se aplico.",
+            contexto="Decision tomada mediante CLI de propuestas PISA.",
+        )
+    except Exception:
+        pass
+    return {"ok": True, **resultado}
+
+
+def _cmd_auditoria_deriva(args: argparse.Namespace) -> dict[str, Any]:
+    raiz = Path(_resolver_ruta(args.raiz)) if args.raiz else None
+    return deriva_egm.detectar_deriva_egm(raiz)
+
+
+def _cmd_auditoria_puntaje(args: argparse.Namespace) -> dict[str, Any]:
+    alcance = _parsear_lista_coma(args.alcance)
+    datos: dict[str, Any] = {"ruta_app": args.ruta_app}
+    if alcance:
+        datos["alcance"] = alcance
+    return rutas_auditoria.puntaje_proyecto_endpoint(datos)
+
+
+# ---------------------------------------------------------------------------
+# Subgrupo: mapa
+# ---------------------------------------------------------------------------
+
+
+def _cmd_mapa_motor(args: argparse.Namespace) -> dict[str, Any]:
+    argumento = getattr(args, "argumento", None)
+    codigo, texto = modulo_mapa.ejecutar(
+        raiz=_resolver_ruta(args.raiz),
+        comando=args.mapa_comando,
+        argumento=argumento,
+        solo_back=bool(getattr(args, "solo_back", False)),
+        estricto=bool(getattr(args, "estricto", False)),
+    )
+    return {
+        "ok": codigo == 0,
+        "codigo": codigo,
+        "comando": args.mapa_comando,
+        "salida": texto,
+    }
+
+
+def _cmd_mapa_pantalla_proponer(args: argparse.Namespace) -> dict[str, Any]:
+    html = _leer_texto_o_archivo(args.html, args.html_archivo, "html")
+    partes_resumen: list[str] = []
+    if args.origen_archivo.strip():
+        partes_resumen.append(f"Origen: {args.origen_archivo.strip()}")
+    if args.nota.strip():
+        partes_resumen.append(args.nota.strip())
+    item = propuestas.guardar_propuesta(
+        proyecto_ruta=_resolver_proyecto(args.proyecto_ruta),
+        titulo=args.nombre,
+        html=html,
+        resumen="\n".join(partes_resumen),
+    )
+    return {"ok": True, "agente": args.agente, "propuesta": item}
+
+
+# ---------------------------------------------------------------------------
+# Subgrupo: mundo
+# ---------------------------------------------------------------------------
+
+
+def _cmd_mundo_resumen(args: argparse.Namespace) -> dict[str, Any]:
+    return {
+        "ok": True,
+        **resumen.resumen_mundo(_resolver_proyecto(args.proyecto_ruta), envolver_externos=True),
+    }
+
+
+def _cmd_mundo_listar(args: argparse.Namespace) -> dict[str, Any]:
+    proyecto_ruta = _resolver_proyecto(args.proyecto_ruta)
+    tipo_raw = args.tipo.strip().lower()
+    mapa_tipos = {
+        "referente": "referentes",
+        "referentes": "referentes",
+        "documento": "documentos",
+        "documentos": "documentos",
+        "hallazgo": "hallazgos",
+        "hallazgos": "hallazgos",
+        "decision": "decisiones",
+        "decisiones": "decisiones",
+        "propuesta": "propuestas",
+        "propuestas": "propuestas",
+    }
+    tipo = mapa_tipos.get(tipo_raw)
+    if tipo == "referentes":
+        items = referentes.listar_referentes(
+            proyecto_ruta, filtro=args.filtro, limite=args.limite, envolver=True
+        )
+    elif tipo == "documentos":
+        items = documentos.listar_documentos(
+            proyecto_ruta, filtro=args.filtro, limite=args.limite, envolver=True
+        )
+    elif tipo == "hallazgos":
+        items = hallazgos.listar_hallazgos(proyecto_ruta, estado=args.filtro, limite=args.limite)
+    elif tipo == "decisiones":
+        items = decisiones.listar_decisiones(proyecto_ruta, filtro=args.filtro, limite=args.limite)
+    elif tipo == "propuestas":
+        items = propuestas.listar_propuestas(proyecto_ruta, limite=args.limite)
+    else:
+        raise ValueError(f"Tipo de listado no soportado: {args.tipo}")
+    return {"ok": True, "tipo": tipo, "items": items}
+
+
+def _cmd_mundo_guardar_referente(args: argparse.Namespace) -> dict[str, Any]:
+    partes_notas: list[str] = []
+    if args.motivo:
+        partes_notas.append(f"Motivo: {args.motivo}")
+    if args.resumen:
+        partes_notas.append(args.resumen)
+    item = referentes.guardar_referente(
+        proyecto_ruta=_resolver_proyecto(args.proyecto_ruta),
+        url=args.url,
+        titulo=args.nombre,
+        categoria=args.contexto_app,
+        notas="\n".join(partes_notas),
+        etiquetas=_parsear_lista_coma(args.etiquetas) or None,
+    )
+    return {"ok": True, "agente": args.agente, "referente": item}
+
+
+def _cmd_mundo_guardar_documento(args: argparse.Namespace) -> dict[str, Any]:
+    markdown = _leer_texto_o_archivo(args.markdown, args.markdown_archivo, "markdown")
+    etiquetas = [args.tipo] if args.tipo else None
+    item = documentos.guardar_documento(
+        proyecto_ruta=_resolver_proyecto(args.proyecto_ruta),
+        titulo=args.titulo,
+        contenido_md=markdown,
+        fuente_url=args.fuente_url,
+        referente_id=args.referente_id,
+        etiquetas=etiquetas,
+    )
+    return {"ok": True, "agente": args.agente, "documento": item}
+
+
+def _cmd_mundo_registrar_decision(args: argparse.Namespace) -> dict[str, Any]:
+    item = decisiones.registrar_decision(
+        proyecto_ruta=_resolver_proyecto(args.proyecto_ruta),
+        titulo=args.titulo,
+        decision=args.decision,
+        contexto=args.motivo,
+    )
+    return {"ok": True, "agente": args.agente, "decision": item}
+
+
+def _cmd_mundo_guardar_hallazgo(args: argparse.Namespace) -> dict[str, Any]:
+    item = hallazgos.guardar_hallazgo(
+        proyecto_ruta=_resolver_proyecto(args.proyecto_ruta),
+        titulo=args.titulo,
+        descripcion=args.descripcion,
+        severidad=args.severidad,
+        estado=args.estado,
+        archivo_relacionado=args.archivo,
+        etiquetas=_parsear_lista_coma(args.etiquetas) or None,
+    )
+    return {"ok": True, "hallazgo": item}
+
+
+def _cmd_mundo_guardar_propuesta(args: argparse.Namespace) -> dict[str, Any]:
+    html = _leer_texto_o_archivo(args.html, args.html_archivo, "html")
+    item = propuestas.guardar_propuesta(
+        proyecto_ruta=_resolver_proyecto(args.proyecto_ruta),
+        titulo=args.titulo,
+        html=html,
+        resumen=args.resumen,
+    )
+    return {"ok": True, "propuesta": item}
+
+
+def _cmd_mundo_conservar_instantanea(args: argparse.Namespace) -> dict[str, Any]:
+    return conservacion.guardar_instantanea(
+        proyecto_ruta=_resolver_proyecto(args.proyecto_ruta),
+        archivos=args.archivos,
+        etapa=args.etapa,
+        grupo=args.grupo,
+    )
+
+
+def _cmd_mundo_conservar_verificar(args: argparse.Namespace) -> dict[str, Any]:
+    return conservacion.verificar_conservacion(
+        proyecto_ruta=_resolver_proyecto(args.proyecto_ruta),
+        grupo=args.grupo,
+        retirados=args.retirados,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Construccion del parser
+# ---------------------------------------------------------------------------
+
+
+def _registrar_subgrupo_codigo(sub: argparse._SubParsersAction, padre_json: argparse.ArgumentParser) -> None:
+    p_cod = sub.add_parser("codigo", parents=[padre_json], help="Exploracion, lectura, edicion y analisis de codigo.")
+    sub_cod = p_cod.add_subparsers(dest="accion", required=True)
+
+    p_exp = sub_cod.add_parser("explorar", parents=[padre_json], help="Lista arbol de archivos del proyecto.")
+    p_exp.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_exp.add_argument("--profundidad", type=int, default=3, help="Profundidad maxima.")
+    p_exp.set_defaults(func=_cmd_codigo_explorar)
+
+    p_leer = sub_cod.add_parser("leer", parents=[padre_json], help="Lee un archivo del proyecto.")
+    p_leer.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_leer.add_argument("--ruta-relativa", required=True, help="Ruta relativa del archivo.")
+    p_leer.set_defaults(func=_cmd_codigo_leer)
+
+    p_edit = sub_cod.add_parser("editar", parents=[padre_json], help="Edita o reemplaza un archivo del proyecto.")
+    p_edit.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_edit.add_argument("--ruta-relativa", required=True, help="Ruta relativa del archivo.")
+    p_edit.add_argument("--buscar", default=None, help="Texto exacto a buscar.")
+    p_edit.add_argument("--reemplazar", default=None, help="Texto de reemplazo.")
+    p_edit.add_argument("--contenido-nuevo", default=None, help="Contenido completo nuevo.")
+    p_edit.set_defaults(func=_cmd_codigo_editar)
+
+    p_mapa = sub_cod.add_parser("mapa", parents=[padre_json], help="Cartografia Front <-> API <-> Back <-> SQL.")
+    p_mapa.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_mapa.add_argument("--filtro", default="", help="Filtro opcional.")
+    p_mapa.add_argument("--forzar", action="store_true", default=False, help="Recalcula ignorando cache.")
+    p_mapa.set_defaults(func=_cmd_codigo_mapa)
+
+    p_gen = sub_cod.add_parser("generar", parents=[padre_json], help="Genera una app estructurada.")
+    p_gen.add_argument("--nombre", required=True, help="Nombre de la app.")
+    p_gen.add_argument("--ruta-destino", required=True, help="Carpeta destino.")
+    p_gen.add_argument("--arquetipo", required=True, help="Arquetipo base.")
+    p_gen.add_argument("--descripcion", default="", help="Descripcion opcional.")
+    p_gen.set_defaults(func=_cmd_codigo_generar)
+
+    p_auto = sub_cod.add_parser("auto-analizar", parents=[padre_json], help="Analisis automatico de una app.")
+    p_auto.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_auto.set_defaults(func=_cmd_codigo_auto_analizar)
+
+    p_est = sub_cod.add_parser("estructura", parents=[padre_json], help="Diagnostico de estructura del proyecto.")
+    p_est.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_est.set_defaults(func=_cmd_codigo_estructura)
+
+    p_arq = sub_cod.add_parser("arquitecturas", parents=[padre_json], help="Catalogo y comparacion de arquitecturas.")
+    sub_arq = p_arq.add_subparsers(dest="subaccion", required=True)
+
+    p_arq_l = sub_arq.add_parser("listar", parents=[padre_json], help="Lista referentes de arquitectura.")
+    p_arq_l.add_argument("--tipo-proyecto", default=None, help="Tipo de proyecto.")
+    p_arq_l.set_defaults(func=_cmd_codigo_arq_listar)
+
+    p_arq_c = sub_arq.add_parser("comparar", parents=[padre_json], help="Compara arquitecturas segun escenario.")
+    p_arq_c.add_argument("--tipo-proyecto", default="api_backend", help="Tipo de proyecto.")
+    p_arq_c.add_argument("--escenario", default="equilibrado", help="Escenario de evaluacion.")
+    p_arq_c.set_defaults(func=_cmd_codigo_arq_comparar)
+
+    p_arq_d = sub_arq.add_parser("diagnosticar", parents=[padre_json], help="Diagnostica estructura del proyecto.")
+    p_arq_d.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_arq_d.set_defaults(func=_cmd_codigo_estructura)
+
+    p_bd = sub_cod.add_parser("bd", parents=[padre_json], help="Inspecciona tablas y conteos de SQLite.")
+    p_bd.set_defaults(func=_cmd_codigo_bd)
+
+    p_ent = sub_cod.add_parser("entorno", parents=[padre_json], help="Diagnostico tecnico del entorno local.")
+    p_ent.set_defaults(func=_cmd_codigo_entorno)
+
+
+def _registrar_subgrupo_auditoria(sub: argparse._SubParsersAction, padre_json: argparse.ArgumentParser) -> None:
+    p_aud = sub.add_parser("auditoria", parents=[padre_json], help="Auditorias de codigo, UI, Sello, PISA y deriva.")
+    sub_aud = p_aud.add_subparsers(dest="accion", required=True)
+
+    p_aa = sub_aud.add_parser("auto-auditoria", parents=[padre_json], help="Ejecuta auto-auditoria del proyecto.")
+    p_aa.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_aa.add_argument("--incluir-ui", action="store_true", default=False, help="Incluye chequeos UI.")
+    p_aa.add_argument("--incluir-ui-profunda", action="store_true", default=False, help="Incluye UI profunda.")
+    p_aa.add_argument("--url-app", default="", help="URL local para auditoria visual.")
+    p_aa.set_defaults(func=_cmd_auditoria_auto)
+
+    p_ui = sub_aud.add_parser("ui", parents=[padre_json], help="Auditoria tecnica de UI.")
+    p_ui.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_ui.add_argument("--url-app", default="", help="URL local.")
+    p_ui.add_argument("--incluir-proporciones", action="store_true", default=False, help="Evalua proporciones.")
+    p_ui.set_defaults(func=_cmd_auditoria_ui)
+
+    p_sello = sub_aud.add_parser("sello", parents=[padre_json], help="Evalua el Sello de Originalidad estatico.")
+    p_sello.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_sello.add_argument("--guardar-hallazgos", action="store_true", default=False, help="Guarda hallazgos en Mundo.")
+    p_sello.set_defaults(func=_cmd_auditoria_sello)
+
+    p_sr = sub_aud.add_parser("sello-render", parents=[padre_json], help="Evalua el Sello sobre render Playwright.")
+    p_sr.add_argument("--url-app", required=True, help="URL local a evaluar.")
+    p_sr.add_argument("--ruta-app", default="", help="Ruta del proyecto para exoneraciones.")
+    p_sr.set_defaults(func=_cmd_auditoria_sello_render)
+
+    p_pisa = sub_aud.add_parser("pisa", parents=[padre_json], help="Examen PISA y perfil de evaluacion.")
+    sub_pisa = p_pisa.add_subparsers(dest="subaccion", required=True)
+
+    p_pisa_ex = sub_pisa.add_parser("examen", parents=[padre_json], help="Ejecuta el Examen PISA.")
+    p_pisa_ex.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_pisa_ex.add_argument("--alcance", default="", help="Ejes separados por coma.")
+    p_pisa_ex.set_defaults(func=_cmd_auditoria_pisa_examen)
+
+    p_pisa_bor = sub_pisa.add_parser("borrador", parents=[padre_json], help="Genera borrador de perfil PISA.")
+    p_pisa_bor.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_pisa_bor.set_defaults(func=_cmd_auditoria_pisa_borrador)
+
+    p_pisa_prop = sub_pisa.add_parser("proponer", parents=[padre_json], help="Propone un perfil PISA.")
+    p_pisa_prop.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_pisa_prop.add_argument("--perfil-json", required=True, help="JSON o @archivo.json del perfil.")
+    p_pisa_prop.set_defaults(func=_cmd_auditoria_pisa_proponer)
+
+    p_pisa_list = sub_pisa.add_parser("listar-propuestas", parents=[padre_json], help="Lista propuestas de perfil PISA.")
+    p_pisa_list.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_pisa_list.set_defaults(func=_cmd_auditoria_pisa_listar)
+
+    p_pisa_ap = sub_pisa.add_parser("aplicar", parents=[padre_json], help="Aplica una propuesta PISA.")
+    p_pisa_ap.add_argument("--id", type=int, required=True, help="ID de la propuesta.")
+    p_pisa_ap.add_argument("--decision", required=True, choices=["aprobada", "rechazada"], help="Decision.")
+    p_pisa_ap.add_argument("--huella", required=True, help="Huella de verificacion.")
+    p_pisa_ap.set_defaults(func=_cmd_auditoria_pisa_aplicar)
+
+    p_der = sub_aud.add_parser("deriva", parents=[padre_json], help="Detecta deriva documental EGM.")
+    p_der.add_argument("--raiz", default="", help="Raiz del repositorio.")
+    p_der.set_defaults(func=_cmd_auditoria_deriva)
+
+    p_pun = sub_aud.add_parser("puntaje", parents=[padre_json], help="Calcula puntaje integral del proyecto.")
+    p_pun.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_pun.add_argument("--alcance", default="", help="Ejes separados por coma.")
+    p_pun.set_defaults(func=_cmd_auditoria_puntaje)
+
+
+def _registrar_subgrupo_mapa(sub: argparse._SubParsersAction, padre_json: argparse.ArgumentParser) -> None:
+    p_mapa = sub.add_parser("mapa", parents=[padre_json], help="Motor de mapa de arquitectura y pantallas.")
+    sub_mapa = p_mapa.add_subparsers(dest="accion", required=True)
+
+    for cmd in modulo_mapa.COMANDOS:
+        p_c = sub_mapa.add_parser(cmd, parents=[padre_json], help=f"Ejecuta Modulos.Mapa '{cmd}'.")
+        p_c.add_argument("--raiz", default="", help="Carpeta raiz del proyecto.")
+        if cmd in ("indice", "usos", "proporciones"):
+            p_c.add_argument("argumento", nargs="?", default=None, help="Filtro, componente o URL.")
+        if cmd == "verificar":
+            p_c.add_argument("--solo-back", action="store_true", default=False, help="Solo verifica backend.")
+        if cmd in ("auditar", "proporciones"):
+            p_c.add_argument("--estricto", action="store_true", default=False, help="Modo estricto.")
+        p_c.set_defaults(func=_cmd_mapa_motor, mapa_comando=cmd)
+
+    p_pp = sub_mapa.add_parser("pantalla-proponer", parents=[padre_json], help="Registra una propuesta visual de pantalla.")
+    p_pp.add_argument("--proyecto-ruta", default="", help="Ruta del proyecto.")
+    p_pp.add_argument("--nombre", required=True, help="Nombre de la propuesta.")
+    p_pp.add_argument("--html", default="", help="HTML de la propuesta.")
+    p_pp.add_argument("--html-archivo", default="", help="Archivo HTML de la propuesta.")
+    p_pp.add_argument("--origen-archivo", default="", help="Archivo origen opcional.")
+    p_pp.add_argument("--nota", default="", help="Nota opcional.")
+    p_pp.add_argument("--agente", default="cli", help="Nombre del agente.")
+    p_pp.set_defaults(func=_cmd_mapa_pantalla_proponer)
+
+
+def _registrar_subgrupo_mundo(sub: argparse._SubParsersAction, padre_json: argparse.ArgumentParser) -> None:
+    p_mun = sub.add_parser("mundo", parents=[padre_json], help="Memoria del proyecto: referentes, docs, decisiones, hallazgos.")
+    sub_mun = p_mun.add_subparsers(dest="accion", required=True)
+
+    p_res = sub_mun.add_parser("resumen", parents=[padre_json], help="Resumen agregado del mundo del proyecto.")
+    p_res.add_argument("--proyecto-ruta", default="", help="Ruta del proyecto.")
+    p_res.set_defaults(func=_cmd_mundo_resumen)
+
+    p_lis = sub_mun.add_parser("listar", parents=[padre_json], help="Lista entidades del mundo del proyecto.")
+    p_lis.add_argument("--proyecto-ruta", default="", help="Ruta del proyecto.")
+    p_lis.add_argument("--tipo", required=True, help="Tipo: referentes, documentos, hallazgos, decisiones, propuestas.")
+    p_lis.add_argument("--filtro", default="", help="Filtro opcional.")
+    p_lis.add_argument("--limite", type=int, default=50, help="Limite de resultados.")
+    p_lis.set_defaults(func=_cmd_mundo_listar)
+
+    p_gref = sub_mun.add_parser("guardar-referente", parents=[padre_json], help="Guarda un referente en Mundo.")
+    p_gref.add_argument("--proyecto-ruta", default="", help="Ruta del proyecto.")
+    p_gref.add_argument("--url", required=True, help="URL o ruta del referente.")
+    p_gref.add_argument("--nombre", required=True, help="Titulo del referente.")
+    p_gref.add_argument("--contexto-app", default="general", help="Categoria o contexto.")
+    p_gref.add_argument("--motivo", default="", help="Motivo de guardado.")
+    p_gref.add_argument("--resumen", default="", help="Resumen.")
+    p_gref.add_argument("--etiquetas", default="", help="Etiquetas separadas por coma.")
+    p_gref.add_argument("--agente", default="cli", help="Agente origen.")
+    p_gref.set_defaults(func=_cmd_mundo_guardar_referente)
+
+    p_gdoc = sub_mun.add_parser("guardar-documento", parents=[padre_json], help="Guarda un documento markdown en Mundo.")
+    p_gdoc.add_argument("--proyecto-ruta", default="", help="Ruta del proyecto.")
+    p_gdoc.add_argument("--titulo", required=True, help="Titulo del documento.")
+    p_gdoc.add_argument("--markdown", default="", help="Contenido markdown.")
+    p_gdoc.add_argument("--markdown-archivo", default="", help="Ruta a archivo markdown.")
+    p_gdoc.add_argument("--fuente-url", default="", help="URL fuente opcional.")
+    p_gdoc.add_argument("--tipo", default="", help="Tipo o etiqueta.")
+    p_gdoc.add_argument("--referente-id", type=int, default=None, help="ID de referente asociado.")
+    p_gdoc.add_argument("--agente", default="cli", help="Agente origen.")
+    p_gdoc.set_defaults(func=_cmd_mundo_guardar_documento)
+
+    p_dec = sub_mun.add_parser("registrar-decision", parents=[padre_json], help="Registra una decision en Mundo.")
+    p_dec.add_argument("--proyecto-ruta", default="", help="Ruta del proyecto.")
+    p_dec.add_argument("--titulo", required=True, help="Titulo de la decision.")
+    p_dec.add_argument("--decision", required=True, help="Decision tomada.")
+    p_dec.add_argument("--motivo", default="", help="Contexto o motivo.")
+    p_dec.add_argument("--agente", default="cli", help="Agente origen.")
+    p_dec.set_defaults(func=_cmd_mundo_registrar_decision)
+
+    p_hal = sub_mun.add_parser("guardar-hallazgo", parents=[padre_json], help="Registra un hallazgo tecnico en Mundo.")
+    p_hal.add_argument("--proyecto-ruta", default="", help="Ruta del proyecto.")
+    p_hal.add_argument("--titulo", required=True, help="Titulo del hallazgo.")
+    p_hal.add_argument("--descripcion", default="", help="Descripcion tecnica.")
+    p_hal.add_argument("--severidad", default="media", help="Severidad (critica, alta, media, baja).")
+    p_hal.add_argument("--estado", default="abierto", help="Estado inicial.")
+    p_hal.add_argument("--archivo", default="", help="Archivo relacionado.")
+    p_hal.add_argument("--etiquetas", default="", help="Etiquetas separadas por coma.")
+    p_hal.set_defaults(func=_cmd_mundo_guardar_hallazgo)
+
+    p_prop = sub_mun.add_parser("guardar-propuesta", parents=[padre_json], help="Guarda una propuesta HTML en Mundo.")
+    p_prop.add_argument("--proyecto-ruta", default="", help="Ruta del proyecto.")
+    p_prop.add_argument("--titulo", required=True, help="Titulo de la propuesta.")
+    p_prop.add_argument("--html", default="", help="HTML de la propuesta.")
+    p_prop.add_argument("--html-archivo", default="", help="Archivo HTML.")
+    p_prop.add_argument("--resumen", default="", help="Resumen opcional.")
+    p_prop.set_defaults(func=_cmd_mundo_guardar_propuesta)
+
+    p_ci = sub_mun.add_parser("conservar-instantanea", parents=[padre_json], help="Guarda instantanea de conservacion.")
+    p_ci.add_argument("--proyecto-ruta", default="", help="Ruta del proyecto.")
+    p_ci.add_argument("--archivos", nargs="+", required=True, help="Archivos a capturar.")
+    p_ci.add_argument("--etapa", default="antes", help="Etapa (antes/despues).")
+    p_ci.add_argument("--grupo", default="", help="Identificador de grupo.")
+    p_ci.set_defaults(func=_cmd_mundo_conservar_instantanea)
+
+    p_cv = sub_mun.add_parser("conservar-verificar", parents=[padre_json], help="Verifica conservacion de funciones/simbolos.")
+    p_cv.add_argument("--proyecto-ruta", default="", help="Ruta del proyecto.")
+    p_cv.add_argument("--grupo", required=True, help="Identificador de grupo.")
+    p_cv.add_argument("--retirados", nargs="*", default=None, help="Simbolos retirados intencionalmente.")
+    p_cv.set_defaults(func=_cmd_mundo_conservar_verificar)
+
+
+def _crear_parser() -> argparse.ArgumentParser:
+    padre_json = argparse.ArgumentParser(add_help=False)
+    padre_json.add_argument(
+        "--json",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="Imprime la salida estructurada en formato JSON.",
+    )
+
+    parser = argparse.ArgumentParser(
+        prog="python -m Api.cli",
+        parents=[padre_json],
+        description="CLI unificada de Map_Coding: front, codigo, auditoria, mapa y mundo.",
+    )
+    parser.set_defaults(json=False)
+    sub = parser.add_subparsers(dest="grupo", required=True)
+
+    # Subgrupo front (delegacion a Api.cli_front)
+    sub.add_parser(
+        "front",
+        parents=[padre_json],
+        add_help=False,
+        help="Delega a Api.cli_front (referentes, templates, tokens, catalogo, proponer, analizar).",
+    )
+    _registrar_subgrupo_codigo(sub, padre_json)
+    _registrar_subgrupo_auditoria(sub, padre_json)
+    _registrar_subgrupo_mapa(sub, padre_json)
+    _registrar_subgrupo_mundo(sub, padre_json)
+    return parser
+
+
+def _imprimir_humano(resultado: dict[str, Any]) -> None:
+    if isinstance(resultado.get("salida"), str) and "comando" in resultado:
+        print(resultado["salida"], end="" if resultado["salida"].endswith("\n") else "\n")
+        return
+    if isinstance(resultado.get("texto_para_ia"), str) and resultado["texto_para_ia"].strip():
+        print(resultado["texto_para_ia"])
+        return
+    print(json.dumps(resultado, ensure_ascii=False, indent=2))
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Punto de entrada de la CLI unificada de Map_Coding."""
+    lista_argv = list(sys.argv[1:] if argv is None else argv)
+    usar_json = "--json" in lista_argv
+    args_sin_json = [a for a in lista_argv if a != "--json"]
+
+    # Delegacion limpia a Api.cli_front cuando el grupo es `front`
+    if args_sin_json and args_sin_json[0] == "front":
+        resto_front = args_sin_json[1:]
+        if usar_json:
+            resto_front = ["--json", *resto_front]
+        return cli_front.main(resto_front)
+
+    parser = _crear_parser()
+    args = parser.parse_args(args_sin_json)
+
+    try:
+        base_datos.inicializar_bd()
+        handler: Callable[[argparse.Namespace], dict[str, Any]] = args.func
+        resultado = handler(args)
+    except (ValueError, LookupError, RuntimeError, OSError, ImportError, ErrorHttp) as exc:
+        if usar_json:
+            print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), file=sys.stderr)
+        else:
+            print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    if usar_json:
+        print(json.dumps(resultado, ensure_ascii=False, indent=2))
+    else:
+        _imprimir_humano(resultado)
+
+    if resultado.get("ok") is False:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -193,37 +193,6 @@ textarea {
   border: 1px solid color-mix(in srgb, var(--color-acento-creativo) 40%, transparent);
 }
 
-.indicador-ia {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--color-texto-frio);
-}
-
-.indicador-ia-punto {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.indicador-ia-punto.ok {
-  background: var(--color-ok-vivo);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-ok-vivo) 22%, transparent);
-}
-
-.indicador-ia-punto.neutro {
-  background: color-mix(in srgb, var(--color-texto-frio) 45%, transparent);
-}
-
-.indicador-ia-texto {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Area principal */
 .zona-contenido {
   display: flex;

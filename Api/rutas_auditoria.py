@@ -1,4 +1,4 @@
-"""Rutas HTTP de codigo, puntaje de proyecto, auditoria, sello y estado IA/MCP."""
+"""Rutas HTTP de codigo, puntaje de proyecto, auditoria y sello."""
 
 from pathlib import Path
 import sqlite3
@@ -12,7 +12,6 @@ from Modulos.Auditoria import (
     auditor,
     auditor_ui_externa,
     examen_pisa,
-    perfil_pisa,
     propuestas_perfil,
     sello,
 )
@@ -23,7 +22,6 @@ from Modulos.Codigo import (
     inspector_app,
     referentes_arquitectura,
 )
-from Modulos.Mcp import servidor_mcp
 from Modulos.Mundo import (
     decisiones,
     hallazgos,
@@ -562,79 +560,12 @@ def ejecutar_auditoria_sello_render(datos: dict[str, Any] | None = None) -> dict
     )
 
 
-def obtener_herramientas_mcp() -> dict[str, Any]:
-    """Lista las herramientas MCP expuestas por Map_Coding."""
-    return {"herramientas": servidor_mcp.listar_herramientas_mcp()}
-
-
-def obtener_auditoria_mcp(limite: int = 50) -> dict[str, Any]:
-    """Lista el registro de auditoria de herramientas MCP ejecutadas."""
-    return {"auditoria": servidor_mcp.listar_auditoria_herramientas(limite=limite)}
-
-
-def listar_motores_mcp_endpoint() -> dict[str, Any]:
-    """Lista los motores MCP con su estado activo/desactivado y herramientas."""
-    return {"motores": servidor_mcp.listar_motores_mcp()}
-
-
-def actualizar_motor_mcp_endpoint(motor_id: str, datos: dict[str, Any]) -> dict[str, Any]:
-    """Activa o desactiva un motor MCP."""
-    entrada = validacion.validar_motor_mcp_actualizar_entrada(datos)
-    return {"motor": servidor_mcp.actualizar_motor_mcp(motor_id, entrada["activo"])}
-
-
-def obtener_estado_ia_endpoint() -> dict[str, Any]:
-    """Devuelve el estado de conexion de clientes MCP y los snippets de configuracion."""
-    return {
-        **servidor_mcp.obtener_estado_ia(),
-        "config_mcp": servidor_mcp.obtener_snippets_mcp(),
-    }
-
-
-
-
 def listar_propuestas_pisa_endpoint(ruta_app: str = "") -> dict[str, Any]:
     """Lista las propuestas pendientes de perfil PISA (la pestana de la app las muestra y el usuario decide)."""
     return {"propuestas": propuestas_perfil.listar(ruta_app or None)}
 
 
-def _ruta_objetivo_pisa(args: dict[str, Any]) -> str:
-    texto = str(args.get("ruta_app") or "").strip()
-    return str(Path(texto).expanduser().resolve()) if texto else str(rutas.RAIZ.resolve())
-
-
-def _mcp_pisa_perfil_borrador(args: dict[str, Any]) -> dict[str, Any]:
-    return {"ok": True, "perfil": perfil_pisa.generar_borrador(_ruta_objetivo_pisa(args))}
-
-
-def _mcp_pisa_perfil_proponer(args: dict[str, Any]) -> dict[str, Any]:
-    item = propuestas_perfil.proponer(_ruta_objetivo_pisa(args), args["perfil"])
-    return {"ok": True, "id": item["id"], "huella": item["huella"], "cambios": item["cambios"]}
-
-
-def _mcp_pisa_propuestas_aplicar(args: dict[str, Any]) -> dict[str, Any]:
-    """Aplica la decision que el usuario pego en el chat y deja el registro en Mundo (Decisiones)."""
-    resultado = propuestas_perfil.aplicar(int(args["id"]), str(args["decision"]), str(args["huella"]))
-    try:
-        decisiones.registrar_decision(
-            resultado["proyecto_ruta"],
-            titulo=f"Perfil PISA: propuesta {resultado['id']} {resultado['decision']}",
-            decision=f"El usuario marco la propuesta como {resultado['decision']} y se aplico.",
-            contexto="Decision tomada por el usuario en la pestana Propuestas PISA y pegada en el chat.",
-        )
-    except (sqlite3.Error, ValueError):
-        pass
-    return {"ok": True, **resultado}
-
-
 def registrar_rutas(enrutador: Enrutador) -> None:
-    servidor_mcp.registrar_ejecutores_mcp(
-        {
-            "pisa_perfil_borrador": _mcp_pisa_perfil_borrador,
-            "pisa_perfil_proponer": _mcp_pisa_perfil_proponer,
-            "pisa_propuestas_aplicar": _mcp_pisa_propuestas_aplicar,
-        }
-    )
     enrutador.ruta("GET", "/api/pisa/propuestas")(listar_propuestas_pisa_endpoint)
     enrutador.ruta("GET", "/api/codigo/referentes-arquitectura")(listar_referentes_arquitectura_endpoint)
     enrutador.ruta("GET", "/api/codigo/estandares-documentacion")(listar_estandares_documentacion_endpoint)
@@ -657,8 +588,3 @@ def registrar_rutas(enrutador: Enrutador) -> None:
     enrutador.ruta("POST", "/api/auditoria/ui")(ejecutar_auditoria_ui)
     enrutador.ruta("POST", "/api/auditoria/sello")(ejecutar_auditoria_sello)
     enrutador.ruta("POST", "/api/auditoria/sello-render")(ejecutar_auditoria_sello_render)
-    enrutador.ruta("GET", "/api/mcp/herramientas")(obtener_herramientas_mcp)
-    enrutador.ruta("GET", "/api/mcp/auditoria")(obtener_auditoria_mcp)
-    enrutador.ruta("GET", "/api/mcp/motores")(listar_motores_mcp_endpoint)
-    enrutador.ruta("PATCH", "/api/mcp/motores/{motor_id}")(actualizar_motor_mcp_endpoint)
-    enrutador.ruta("GET", "/api/ia/estado")(obtener_estado_ia_endpoint)

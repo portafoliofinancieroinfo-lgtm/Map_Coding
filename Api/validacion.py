@@ -1,4 +1,4 @@
-"""Esquemas y validadores ligeros de entrada para la API HTTP y herramientas MCP."""
+"""Esquemas y validadores ligeros de entrada para la API HTTP."""
 
 from __future__ import annotations
 
@@ -110,14 +110,6 @@ ESQUEMA_CATALOGO_PIEZA_ENTRADA: dict[str, Any] = {
         "html_snapshot": {"type": "string", "default": None},
         "variantes": {"type": "array", "default": None},
         "dialogos": {"type": "array", "default": None},
-    },
-}
-
-ESQUEMA_MOTOR_MCP_ACTUALIZAR_ENTRADA: dict[str, Any] = {
-    "type": "object",
-    "required": ["activo"],
-    "properties": {
-        "activo": {"type": "boolean"},
     },
 }
 
@@ -325,11 +317,6 @@ def validar_catalogo_pieza_entrada(datos: Any) -> dict[str, Any]:
     """Valida entrada de pieza del catalogo vivo omitiendo claves con valor None."""
     normalizado = aplicar_esquema(ESQUEMA_CATALOGO_PIEZA_ENTRADA, datos)
     return {clave: valor for clave, valor in normalizado.items() if valor is not None}
-
-
-def validar_motor_mcp_actualizar_entrada(datos: Any) -> dict[str, Any]:
-    """Valida entrada para activar o desactivar un motor MCP."""
-    return aplicar_esquema(ESQUEMA_MOTOR_MCP_ACTUALIZAR_ENTRADA, datos)
 
 
 def validar_carpeta_entrada(datos: Any = None) -> dict[str, Any]:

@@ -18,7 +18,6 @@ import { SelloExoneracion } from "../../Base/SelloExoneracion";
 import type {
   ContextoAppDiseno,
   EjeAlcanceProyecto,
-  EstadoIa,
   RespuestaProponerFrontends,
   RespuestaPuntajeProyecto,
 } from "../../Base/tipos";
@@ -54,11 +53,7 @@ const EJES_DISPONIBLES: Array<{ id: EjeAlcanceProyecto; etiqueta: string }> = [
   { id: "back", etiqueta: "Back" },
 ];
 
-export function Analisis({
-  estadoIa = { conectada: false, clientes: [] },
-}: {
-  estadoIa?: EstadoIa;
-}) {
+export function Analisis() {
   const [rutaApp, setRutaApp] = useState("");
   const [patronObjetivo, setPatronObjetivo] = useState("monolito_modular");
   const [contextoApp, setContextoApp] = useState<ContextoAppDiseno>("herramienta_dev");
@@ -927,7 +922,7 @@ export function Analisis({
       <Avanzado resumen="Herramientas detalladas (Auditoría UI Playwright, Explorador de archivos y Generador)">
         <div className="e-2cde2f">
           <Auditoria />
-          <Codigo estadoIa={estadoIa} />
+          <Codigo />
         </div>
       </Avanzado>
     </div>

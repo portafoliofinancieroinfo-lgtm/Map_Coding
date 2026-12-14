@@ -1,15 +1,14 @@
-"""Pruebas de endpoints de auditoria, backend, MCP y examen PISA."""
+"""Pruebas de endpoints de auditoria, backend y examen PISA."""
 
 from pathlib import Path
 
 from Api.servidor import enrutador
 from Backend import base_datos, rutas
-from Modulos.Mcp import servidor_mcp
 from Tests.test_api import ClienteEnProceso
 
 
-def test_auditoria_ejecutar_y_mcp(monkeypatch) -> None:
-    """Valida /api/auditoria/ejecutar con subprocess mockeado y las herramientas MCP nuevas."""
+def test_auditoria_ejecutar(monkeypatch) -> None:
+    """Valida /api/auditoria/ejecutar con subprocess mockeado."""
     from Modulos.Auditoria import auditor
 
     monkeypatch.delenv("MAP_CODING_AUDITORIA_ANIDADA", raising=False)
@@ -40,11 +39,6 @@ def test_auditoria_ejecutar_y_mcp(monkeypatch) -> None:
 
         sin_ui = cliente.post("/api/auditoria/ejecutar", json={"incluir_ui": False}).json()
         assert "ui_build" not in [c["nombre"] for c in sin_ui["checks"]]
-
-        mcp = servidor_mcp.ejecutar_herramienta_mcp("obtener_config_mcp_clientes", {})
-        assert mcp["ok"] and "gemini_cli" in mcp
-        mcp_aud = servidor_mcp.ejecutar_herramienta_mcp("auditar_estudio", {"incluir_ui": False})
-        assert "puntaje" in mcp_aud
 
 def test_backend_explorador_auditoria_externa_bd_y_entorno(tmp_path: Path, monkeypatch) -> None:
     """Valida auditoria externa, explorador seguro (bloqueo de .env y ../) e inspeccion de BD/entorno."""
@@ -80,38 +74,8 @@ def test_backend_explorador_auditoria_externa_bd_y_entorno(tmp_path: Path, monke
         assert "python" in res_ent.json() and "herramientas" in res_ent.json()
         assert "SECRETO=no_debe_verse" not in str(res_ent.json())
 
-def test_mcp_validacion_esquema_y_auditoria(tmp_path: Path, monkeypatch) -> None:
-    """Valida JSON Schema estricto y auditoria SQLite de herramientas MCP."""
-    from Modulos.Mcp import servidor_mcp
-
-    db_temporal = tmp_path / "test_mcp_aud.db"
-    monkeypatch.setattr(rutas, "DB_PATH", db_temporal)
-    base_datos.inicializar_bd(db_temporal)
-
-    assert servidor_mcp.es_herramienta_escritura("generar_app_estructurada") is True
-    assert servidor_mcp.es_herramienta_escritura("obtener_config_mcp_clientes") is False
-
-    res_extra = servidor_mcp.ejecutar_herramienta_mcp("obtener_config_mcp_clientes", {"campo_no_permitido": 1})
-    assert res_extra["ok"] is False and "no permitidos" in res_extra["error"].lower()
-
-    res_enum = servidor_mcp.ejecutar_herramienta_mcp(
-        "generar_app_estructurada",
-        {"nombre": "Demo", "ruta_destino": str(tmp_path), "arquetipo": "arquetipo_invalido"},
-    )
-    assert res_enum["ok"] is False and "arquetipo" in res_enum["error"].lower()
-
-    res_ok = servidor_mcp.ejecutar_herramienta_mcp("obtener_config_mcp_clientes", {})
-    assert res_ok["ok"] is True
-
-    with ClienteEnProceso(enrutador) as cliente:
-        res_aud = cliente.get("/api/mcp/auditoria")
-        assert res_aud.status_code == 200
-        registros = res_aud.json()["auditoria"]
-        assert len(registros) >= 3
-        assert any(r["herramienta"] == "obtener_config_mcp_clientes" and r["ok"] is True for r in registros)
-
-def test_validar_carpeta_y_motores_mcp(tmp_path: Path, monkeypatch) -> None:
-    """Valida /api/sistema/validar-carpeta y activar/desactivar motores MCP."""
+def test_validar_carpeta_sistema(tmp_path: Path, monkeypatch) -> None:
+    """Valida /api/sistema/validar-carpeta y error 404 en auto-analizar."""
     db_temporal = tmp_path / "test_motores.db"
     datos_tmp = tmp_path / "Datos"
     datos_tmp.mkdir(parents=True, exist_ok=True)
@@ -137,21 +101,6 @@ def test_validar_carpeta_y_motores_mcp(tmp_path: Path, monkeypatch) -> None:
             json={"ruta_app": str(carpeta_no)},
         )
         assert r_auto_bad.status_code == 404
-
-        motores = cliente.get("/api/mcp/motores").json()["motores"]
-        assert any(m["id"] == "codigo" and m["activo"] is True for m in motores)
-
-        off = cliente.patch("/api/mcp/motores/codigo", json={"activo": False})
-        assert off.status_code == 200
-        assert off.json()["motor"]["activo"] is False
-        assert off.json()["motor"]["estado"] == "desactivado"
-
-        res_bloq = servidor_mcp.ejecutar_herramienta_mcp("leer_archivo_proyecto", {"ruta_relativa": "a.py"})
-        assert res_bloq["ok"] is False
-
-        on = cliente.patch("/api/mcp/motores/codigo", json={"activo": True})
-        assert on.status_code == 200
-        assert on.json()["motor"]["activo"] is True
 
 def test_auditoria_incluye_cohesion_y_poda(tmp_path: Path, monkeypatch) -> None:
     """Verifica que la auto-auditoria evalua cohesion_y_poda (limite de vistas y huerfanos) y pasa."""

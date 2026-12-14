@@ -5,11 +5,6 @@ from __future__ import annotations
 import pytest
 
 from Backend.validacion import ErrorValidacion, aplicar_esquema, validar_argumentos_esquema
-from Modulos.Mcp import servidor_mcp
-
-
-def test_mcp_usa_validador_compartido() -> None:
-    assert servidor_mcp.validar_argumentos_esquema is validar_argumentos_esquema
 
 
 def test_argumentos_no_dict_devuelve_error() -> None:

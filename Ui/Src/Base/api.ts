@@ -1,12 +1,9 @@
 import type {
   ArchivoDocumentacion,
   ArquetipoApp,
-  EstadoIa,
   EstandarDocumentacion,
   FrameworkExportacion,
-  HerramientaMcp,
   MarcadorInspectorVivo,
-  MotorMcp,
   MundoDecision,
   MundoResumen,
   ReferenteArquitectura,
@@ -132,21 +129,6 @@ export async function obtenerSalud(): Promise<SaludServidor> {
     estado: "offline",
     servicio: "Map_Coding",
     modo_offline: true,
-  };
-}
-
-export async function obtenerEstadoIa(): Promise<EstadoIa> {
-  const resultado = await llamarApi<EstadoIa>("/api/ia/estado");
-  if (resultado.ok) {
-    return {
-      conectada: Boolean(resultado.datos.conectada),
-      clientes: Array.isArray(resultado.datos.clientes) ? resultado.datos.clientes : [],
-      config_mcp: resultado.datos.config_mcp,
-    };
-  }
-  return {
-    conectada: false,
-    clientes: [],
   };
 }
 
@@ -396,23 +378,6 @@ export interface RespuestaGenerarPlantillaReferente {
   resumen_referente: ResumenAnalisisReferente | null;
 }
 
-export async function listarHerramientasMcp(): Promise<ResultadoApi<HerramientaMcp[]>> {
-  const resultado = await llamarApi<{ herramientas?: unknown[] }>("/api/mcp/herramientas");
-  return transformar(resultado, (datos) =>
-    Array.isArray(datos.herramientas)
-      ? datos.herramientas
-          .filter(
-            (item): item is Record<string, unknown> =>
-              Boolean(item) && typeof item === "object"
-          )
-          .map((item) => ({
-            nombre: typeof item.nombre === "string" ? item.nombre : "herramienta",
-            descripcion: texto(item.descripcion),
-          }))
-      : []
-  );
-}
-
 export function exportarKitWeb(
   rutaDestino: string
 ): Promise<ResultadoApi<RespuestaExportarKitWeb>> {
@@ -562,23 +527,6 @@ export function validarCarpetaSistema(
   return enviarJson<ResultadoValidarCarpeta>("/api/sistema/validar-carpeta", {
     ruta: ruta.trim(),
   });
-}
-
-export async function listarMotoresMcp(): Promise<ResultadoApi<MotorMcp[]>> {
-  const res = await llamarApi<{ motores: MotorMcp[] }>("/api/mcp/motores");
-  return transformar(res, (crudo) => (Array.isArray(crudo.motores) ? crudo.motores : []));
-}
-
-export async function actualizarMotorMcp(
-  motorId: string,
-  activo: boolean
-): Promise<ResultadoApi<MotorMcp>> {
-  const res = await enviarJson<{ motor: MotorMcp }>(
-    `/api/mcp/motores/${encodeURIComponent(motorId)}`,
-    { activo },
-    "PATCH"
-  );
-  return transformar(res, (crudo) => crudo.motor);
 }
 
 export async function obtenerArchivosDocumentacion(): Promise<ResultadoApi<ArchivoDocumentacion[]>> {
