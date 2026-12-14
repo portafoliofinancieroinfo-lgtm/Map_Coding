@@ -35,7 +35,7 @@ python -m venv .venv
 cd Ui && npm ci
 ```
 
-- **Desarrollo**: `Arrancar.bat` (levanta `python -m Api.servidor` en `8765` y Vite en `5173` con proxy `/api`).
+- **Desarrollo**: `Scripts\Arrancar.bat` (levanta `python -m Api.servidor` en `8765` y Vite en `5173` con proxy `/api`).
 - **Manual**:
   ```
   .venv\Scripts\python.exe -m Api.servidor

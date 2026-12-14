@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 if not exist ".venv\Scripts\python.exe" (
     echo Creando entorno virtual .venv...
@@ -28,7 +28,7 @@ if exist "Ui\package.json" if not exist "Ui\node_modules" (
 
 if exist "Ui\package.json" (
     echo Iniciando Frontend Vite en Ui\ ...
-    start "Map_Coding_Ui" cmd /k "cd /d "%~dp0Ui" && npm.cmd run dev"
+    start "Map_Coding_Ui" cmd /k "cd /d "%~dp0..\Ui" && npm.cmd run dev"
 ) else (
     echo Aviso: No se encontro Ui\package.json. Solo se inicio el backend.
 )
