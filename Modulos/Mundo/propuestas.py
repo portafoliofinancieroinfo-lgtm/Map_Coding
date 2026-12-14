@@ -6,6 +6,7 @@ import sqlite3
 from typing import Any
 
 from Backend import base_datos
+from Backend.propuestas import normalizar_estado_propuesta, normalizar_propuesta_visual
 from Modulos.Mundo.saneado import (
     contiene_secreto,
     limpiar_texto_invisible,
@@ -15,16 +16,19 @@ from Modulos.Mundo.saneado import (
 
 
 def _fila_a_dict(fila: sqlite3.Row) -> dict[str, Any]:
-    return {
-        "id": fila["id"],
-        "proyecto_ruta": fila["proyecto_ruta"],
-        "titulo": fila["titulo"],
-        "resumen": fila["resumen"],
-        "html_saneado": fila["html_saneado"],
-        "estado": fila["estado"],
-        "creado_en": fila["creado_en"],
-        "actualizado_en": fila["actualizado_en"],
-    }
+    return normalizar_propuesta_visual(
+        propuesta_id=fila["id"],
+        titulo=fila["titulo"],
+        resumen=fila["resumen"],
+        html=fila["html_saneado"],
+        estado=fila["estado"],
+        extras={
+            "proyecto_ruta": fila["proyecto_ruta"],
+            "html_saneado": fila["html_saneado"],
+            "creado_en": fila["creado_en"],
+            "actualizado_en": fila["actualizado_en"],
+        },
+    )
 
 
 def guardar_propuesta(
@@ -44,7 +48,7 @@ def guardar_propuesta(
 
     resumen_limpio = sanear_html_o_markdown(resumen, max_bytes=32768)
     html_limpio = sanear_html_o_markdown(html, max_bytes=204800, bloquear_remotos=True)
-    estado_limpio = limpiar_texto_invisible(estado).strip().lower() or "borrador"
+    estado_limpio = normalizar_estado_propuesta(limpiar_texto_invisible(estado))
 
     with base_datos.obtener_conexion() as conn:
         cur = conn.execute(

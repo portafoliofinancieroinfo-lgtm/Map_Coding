@@ -5,10 +5,11 @@ import re
 from pathlib import Path
 from typing import Any
 
+from Backend.recorrido import IGNORADAS_PROYECTO, escanear_arbol_proyecto, leer_texto_seguro
 from Backend.rutas import RAIZ
 from Modulos.Codigo import cartografia
 
-IGNORADAS = {".git", ".venv", "node_modules", "__pycache__", "dist", ".pytest_cache", "build"}
+IGNORADAS = IGNORADAS_PROYECTO
 PROHIBIDAS = {"utils", "helpers", "common", "misc"}
 MAX_ARCHIVOS = 4000
 CLAVE = (
@@ -19,32 +20,11 @@ CLAVE = (
 
 def _escanear(raiz: Path) -> tuple[list[str], list[str]]:
     """Devuelve (archivos relativos, carpetas relativas) ignorando directorios pesados."""
-    archivos: list[str] = []
-    carpetas: list[str] = []
-    pendientes = [raiz]
-    while pendientes and len(archivos) < MAX_ARCHIVOS:
-        actual = pendientes.pop()
-        try:
-            entradas = sorted(actual.iterdir())
-        except OSError:
-            continue
-        for entrada in entradas:
-            if entrada.name in IGNORADAS:
-                continue
-            rel = entrada.relative_to(raiz).as_posix()
-            if entrada.is_dir():
-                carpetas.append(rel)
-                pendientes.append(entrada)
-            else:
-                archivos.append(rel)
-    return archivos, carpetas
+    return escanear_arbol_proyecto(raiz, ignoradas=IGNORADAS, max_archivos=MAX_ARCHIVOS)
 
 
 def _leer(raiz: Path, rel: str) -> str:
-    try:
-        return (raiz / rel).read_text(encoding="utf-8", errors="replace")[:20000]
-    except OSError:
-        return ""
+    return leer_texto_seguro(raiz / rel, max_chars=20000)
 
 
 def _detectar_stack(raiz: Path, archivos: list[str]) -> list[str]:

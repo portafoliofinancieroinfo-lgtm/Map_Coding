@@ -1,7 +1,10 @@
 """Cartografia estructural Front <-> API <-> Back <-> SQL de proyectos."""
 
+import ast
+from collections import deque
 import hashlib
 import json
+import posixpath
 import re
 import sqlite3
 from pathlib import Path
@@ -464,3 +467,257 @@ def generar_mapa_proyecto(
     }
     _guardar_cache_mapa(ruta_clave, hash_proyecto, mapa_base)
     return _aplicar_filtro(mapa_base, filtro)
+
+
+def _resolver_import_python(raiz: Path, rel_actual: str, modulo: str, nivel: int) -> str | None:
+    """Resuelve un import Python a una ruta relativa existente dentro del proyecto."""
+    partes_actual = Path(rel_actual).with_suffix("").parts
+    if nivel > 0:
+        base_partes = list(partes_actual[: max(0, len(partes_actual) - nivel)])
+        if modulo:
+            base_partes.extend(modulo.split("."))
+        candidatos = [base_partes]
+    else:
+        partes_mod = [p for p in modulo.split(".") if p]
+        if not partes_mod:
+            return None
+        candidatos = [partes_mod]
+
+    for partes in candidatos:
+        ruta_py = raiz.joinpath(*partes).with_suffix(".py")
+        if ruta_py.is_file():
+            return ruta_py.relative_to(raiz).as_posix()
+        ruta_init = raiz.joinpath(*partes, "__init__.py")
+        if ruta_init.is_file():
+            return ruta_init.relative_to(raiz).as_posix()
+    return None
+
+
+def _extraer_imports_python_locales(raiz: Path, rel: str, texto: str) -> list[str]:
+    """Extrae rutas relativas de modulos Python locales importados por un archivo."""
+    try:
+        arbol = ast.parse(texto, filename=rel)
+    except SyntaxError:
+        return []
+    destinos: set[str] = set()
+    for nodo in ast.walk(arbol):
+        if isinstance(nodo, ast.Import):
+            for alias in nodo.names:
+                resuelto = _resolver_import_python(raiz, rel, alias.name, 0)
+                if resuelto and resuelto != rel:
+                    destinos.add(resuelto)
+        elif isinstance(nodo, ast.ImportFrom):
+            mod = nodo.module or ""
+            resuelto = _resolver_import_python(raiz, rel, mod, nodo.level)
+            if resuelto and resuelto != rel:
+                destinos.add(resuelto)
+            for alias in nodo.names:
+                sub = f"{mod}.{alias.name}" if mod else alias.name
+                resuelto_sub = _resolver_import_python(raiz, rel, sub, nodo.level)
+                if resuelto_sub and resuelto_sub != rel:
+                    destinos.add(resuelto_sub)
+    return sorted(destinos)
+
+
+def _resolver_import_front(raiz: Path, rel_actual: str, spec: str) -> str | None:
+    """Resuelve un import JS/TS relativo a una ruta existente en el proyecto."""
+    if not spec.startswith("."):
+        return None
+    base_dir = posixpath.dirname(rel_actual)
+    objetivo = posixpath.normpath(posixpath.join(base_dir, spec))
+    for ext in ("", ".ts", ".tsx", ".js", ".jsx", "/index.ts", "/index.tsx", "/index.js", "/index.jsx"):
+        cand = objetivo + ext
+        if (raiz / cand).is_file():
+            return cand
+    return None
+
+
+def _calcular_impacto_desde_objetivo(
+    archivo_objetivo: str,
+    nodos: list[dict[str, Any]],
+    aristas: list[dict[str, Any]],
+) -> tuple[str, list[str], list[str], list[str]]:
+    """Calcula archivos, rutas API y nodos impactados si cambia archivo_objetivo."""
+    objetivo_norm = archivo_objetivo.strip().replace("\\", "/").lstrip("./")
+    if not objetivo_norm:
+        return "", [], [], []
+
+    nodos_por_id = {n["id"]: n for n in nodos}
+    semillas = [
+        n["id"]
+        for n in nodos
+        if n.get("archivo") == objetivo_norm
+        or (n.get("archivo") and n["archivo"].endswith(f"/{objetivo_norm}"))
+    ]
+    if not semillas:
+        return objetivo_norm, [], [], []
+
+    # Propagacion inversa (quien depende de mi) + rutas API servidas por el archivo
+    padres: dict[str, list[str]] = {}
+    hijos_api: dict[str, list[str]] = {}
+    for arista in aristas:
+        padres.setdefault(arista["destino"], []).append(arista["origen"])
+        if nodos_por_id.get(arista["destino"], {}).get("tipo") == "api":
+            hijos_api.setdefault(arista["origen"], []).append(arista["destino"])
+        if nodos_por_id.get(arista["origen"], {}).get("tipo") == "api":
+            padres.setdefault(arista["origen"], []).append(arista["destino"])
+
+    visitados: set[str] = set(semillas)
+    cola: deque[str] = deque(semillas)
+    while cola:
+        actual = cola.popleft()
+        for vecino in padres.get(actual, []) + hijos_api.get(actual, []):
+            if vecino not in visitados:
+                visitados.add(vecino)
+                cola.append(vecino)
+
+    archivos_semilla = {nodos_por_id[s].get("archivo") for s in semillas if nodos_por_id[s].get("archivo")}
+    impactados = sorted({
+        nodos_por_id[nid]["archivo"]
+        for nid in visitados
+        if nid in nodos_por_id
+        and nodos_por_id[nid].get("archivo")
+        and nodos_por_id[nid]["archivo"] not in archivos_semilla
+    })
+    rutas_impactadas = sorted({
+        nodos_por_id[nid]["etiqueta"]
+        for nid in visitados
+        if nid in nodos_por_id and nodos_por_id[nid].get("tipo") == "api"
+    })
+    nodos_impactados = sorted(visitados - set(semillas))
+    objetivo_resuelto = next(iter(archivos_semilla), objetivo_norm)
+    return objetivo_resuelto, impactados, rutas_impactadas, nodos_impactados
+
+
+def construir_grafo_impacto(
+    ruta_proyecto: str | None = None,
+    archivo_objetivo: str = "",
+) -> dict[str, Any]:
+    """Construye grafo de dependencias (front, api, modulo, sql) y calcula impacto de un archivo."""
+    raiz = Path(ruta_proyecto).expanduser() if (ruta_proyecto or "").strip() else rutas.RAIZ
+    if not raiz.exists() or not raiz.is_dir():
+        raise ValueError(f"La ruta del proyecto no existe o no es un directorio: {raiz}")
+    raiz = raiz.resolve()
+
+    mapa = generar_mapa_proyecto(ruta_app=str(raiz), forzar=True)
+    archivos = _escanear_archivos_relevantes(raiz)
+
+    nodos_map: dict[str, dict[str, Any]] = {}
+    aristas_set: set[tuple[str, str, str]] = set()
+
+    def agregar_nodo(nid: str, tipo: str, etiqueta: str, archivo: str = "") -> None:
+        if nid not in nodos_map:
+            nodo: dict[str, Any] = {"id": nid, "tipo": tipo, "etiqueta": etiqueta}
+            if archivo:
+                nodo["archivo"] = archivo
+            nodos_map[nid] = nodo
+
+    def agregar_arista(origen: str, destino: str, tipo: str) -> None:
+        if origen != destino:
+            aristas_set.add((origen, destino, tipo))
+
+    # 1. Nodos Front y llamadas API
+    for item in mapa.get("front") or []:
+        rel = item["archivo"]
+        nid_front = f"front:{rel}"
+        agregar_nodo(nid_front, "front", rel, rel)
+        for llamada in item.get("llamadas_api") or []:
+            ruta_norm = _normalizar_ruta_api(llamada)
+            nid_api = f"api:{ruta_norm}"
+            agregar_nodo(nid_api, "api", ruta_norm)
+            agregar_arista(nid_front, nid_api, "llama")
+        for imp in item.get("imports") or []:
+            destino_rel = _resolver_import_front(raiz, rel, imp)
+            if destino_rel:
+                nid_dest = f"front:{destino_rel}"
+                agregar_nodo(nid_dest, "front", destino_rel, destino_rel)
+                agregar_arista(nid_front, nid_dest, "importa")
+
+    # 2. Nodos API -> Modulo backend
+    for ep in mapa.get("endpoints_back") or []:
+        ruta_norm = _normalizar_ruta_api(ep["ruta"])
+        nid_api = f"api:{ruta_norm}"
+        agregar_nodo(nid_api, "api", ruta_norm)
+        rel_back = ep["archivo"]
+        nid_mod = f"modulo:{rel_back}"
+        agregar_nodo(nid_mod, "modulo", rel_back, rel_back)
+        agregar_arista(nid_api, nid_mod, "llama")
+
+    # 3. Nodos SQL
+    tablas_sql: dict[str, str] = {}
+    for sq in mapa.get("esquemas_sql") or []:
+        tabla = str(sq["tabla"]).strip()
+        rel_sql = sq["archivo"]
+        tablas_sql[tabla.lower()] = tabla
+        nid_sql = f"sql:{tabla}"
+        agregar_nodo(nid_sql, "sql", tabla, rel_sql)
+
+    # 4. Imports Python y consultas SQL en modulos
+    re_sql_ref = (
+        re.compile(
+            r"\b(?:FROM|INTO|UPDATE|JOIN|TABLE)\s+([a-zA-Z_][a-zA-Z0-9_]*)\b",
+            re.IGNORECASE,
+        )
+        if tablas_sql
+        else None
+    )
+    for rel, ruta_abs, _ in archivos:
+        ext = ruta_abs.suffix.lower()
+        if ext not in {".py", ".go", ".js", ".ts"}:
+            continue
+        try:
+            texto = ruta_abs.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+
+        nid_mod = f"modulo:{rel}"
+        if ext == ".py":
+            agregar_nodo(nid_mod, "modulo", rel, rel)
+            for dest in _extraer_imports_python_locales(raiz, rel, texto):
+                nid_dest = f"modulo:{dest}"
+                agregar_nodo(nid_dest, "modulo", dest, dest)
+                agregar_arista(nid_mod, nid_dest, "importa")
+
+        if re_sql_ref is not None and (nid_mod in nodos_map or ext in {".py", ".go"}):
+            for match in re_sql_ref.finditer(texto):
+                tabla_hit = tablas_sql.get(match.group(1).lower())
+                if tabla_hit:
+                    agregar_nodo(nid_mod, "modulo", rel, rel)
+                    agregar_arista(nid_mod, f"sql:{tabla_hit}", "consulta")
+
+    nodos = sorted(nodos_map.values(), key=lambda n: n["id"])
+    aristas = [
+        {"origen": o, "destino": d, "tipo": t}
+        for o, d, t in sorted(aristas_set)
+    ]
+
+    objetivo_resuelto, impactados, rutas_impactadas, nodos_impactados = _calcular_impacto_desde_objetivo(
+        archivo_objetivo=archivo_objetivo,
+        nodos=nodos,
+        aristas=aristas,
+    )
+
+    por_tipo_nodo: dict[str, int] = {}
+    for n in nodos:
+        por_tipo_nodo[n["tipo"]] = por_tipo_nodo.get(n["tipo"], 0) + 1
+    por_tipo_arista: dict[str, int] = {}
+    for a in aristas:
+        por_tipo_arista[a["tipo"]] = por_tipo_arista.get(a["tipo"], 0) + 1
+
+    return {
+        "ok": True,
+        "ruta_app": str(raiz),
+        "archivo_objetivo": objetivo_resuelto,
+        "resumen": {
+            "total_nodos": len(nodos),
+            "total_aristas": len(aristas),
+            "por_tipo_nodo": por_tipo_nodo,
+            "por_tipo_arista": por_tipo_arista,
+            "total_impactados": len(impactados),
+        },
+        "nodos": nodos,
+        "aristas": aristas,
+        "impactados": impactados,
+        "rutas_impactadas": rutas_impactadas,
+        "nodos_impactados": nodos_impactados,
+    }

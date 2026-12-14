@@ -22,7 +22,7 @@ from Modulos.Auditoria import (
     perfil_pisa,
     propuestas_perfil,
 )
-from Modulos.Codigo import explorador
+from Modulos.Codigo import experimentos, explorador
 from Modulos.Mundo import (
     conservacion,
     decisiones,
@@ -101,6 +101,13 @@ def _cmd_codigo_mapa(args: argparse.Namespace) -> dict[str, Any]:
     )
 
 
+def _cmd_codigo_impacto(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.grafo_impacto_codigo_endpoint(
+        ruta_app=args.ruta_app,
+        archivo_objetivo=args.archivo,
+    )
+
+
 def _cmd_codigo_generar(args: argparse.Namespace) -> dict[str, Any]:
     return rutas_auditoria.generar_app_codigo(
         {
@@ -137,6 +144,46 @@ def _cmd_codigo_bd(_args: argparse.Namespace) -> dict[str, Any]:
 
 def _cmd_codigo_entorno(_args: argparse.Namespace) -> dict[str, Any]:
     return rutas_auditoria.estado_entorno_backend()
+
+
+# ---------------------------------------------------------------------------
+# Subgrupo: experimento
+# ---------------------------------------------------------------------------
+
+
+def _cmd_experimento_crear(args: argparse.Namespace) -> dict[str, Any]:
+    return experimentos.crear_experimento(
+        ruta_proyecto=args.ruta_app or None,
+        nombre=args.nombre,
+        descripcion=args.descripcion,
+    )
+
+
+def _cmd_experimento_listar(args: argparse.Namespace) -> dict[str, Any]:
+    return experimentos.listar_experimentos(ruta_proyecto=args.ruta_app or None)
+
+
+def _cmd_experimento_verificar(args: argparse.Namespace) -> dict[str, Any]:
+    return experimentos.verificar_experimento(
+        ruta_proyecto=args.ruta_app or None,
+        slug=args.slug,
+        comandos=args.comando or None,
+    )
+
+
+def _cmd_experimento_promover(args: argparse.Namespace) -> dict[str, Any]:
+    return experimentos.promover_experimento(
+        ruta_proyecto=args.ruta_app or None,
+        slug=args.slug,
+        forzar=args.forzar,
+    )
+
+
+def _cmd_experimento_revertir(args: argparse.Namespace) -> dict[str, Any]:
+    return experimentos.revertir_experimento(
+        ruta_proyecto=args.ruta_app or None,
+        slug=args.slug,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -423,6 +470,11 @@ def _registrar_subgrupo_codigo(sub: argparse._SubParsersAction, padre_json: argp
     p_mapa.add_argument("--forzar", action="store_true", default=False, help="Recalcula ignorando cache.")
     p_mapa.set_defaults(func=_cmd_codigo_mapa)
 
+    p_imp = sub_cod.add_parser("impacto", parents=[padre_json], help="Grafo de dependencias e impacto por archivo.")
+    p_imp.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_imp.add_argument("--archivo", default="", help="Archivo objetivo relativo para calcular impacto.")
+    p_imp.set_defaults(func=_cmd_codigo_impacto)
+
     p_gen = sub_cod.add_parser("generar", parents=[padre_json], help="Genera una app estructurada.")
     p_gen.add_argument("--nombre", required=True, help="Nombre de la app.")
     p_gen.add_argument("--ruta-destino", required=True, help="Carpeta destino.")
@@ -628,6 +680,38 @@ def _registrar_subgrupo_mundo(sub: argparse._SubParsersAction, padre_json: argpa
     p_cv.set_defaults(func=_cmd_mundo_conservar_verificar)
 
 
+def _registrar_subgrupo_experimento(sub: argparse._SubParsersAction, padre_json: argparse.ArgumentParser) -> None:
+    p_exp = sub.add_parser("experimento", parents=[padre_json], help="Sandbox de experimentos, verificacion y rollback.")
+    sub_exp = p_exp.add_subparsers(dest="accion", required=True)
+
+    p_ec = sub_exp.add_parser("crear", parents=[padre_json], help="Crea un sandbox aislado (git worktree o snapshot).")
+    p_ec.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_ec.add_argument("--nombre", required=True, help="Nombre o slug del experimento.")
+    p_ec.add_argument("--descripcion", default="", help="Descripcion opcional.")
+    p_ec.set_defaults(func=_cmd_experimento_crear)
+
+    p_el = sub_exp.add_parser("listar", parents=[padre_json], help="Lista experimentos del proyecto.")
+    p_el.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_el.set_defaults(func=_cmd_experimento_listar)
+
+    p_ev = sub_exp.add_parser("verificar", parents=[padre_json], help="Ejecuta checks dentro del sandbox.")
+    p_ev.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_ev.add_argument("--slug", required=True, help="Slug del experimento.")
+    p_ev.add_argument("--comando", action="append", default=[], help="Comando de verificacion (repetible).")
+    p_ev.set_defaults(func=_cmd_experimento_verificar)
+
+    p_ep = sub_exp.add_parser("promover", parents=[padre_json], help="Aplica los cambios del experimento al proyecto.")
+    p_ep.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_ep.add_argument("--slug", required=True, help="Slug del experimento.")
+    p_ep.add_argument("--forzar", action="store_true", default=False, help="Promueve aun con checks fallidos.")
+    p_ep.set_defaults(func=_cmd_experimento_promover)
+
+    p_er = sub_exp.add_parser("revertir", parents=[padre_json], help="Limpia y revierte el sandbox del experimento.")
+    p_er.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_er.add_argument("--slug", required=True, help="Slug del experimento.")
+    p_er.set_defaults(func=_cmd_experimento_revertir)
+
+
 def _crear_parser() -> argparse.ArgumentParser:
     padre_json = argparse.ArgumentParser(add_help=False)
     padre_json.add_argument(
@@ -656,6 +740,7 @@ def _crear_parser() -> argparse.ArgumentParser:
     _registrar_subgrupo_auditoria(sub, padre_json)
     _registrar_subgrupo_mapa(sub, padre_json)
     _registrar_subgrupo_mundo(sub, padre_json)
+    _registrar_subgrupo_experimento(sub, padre_json)
     return parser
 
 

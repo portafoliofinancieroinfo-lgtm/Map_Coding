@@ -7,10 +7,9 @@ import re
 from pathlib import Path
 from typing import Any
 
-IGNORADAS = {
-    ".git", ".venv", "venv", "node_modules", "__pycache__", "dist", "build", ".pytest_cache",
-    ".ruff_cache", ".mypy_cache", ".next", ".turbo", "coverage", "htmlcov", ".idea", ".vscode",
-}
+from Backend.recorrido import IGNORADAS_PROYECTO, leer_texto_seguro
+
+IGNORADAS = IGNORADAS_PROYECTO
 TOPE_ARCHIVOS = 40_000
 UMBRAL_CARPETA_NUMEROSA = 500
 UMBRAL_CARPETA_PESADA = 50 * 1024 * 1024
@@ -105,7 +104,7 @@ def _huerfanas(raiz: Path, candidatas: list[str]) -> list[str]:
             try:
                 if ruta.stat().st_size > TOPE_TEXTO_BYTES:
                     continue
-                textos.append((propia, ruta.read_text(encoding="utf-8", errors="ignore").lower()))
+                textos.append((propia, leer_texto_seguro(ruta).lower()))
             except OSError:
                 continue
         if len(textos) >= TOPE_ARCHIVOS_TEXTO:

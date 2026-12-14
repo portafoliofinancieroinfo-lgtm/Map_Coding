@@ -9,6 +9,7 @@ from typing import Any
 
 from Backend import colores as backend_colores
 from Backend.colores import _hex_a_rgb, calcular_contraste_wcag
+from Backend.propuestas import normalizar_propuesta_visual
 from Backend import rutas
 from Backend.formatos import DIMENSIONES_FORMATO
 from Modulos.Referentes.ingestor import CONTEXTOS_APP, normalizar_contexto_app
@@ -473,12 +474,19 @@ def proponer_frontends_interactivos(
             tipografia=tipo,
             pantallas=pantallas_base,
         )
-        propuestas.append({
-            **esp,
-            "tipografia": dict(tipo),
-            "pantallas": pantallas_base,
-            "html_preview": html_preview,
-        })
+        propuestas.append(
+            normalizar_propuesta_visual(
+                propuesta_id=esp["id"],
+                titulo=esp["nombre"],
+                resumen=esp["descripcion"],
+                html=html_preview,
+                estado="borrador",
+                tema=esp["tema"],
+                paleta=esp["paleta"],
+                tipografia=tipo,
+                pantallas=pantallas_base,
+            )
+        )
 
     return {
         "contexto_app": ctx,

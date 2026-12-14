@@ -27,8 +27,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, quote, urlparse
 
+from Backend.recorrido import IGNORADAS_PROYECTO, validar_url_local
+
 COMPONENTES = (".jsx", ".tsx", ".vue", ".svelte", ".html")
-OMITIR = {"node_modules", "dist", "build", "out", "vendor", "__pycache__", "venv", "env", "site-packages"}
+OMITIR = {d.lower() for d in IGNORADAS_PROYECTO} | {"out", "vendor", "env", "site-packages"}
 
 
 class Fallo(Exception):
@@ -84,10 +86,10 @@ def leer_config(mapa):
         c.setdefault("ignorar", [])
         c.setdefault("url_app", None)
         url_app = c["url_app"]
-        url_valida = url_app is None or (
-            isinstance(url_app, str)
-            and re.match(r"^http://(127\.0\.0\.1|localhost)(:\d+)?/?$", url_app.strip(), re.I) is not None
-        )
+        try:
+            url_valida = url_app is None or (isinstance(url_app, str) and validar_url_local(url_app) is not None)
+        except ValueError:
+            url_valida = False
         valido = (isinstance(c["proyecto"], str) and isinstance(c["raiz"], str)
                   and not re.match(r"[\\/]|[A-Za-z]:", c["raiz"]) and (c["tokens"] is None or textos(c["tokens"]))
                   and textos(c["ignorar"]) and url_valida)
