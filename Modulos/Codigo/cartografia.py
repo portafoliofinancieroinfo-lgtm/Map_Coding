@@ -61,6 +61,10 @@ _RE_GO_TABLA_METODO = re.compile(r"""["'](GET|POST|PUT|PATCH|DELETE)["']""")
 _RE_GO_TABLA_FN = re.compile(r"""\bFn:\s*([\w.]+)|,\s*([A-Za-z_][\w.]*)\s*\}""")
 # Front que llama por nombre: api("nombre") / api<T>("nombre")  ->  /api/nombre
 _RE_LLAMADA_NOMBRE = re.compile(r"""\bapi\w*\s*(?:<[^>()]*>)?\s*\(\s*['"]([\w-]+)['"]""")
+# Despacho Go por nombre: if nombre == "ruta" && r.Method == http.MethodPost
+_RE_GO_NOMBRE_IF = re.compile(r"""\bnombre\s*==\s*['"]([A-Za-z_]\w*)['"]""")
+_RE_GO_TRIM_API = re.compile(r"""TrimPrefix\([^,]+,\s*['"]((?:/[a-zA-Z0-9_-]+)?/api/)['"]\)""")
+_RE_GO_CASE = re.compile(r"""^\s*case\s+['"]([a-zA-Z0-9_/-]+)['"]\s*:""")
 
 _RE_CREATE_TABLE = re.compile(
     r"""CREATE\s+(?:TEMP(?:ORARY)?\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?["`\[]?([a-zA-Z0-9_.]+)["`\]]?""",
@@ -119,9 +123,9 @@ def _analizar_front(rel: str, texto: str) -> dict[str, Any]:
     imports = sorted(set(_RE_IMPORT_JS.findall(texto)))
     llamadas_raw = _RE_LLAMADA_API.findall(texto)
     llamadas = {
-        _normalizar_ruta_api(ruta)
+        _normalizar_ruta_api(ruta.rstrip(")."))
         for ruta in llamadas_raw
-        if ruta.startswith("/api/") and "..." not in ruta
+        if ruta.startswith("/api/") and "..." not in ruta and not ruta.endswith((")", "."))
     }
     llamadas |= {"/api/" + nombre for nombre in _RE_LLAMADA_NOMBRE.findall(texto)}
     llamadas = sorted(llamadas)
@@ -185,6 +189,7 @@ def _analizar_python_back(rel: str, lineas: list[str]) -> list[dict[str, Any]]:
 def _analizar_go_back(rel: str, lineas: list[str]) -> list[dict[str, Any]]:
     """Detecta handlers HTTP en archivos Go (net/http, chi, gorilla/mux)."""
     endpoints: list[dict[str, Any]] = []
+    usa_switch_api = any(_RE_GO_TRIM_API.search(linea) for linea in lineas)
     for idx, linea in enumerate(lineas):
         m_tabla = _RE_GO_TABLA.match(linea)
         metodo_tabla = m_tabla and _RE_GO_TABLA_METODO.search(m_tabla.group(2).split("//")[0])
@@ -201,14 +206,39 @@ def _analizar_go_back(rel: str, lineas: list[str]) -> list[dict[str, Any]]:
             continue
         m_handle = _RE_GO_HANDLEFUNC.search(linea)
         if m_handle:
+            ruta_h = m_handle.group(1)
+            if "/api/" in ruta_h and not ruta_h.startswith("/api/"):
+                ruta_h = ruta_h[ruta_h.index("/api/"):]
             endpoints.append({
                 "archivo": rel,
                 "linea": idx + 1,
                 "metodo": "ANY",
-                "ruta": m_handle.group(1),
+                "ruta": ruta_h,
                 "funcion": m_handle.group(2) or "anonima",
             })
             continue
+        m_nombre_if = _RE_GO_NOMBRE_IF.search(linea)
+        if m_nombre_if:
+            m_met = _RE_GO_TABLA_METODO.search(linea.upper())
+            endpoints.append({
+                "archivo": rel,
+                "linea": idx + 1,
+                "metodo": m_met.group(1) if m_met else "ANY",
+                "ruta": "/api/" + m_nombre_if.group(1),
+                "funcion": m_nombre_if.group(1),
+            })
+            continue
+        if usa_switch_api:
+            m_case = _RE_GO_CASE.match(linea)
+            if m_case:
+                endpoints.append({
+                    "archivo": rel,
+                    "linea": idx + 1,
+                    "metodo": "ANY",
+                    "ruta": "/api/" + m_case.group(1),
+                    "funcion": m_case.group(1),
+                })
+                continue
         m_router = _RE_GO_ROUTER.search(linea)
         if m_router:
             endpoints.append({
