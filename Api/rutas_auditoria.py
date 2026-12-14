@@ -21,6 +21,7 @@ from Modulos.Codigo import (
     explorador,
     generador,
     inspector_app,
+    limpiador_api,
     propositor_documentacion,
     referentes_arquitectura,
 )
@@ -258,6 +259,13 @@ def grafo_documental_codigo_endpoint(ruta_app: str = "") -> dict[str, Any]:
     )
 
 
+def limpiar_api_codigo_endpoint(ruta_app: str = "") -> dict[str, Any]:
+    """Analiza APIs internas, SDKs instalados, variables de entorno y URLs externas."""
+    return limpiador_api.analizar_limpieza_api(
+        ruta_proyecto=(ruta_app or "").strip() or None,
+    )
+
+
 def explorar_proyecto_codigo(datos: dict[str, Any] | None = None) -> dict[str, Any]:
     """Lista carpetas y archivos de un proyecto para inspeccion en solo lectura."""
     entrada = validacion.validar_explorar_proyecto_entrada(datos)
@@ -385,6 +393,7 @@ def registrar_rutas(enrutador: Enrutador) -> None:
     enrutador.ruta("POST", "/api/codigo/mapa")(generar_mapa_codigo)
     enrutador.ruta("GET", "/api/codigo/grafo-impacto")(grafo_impacto_codigo_endpoint)
     enrutador.ruta("GET", "/api/codigo/grafo-documental")(grafo_documental_codigo_endpoint)
+    enrutador.ruta("GET", "/api/codigo/limpiar-api")(limpiar_api_codigo_endpoint)
     enrutador.ruta("POST", "/api/codigo/explorar")(explorar_proyecto_codigo)
     enrutador.ruta("POST", "/api/codigo/leer-archivo")(leer_archivo_codigo)
     enrutador.ruta("POST", "/api/sistema/elegir-carpeta")(elegir_carpeta_sistema)

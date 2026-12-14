@@ -26,6 +26,7 @@ import type {
   RespuestaGrafoImpacto,
   RespuestaGuardarPiezaCatalogoVivo,
   RespuestaLeerArchivo,
+  RespuestaLimpiarApi,
   RespuestaMapaProyecto,
   RespuestaOptimizarBd,
   RespuestaProponerFrontends,
@@ -824,4 +825,13 @@ export function optimizarBaseDatosBackend(
     ruta_bd: rutaBd.trim(),
     aplicar,
   });
+}
+
+export function analizarLimpiezaApiBackend(
+  rutaApp?: string
+): Promise<ResultadoApi<RespuestaLimpiarApi>> {
+  const consulta = rutaApp?.trim()
+    ? `?ruta_app=${encodeURIComponent(rutaApp.trim())}`
+    : "";
+  return llamarApi<RespuestaLimpiarApi>(`/api/codigo/limpiar-api${consulta}`);
 }

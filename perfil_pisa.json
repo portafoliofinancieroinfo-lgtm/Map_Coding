@@ -3,9 +3,9 @@
   "estado": "aprobado",
   "generado_en": "2026-12-14",
   "fuentes": {
-    "AGENTS.md": "sha256:196064342aef70dd2aa31671755841b7e50aa8619b7f6328331ff8ce7e156c64",
+    "AGENTS.md": "sha256:4f61adcf462c499a7bec1e891a28bee2a21208df08bcab6804cf439ac49542db",
     "README.md": "sha256:04e92b7cff4fb2b3a041f0dfc0bd007e98da674ebe4e46d105f5be5f36efb6ad",
-    "Documentacion/1_PROGRAMA.md": "sha256:802d82b98828ae857db3763f59619a6bbc72e89ab4e73434cfe5dcd63926de1f"
+    "Documentacion/1_PROGRAMA.md": "sha256:153e70a764d42c0ec1ac9a866b0e43baf1070464658c493611314bbbf9ae2b4a"
   },
   "lineas_base": {
     "estilos_inline": 458

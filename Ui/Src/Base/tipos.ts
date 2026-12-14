@@ -1210,3 +1210,125 @@ export interface RespuestaOptimizarBd {
   acciones_ejecutadas: string[];
   resumen: string;
 }
+
+export interface OcurrenciaRutaDuplicadaApi {
+  archivo: string;
+  linea: number;
+  ruta: string;
+  funcion: string;
+  ubicacion: string;
+}
+
+export interface RutaDuplicadaApi {
+  metodo: string;
+  ruta_normalizada: string;
+  cantidad: number;
+  ocurrencias: OcurrenciaRutaDuplicadaApi[];
+  motivo: string;
+}
+
+export interface EndpointHuerfanoApi {
+  ruta: string;
+  metodos: string[];
+  cobertura_interna: boolean;
+  tipo_huerfano: "cli_o_interno" | "posible_muerto" | string;
+  referencias_internas: string[];
+  endpoints: Array<{
+    archivo: string;
+    linea: number;
+    metodo: string;
+    funcion: string;
+    ubicacion: string;
+  }>;
+  motivo: string;
+}
+
+export interface LlamadaRotaApi {
+  ruta: string;
+  archivos_front: string[];
+  ubicaciones: string[];
+  motivo: string;
+}
+
+export interface RutaLegacyApi {
+  metodo: string;
+  ruta: string;
+  archivo: string;
+  linea: number;
+  ubicacion: string;
+  funcion: string;
+  motivo: string;
+}
+
+export interface SdkApiDetectado {
+  paquete: string;
+  ecosistema: "python" | "node" | string;
+  categoria: string;
+  fuente_manifiesto: string;
+  ubicacion: string;
+  archivos_uso?: string[];
+  total_usos?: number;
+  comando_desinstalar?: string;
+  motivo?: string;
+}
+
+export interface VariableApiDetectada {
+  variable: string;
+  archivo: string;
+  linea: number;
+  ubicacion: string;
+  archivos_uso: string[];
+  total_usos: number;
+  motivo?: string;
+}
+
+export interface ApiExternaDispersa {
+  dominio: string;
+  total_archivos: number;
+  total_ocurrencias: number;
+  archivos: string[];
+  ubicaciones: string[];
+  motivo: string;
+}
+
+export interface AccionPlanLimpiezaApi {
+  id: string;
+  tipo: string;
+  prioridad: "alta" | "media" | "baja" | string;
+  titulo: string;
+  ubicacion: string;
+  accion_sugerida: string;
+  segura: boolean;
+}
+
+export interface RespuestaLimpiarApi {
+  ok: boolean;
+  ruta_proyecto: string;
+  puntaje_limpieza_api: number;
+  resumen: {
+    total_endpoints_back: number;
+    total_rutas_duplicadas: number;
+    total_endpoints_huerfanos: number;
+    total_huerfanos_muertos: number;
+    total_huerfanos_cli_interno: number;
+    total_llamadas_rotas: number;
+    total_rutas_legacy: number;
+    total_sdks_en_uso: number;
+    total_sdks_sin_uso: number;
+    total_variables_api_en_uso: number;
+    total_variables_api_sin_uso: number;
+    total_apis_externas_dispersas: number;
+    total_acciones_plan: number;
+  };
+  rutas_duplicadas: RutaDuplicadaApi[];
+  endpoints_huerfanos: EndpointHuerfanoApi[];
+  llamadas_rotas: LlamadaRotaApi[];
+  rutas_legacy: RutaLegacyApi[];
+  sdks_en_uso: SdkApiDetectado[];
+  sdks_sin_uso: SdkApiDetectado[];
+  variables_api_en_uso: VariableApiDetectada[];
+  variables_api_sin_uso: VariableApiDetectada[];
+  apis_externas_dispersas: ApiExternaDispersa[];
+  plan_limpieza: AccionPlanLimpiezaApi[];
+  texto_para_ia: string;
+}

@@ -174,6 +174,10 @@ def _cmd_codigo_grafo_docs(args: argparse.Namespace) -> dict[str, Any]:
     return rutas_auditoria.grafo_documental_codigo_endpoint(ruta_app=args.ruta)
 
 
+def _cmd_codigo_limpiar_api(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.limpiar_api_codigo_endpoint(ruta_app=args.ruta)
+
+
 def _cmd_codigo_generar_cli(args: argparse.Namespace) -> dict[str, Any]:
     return generador_cli_proyecto.generar_cli_proyecto(
         ruta_proyecto=args.ruta or None,
@@ -581,6 +585,14 @@ def _registrar_subgrupo_codigo(sub: argparse._SubParsersAction, padre_json: argp
     p_gdoc = sub_cod.add_parser("grafo-docs", parents=[padre_json], help="Construye el grafo visual documental y de archivos/carpetas.")
     p_gdoc.add_argument("--ruta", "--ruta-app", dest="ruta", default="", help="Ruta del proyecto.")
     p_gdoc.set_defaults(func=_cmd_codigo_grafo_docs)
+
+    p_lapi = sub_cod.add_parser(
+        "limpiar-api",
+        parents=[padre_json],
+        help="Analiza APIs internas, SDKs sin uso, variables de entorno y APIs externas dispersas.",
+    )
+    p_lapi.add_argument("--ruta", "--ruta-app", dest="ruta", default="", help="Ruta del proyecto.")
+    p_lapi.set_defaults(func=_cmd_codigo_limpiar_api)
 
     p_gcli = sub_cod.add_parser("generar-cli", parents=[padre_json], help="Genera una CLI stdlib propia y SKILL.md para un proyecto.")
     p_gcli.add_argument("--ruta", default="", help="Ruta del proyecto.")

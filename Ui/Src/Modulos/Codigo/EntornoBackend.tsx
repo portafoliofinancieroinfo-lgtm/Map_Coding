@@ -4,12 +4,15 @@ import {
   BookOpen,
   CheckCircle2,
   Columns3,
+  Copy,
   Cpu,
   Database,
   FolderOpen,
   GitMerge,
+  Globe,
   KeyRound,
   RefreshCw,
+  Scissors,
   Server,
   ShieldCheck,
   Sparkles,
@@ -19,6 +22,7 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  analizarLimpiezaApiBackend,
   auditarBasesDatosBackend,
   elegirCarpetaSistema,
   optimizarBaseDatosBackend,
@@ -26,6 +30,7 @@ import {
 import { Aviso, Ayuda, Paso } from "../../Base/componentes";
 import type {
   RespuestaAuditoriaBd,
+  RespuestaLimpiarApi,
   RespuestaOptimizarBd,
 } from "../../Base/tipos";
 
@@ -218,7 +223,13 @@ export function EntornoBackend() {
   const [resultadoOptimizar, setResultadoOptimizar] = useState<RespuestaOptimizarBd | null>(null);
   const [errorOptimizar, setErrorOptimizar] = useState<string | null>(null);
 
-  // 3. Diagnóstico técnico de entorno
+  // 3. Limpiador de API (internas, SDKs, variables y externas)
+  const [limpiezaApi, setLimpiezaApi] = useState<RespuestaLimpiarApi | null>(null);
+  const [cargandoLimpiezaApi, setCargandoLimpiezaApi] = useState(false);
+  const [errorLimpiezaApi, setErrorLimpiezaApi] = useState<string | null>(null);
+  const [planApiCopiado, setPlanApiCopiado] = useState(false);
+
+  // 4. Diagnóstico técnico de entorno
   const [entorno, setEntorno] = useState<RespuestaEntorno | null>(null);
   const [cargandoEntorno, setCargandoEntorno] = useState(false);
   const [errorEntorno, setErrorEntorno] = useState<string | null>(null);
@@ -283,6 +294,29 @@ export function EntornoBackend() {
     },
     [cargarAuditoriaBd, cargarBd, rutaAuditoria]
   );
+
+  const cargarLimpiezaApi = useCallback(async (rutaObjetivo?: string) => {
+    setCargandoLimpiezaApi(true);
+    setErrorLimpiezaApi(null);
+    const res = await analizarLimpiezaApiBackend(rutaObjetivo);
+    if (res.ok) {
+      setLimpiezaApi(res.datos);
+    } else {
+      setErrorLimpiezaApi(res.error);
+    }
+    setCargandoLimpiezaApi(false);
+  }, []);
+
+  const copiarPlanLimpiezaApi = useCallback(async () => {
+    if (!limpiezaApi?.texto_para_ia) return;
+    try {
+      await navigator.clipboard.writeText(limpiezaApi.texto_para_ia);
+      setPlanApiCopiado(true);
+      setTimeout(() => setPlanApiCopiado(false), 2000);
+    } catch {
+      setErrorLimpiezaApi("No se pudo copiar el plan al portapapeles.");
+    }
+  }, [limpiezaApi]);
 
   const cargarEntorno = useCallback(async () => {
     setCargandoEntorno(true);
@@ -688,9 +722,276 @@ export function EntornoBackend() {
         )}
       </Paso>
 
-      {/* 3. Diagnóstico técnico de entorno */}
+      {/* 3. Limpiador de API */}
       <Paso
         numero={3}
+        titulo="Limpiador de API"
+        ayuda="Detecta rutas duplicadas, huérfanas, llamadas Front rotas, rutas legacy, SDKs o variables de API sin uso y APIs externas dispersas."
+      >
+        <div className="e-659e26">
+          <div className="e-015a5e">
+            <Scissors size={16} />
+            <span className="ayuda-campo e-116966">
+              {rutaAuditoria.trim()
+                ? `Proyecto objetivo: ${rutaAuditoria.trim()}`
+                : "Usa la carpeta seleccionada arriba o el proyecto actual (Map_Coding)"}
+            </span>
+          </div>
+          <div className="grupo-chips">
+            <button
+              type="button"
+              className="boton-primario"
+              onClick={() => void cargarLimpiezaApi(rutaAuditoria)}
+              disabled={cargandoLimpiezaApi}
+            >
+              <RefreshCw size={15} />
+              {cargandoLimpiezaApi ? "Analizando APIs..." : "Analizar APIs"}
+            </button>
+            {limpiezaApi && (
+              <button
+                type="button"
+                className="boton-secundario"
+                onClick={() => void copiarPlanLimpiezaApi()}
+              >
+                <Copy size={15} />
+                {planApiCopiado ? "Plan copiado" : "Copiar plan para IA"}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {errorLimpiezaApi && <Aviso tipo="alerta">{errorLimpiezaApi}</Aviso>}
+
+        {!limpiezaApi && !cargandoLimpiezaApi && !errorLimpiezaApi && (
+          <Ayuda>
+            Pulsa «Analizar APIs» para auditar endpoints internos, SDKs instalados, variables de .env.example y URLs externas.
+          </Ayuda>
+        )}
+
+        {limpiezaApi && (
+          <>
+            <Aviso
+              tipo={
+                limpiezaApi.puntaje_limpieza_api >= 85
+                  ? "exito"
+                  : limpiezaApi.puntaje_limpieza_api >= 60
+                    ? "info"
+                    : "alerta"
+              }
+            >
+              <strong>Puntaje Limpiador de API: {limpiezaApi.puntaje_limpieza_api}/100</strong> —{" "}
+              {limpiezaApi.resumen.total_endpoints_back} endpoints analizados ·{" "}
+              {limpiezaApi.resumen.total_acciones_plan} acciones sugeridas (dry-run seguro).
+            </Aviso>
+
+            <div className="etiqueta-lista e-87c136">
+              <span className="etiqueta-item">
+                Duplicadas: {limpiezaApi.resumen.total_rutas_duplicadas}
+              </span>
+              <span className="etiqueta-item">
+                Llamadas rotas: {limpiezaApi.resumen.total_llamadas_rotas}
+              </span>
+              <span className="etiqueta-item">
+                Huérfanas: {limpiezaApi.resumen.total_endpoints_huerfanos} (
+                {limpiezaApi.resumen.total_huerfanos_muertos} posibles muertas)
+              </span>
+              <span className="etiqueta-item">
+                Legacy: {limpiezaApi.resumen.total_rutas_legacy}
+              </span>
+              <span className="etiqueta-item">
+                SDKs sin uso: {limpiezaApi.resumen.total_sdks_sin_uso}
+              </span>
+              <span className="etiqueta-item">
+                Variables API sin uso: {limpiezaApi.resumen.total_variables_api_sin_uso}
+              </span>
+              <span className="etiqueta-item">
+                APIs externas dispersas: {limpiezaApi.resumen.total_apis_externas_dispersas}
+              </span>
+            </div>
+
+            {/* Hallazgos internos: duplicadas, rotas, legacy y huérfanas */}
+            <div className="campo-grupo e-87c136">
+              <span className="campo-etiqueta e-915275">
+                <AlertTriangle size={14} />
+                APIs internas (duplicadas, rotas, legacy y huérfanas)
+              </span>
+              {limpiezaApi.rutas_duplicadas.length === 0 &&
+              limpiezaApi.llamadas_rotas.length === 0 &&
+              limpiezaApi.rutas_legacy.length === 0 &&
+              limpiezaApi.endpoints_huerfanos.length === 0 ? (
+                <Ayuda>Sin incidencias en endpoints internos.</Ayuda>
+              ) : (
+                <div className="grid-mejoras">
+                  {limpiezaApi.rutas_duplicadas.map((dup) => (
+                    <article
+                      key={`api-dup-${dup.metodo}-${dup.ruta_normalizada}`}
+                      className="tarjeta-mejora"
+                    >
+                      <div className="tarjeta-mejora-cabecera">
+                        <strong>
+                          {dup.metodo} {dup.ruta_normalizada}
+                        </strong>
+                        <span className="etiqueta-item">Duplicada ×{dup.cantidad}</span>
+                      </div>
+                      <p className="ayuda-campo">{dup.motivo}</p>
+                      <div className="etiqueta-lista">
+                        {dup.ocurrencias.map((oc) => (
+                          <span key={oc.ubicacion} className="etiqueta-item">
+                            {oc.ubicacion}
+                          </span>
+                        ))}
+                      </div>
+                    </article>
+                  ))}
+                  {limpiezaApi.llamadas_rotas.map((rota) => (
+                    <article key={`api-rota-${rota.ruta}`} className="tarjeta-mejora">
+                      <div className="tarjeta-mejora-cabecera">
+                        <strong>{rota.ruta}</strong>
+                        <span className="etiqueta-item">Llamada rota</span>
+                      </div>
+                      <p className="ayuda-campo">{rota.motivo}</p>
+                      <div className="etiqueta-lista">
+                        {rota.ubicaciones.map((ub) => (
+                          <span key={ub} className="etiqueta-item">
+                            {ub}
+                          </span>
+                        ))}
+                      </div>
+                    </article>
+                  ))}
+                  {limpiezaApi.rutas_legacy.map((leg) => (
+                    <article
+                      key={`api-legacy-${leg.metodo}-${leg.ubicacion}`}
+                      className="tarjeta-mejora"
+                    >
+                      <div className="tarjeta-mejora-cabecera">
+                        <strong>
+                          {leg.metodo} {leg.ruta}
+                        </strong>
+                        <span className="etiqueta-item">Legacy</span>
+                      </div>
+                      <p className="ayuda-campo">{leg.motivo}</p>
+                      <span className="etiqueta-item">{leg.ubicacion}</span>
+                    </article>
+                  ))}
+                  {limpiezaApi.endpoints_huerfanos.slice(0, 8).map((huerf) => (
+                    <article key={`api-huerf-${huerf.ruta}`} className="tarjeta-mejora">
+                      <div className="tarjeta-mejora-cabecera">
+                        <strong>{huerf.ruta}</strong>
+                        <span className="etiqueta-item">
+                          {huerf.tipo_huerfano === "cli_o_interno"
+                            ? "Uso CLI/Interno"
+                            : "Posible muerto"}
+                        </span>
+                      </div>
+                      <p className="ayuda-campo">{huerf.motivo}</p>
+                      <div className="etiqueta-lista">
+                        {huerf.endpoints.map((ep) => (
+                          <span key={`${ep.metodo}-${ep.ubicacion}`} className="etiqueta-item">
+                            {ep.metodo} {ep.ubicacion}
+                          </span>
+                        ))}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* SDKs, variables de API y APIs externas dispersas */}
+            <div className="campo-grupo e-87c136">
+              <span className="campo-etiqueta e-915275">
+                <Globe size={14} />
+                SDKs, variables de API y URLs externas dispersas
+              </span>
+              {limpiezaApi.sdks_sin_uso.length === 0 &&
+              limpiezaApi.variables_api_sin_uso.length === 0 &&
+              limpiezaApi.apis_externas_dispersas.length === 0 ? (
+                <Ayuda>
+                  No se detectaron SDKs sin uso, variables API huérfanas ni llamadas externas dispersas.
+                </Ayuda>
+              ) : (
+                <div className="grid-mejoras">
+                  {limpiezaApi.sdks_sin_uso.map((sdk) => (
+                    <article key={`sdk-sin-${sdk.ubicacion}-${sdk.paquete}`} className="tarjeta-mejora">
+                      <div className="tarjeta-mejora-cabecera">
+                        <strong>{sdk.paquete}</strong>
+                        <span className="etiqueta-item">
+                          SDK sin uso ({sdk.ecosistema})
+                        </span>
+                      </div>
+                      <p className="ayuda-campo">{sdk.motivo}</p>
+                      {sdk.comando_desinstalar && (
+                        <pre className="bloque-codigo">{sdk.comando_desinstalar}</pre>
+                      )}
+                    </article>
+                  ))}
+                  {limpiezaApi.variables_api_sin_uso.map((v) => (
+                    <article key={`var-sin-${v.variable}`} className="tarjeta-mejora">
+                      <div className="tarjeta-mejora-cabecera">
+                        <strong>{v.variable}</strong>
+                        <span className="etiqueta-item">Variable sin uso</span>
+                      </div>
+                      <p className="ayuda-campo">{v.motivo}</p>
+                      <span className="etiqueta-item">{v.ubicacion}</span>
+                    </article>
+                  ))}
+                  {limpiezaApi.apis_externas_dispersas.map((ext) => (
+                    <article key={`ext-disp-${ext.dominio}`} className="tarjeta-mejora">
+                      <div className="tarjeta-mejora-cabecera">
+                        <strong>{ext.dominio}</strong>
+                        <span className="etiqueta-item">
+                          {ext.total_archivos} archivos · {ext.total_ocurrencias} usos
+                        </span>
+                      </div>
+                      <p className="ayuda-campo">{ext.motivo}</p>
+                      <div className="etiqueta-lista">
+                        {ext.ubicaciones.slice(0, 5).map((ub) => (
+                          <span key={ub} className="etiqueta-item">
+                            {ub}
+                          </span>
+                        ))}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Plan de limpieza dry-run */}
+            <div className="campo-grupo">
+              <span className="campo-etiqueta e-915275">
+                <Sparkles size={14} />
+                Plan de limpieza accionable ({limpiezaApi.plan_limpieza.length})
+              </span>
+              {limpiezaApi.plan_limpieza.length === 0 ? (
+                <Ayuda>No hay acciones pendientes de limpieza de API.</Ayuda>
+              ) : (
+                <div className="grid-mejoras">
+                  {limpiezaApi.plan_limpieza.map((accion) => (
+                    <article key={accion.id} className="tarjeta-mejora">
+                      <div className="tarjeta-mejora-cabecera">
+                        <strong>
+                          [{accion.id}] {accion.titulo}
+                        </strong>
+                        <span className="etiqueta-item">
+                          Prioridad {accion.prioridad}
+                        </span>
+                      </div>
+                      <p className="ayuda-campo">{accion.accion_sugerida}</p>
+                      <span className="etiqueta-item">{accion.ubicacion}</span>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </Paso>
+
+      {/* 4. Diagnóstico técnico de entorno */}
+      <Paso
+        numero={4}
         titulo="Diagnóstico técnico de entorno"
         ayuda="Estado del runtime Python, sistema operativo, aceleración GPU, binarios CLI y variables de .env."
       >

@@ -41,6 +41,7 @@ Ejemplo:
 - `bd` (inspecciona tablas y conteos SQLite)
 - `bd-auditar [--ruta ...]` (audita BDs, verifica BD unica, detecta tablas duplicadas/huerfanas, salud SQLite, plan de poda/fusion y referencias)
 - `bd-optimizar --ruta-bd ... [--aplicar]` (dry-run u optimizacion segura SQLite con respaldo `.bak`, WAL, `ANALYZE`, `PRAGMA optimize` y `VACUUM`)
+- `limpiar-api [--ruta ...]` (analiza APIs internas duplicadas/huerfanas/rotas/legacy, SDKs sin uso, variables API en `.env.example` y URLs externas dispersas con plan dry-run seguro)
 - `entorno` (diagnostico tecnico local)
 - `proponer [--ruta-app ...]` (propuestas de evolucion Backend: endpoints huerfanos, desacoplamiento, tests, capas)
 - `proponer-docs [--ruta-app ...]` (propuestas de documentacion faltante con plantillas y reorganizacion)
