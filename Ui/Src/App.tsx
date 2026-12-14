@@ -32,6 +32,7 @@ import { VistaDiferida } from "./Base/VistaDiferida";
 // Cada espacio se descarga la primera vez que se abre (ver Base/VistaDiferida.tsx).
 const EntornoBackend = lazy(() => import("./Modulos/Codigo/EntornoBackend").then((m) => ({ default: m.EntornoBackend })));
 const ExploradorCodigoPanel = lazy(() => import("./Modulos/Codigo/ExploradorCodigoPanel").then((m) => ({ default: m.ExploradorCodigoPanel })));
+const GrafoDocumentalPanel = lazy(() => import("./Modulos/Codigo/GrafoDocumentalPanel").then((m) => ({ default: m.GrafoDocumentalPanel })));
 const GrafoImpactoPanel = lazy(() => import("./Modulos/Codigo/GrafoImpactoPanel").then((m) => ({ default: m.GrafoImpactoPanel })));
 const ReferentesArquitectura = lazy(() => import("./Modulos/Codigo/ReferentesArquitectura").then((m) => ({ default: m.ReferentesArquitectura })));
 const Documentacion = lazy(() => import("./Modulos/Documentacion/Documentacion").then((m) => ({ default: m.Documentacion })));
@@ -81,7 +82,7 @@ export function App() {
   const [vista, setVista] = useState<VistaEstudio>("front");
   const [tabFront, setTabFront] = useState<"visor" | "referentes" | "paleta">("visor");
   const [tabBack, setTabBack] = useState<"grafo" | "arquitecturas" | "entorno">("grafo");
-  const [tabDoc, setTabDoc] = useState<"docs" | "archivos" | "memoria">("docs");
+  const [tabDoc, setTabDoc] = useState<"docs" | "grafo_docs" | "archivos" | "memoria">("docs");
 
   const [salud, setSalud] = useState<SaludServidor>({
     estado: "cargando",
@@ -408,6 +409,15 @@ export function App() {
               <button
                 type="button"
                 role="tab"
+                aria-selected={tabDoc === "grafo_docs"}
+                className={`chip-formato ${tabDoc === "grafo_docs" ? "activo" : ""}`}
+                onClick={() => setTabDoc("grafo_docs")}
+              >
+                Grafo Docs y Archivos
+              </button>
+              <button
+                type="button"
+                role="tab"
                 aria-selected={tabDoc === "archivos"}
                 className={`chip-formato ${tabDoc === "archivos" ? "activo" : ""}`}
                 onClick={() => setTabDoc("archivos")}
@@ -426,6 +436,9 @@ export function App() {
             </div>
             <div hidden={tabDoc !== "docs"}>
               <Documentacion />
+            </div>
+            <div hidden={tabDoc !== "grafo_docs"}>
+              <GrafoDocumentalPanel />
             </div>
             <div hidden={tabDoc !== "archivos"}>
               <ExploradorCodigoPanel />

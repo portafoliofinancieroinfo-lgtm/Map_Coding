@@ -21,6 +21,7 @@ import type {
   RespuestaExplorarProyecto,
   RespuestaExportarKitWeb,
   RespuestaGenerarApp,
+  RespuestaGrafoDocumental,
   RespuestaGrafoImpacto,
   RespuestaGuardarPiezaCatalogoVivo,
   RespuestaLeerArchivo,
@@ -485,6 +486,17 @@ export function obtenerGrafoImpacto(
   const qs = params.toString();
   return llamarApi<RespuestaGrafoImpacto>(
     `/api/codigo/grafo-impacto${qs ? `?${qs}` : ""}`
+  );
+}
+
+export function obtenerGrafoDocumental(
+  rutaApp?: string
+): Promise<ResultadoApi<RespuestaGrafoDocumental>> {
+  const params = new URLSearchParams();
+  if (rutaApp?.trim()) params.set("ruta_app", rutaApp.trim());
+  const qs = params.toString();
+  return llamarApi<RespuestaGrafoDocumental>(
+    `/api/codigo/grafo-documental${qs ? `?${qs}` : ""}`
   );
 }
 

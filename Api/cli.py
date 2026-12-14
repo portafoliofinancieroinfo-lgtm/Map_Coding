@@ -160,6 +160,10 @@ def _cmd_codigo_proponer_docs(args: argparse.Namespace) -> dict[str, Any]:
     return propositor_documentacion.proponer_documentacion_y_organizacion(args.ruta_app or None)
 
 
+def _cmd_codigo_grafo_docs(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.grafo_documental_codigo_endpoint(ruta_app=args.ruta)
+
+
 def _cmd_codigo_generar_cli(args: argparse.Namespace) -> dict[str, Any]:
     return generador_cli_proyecto.generar_cli_proyecto(
         ruta_proyecto=args.ruta or None,
@@ -541,6 +545,10 @@ def _registrar_subgrupo_codigo(sub: argparse._SubParsersAction, padre_json: argp
     p_pdoc = sub_cod.add_parser("proponer-docs", parents=[padre_json], help="Propone documentacion faltante y reorganizacion de carpetas.")
     p_pdoc.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
     p_pdoc.set_defaults(func=_cmd_codigo_proponer_docs)
+
+    p_gdoc = sub_cod.add_parser("grafo-docs", parents=[padre_json], help="Construye el grafo visual documental y de archivos/carpetas.")
+    p_gdoc.add_argument("--ruta", "--ruta-app", dest="ruta", default="", help="Ruta del proyecto.")
+    p_gdoc.set_defaults(func=_cmd_codigo_grafo_docs)
 
     p_gcli = sub_cod.add_parser("generar-cli", parents=[padre_json], help="Genera una CLI stdlib propia y SKILL.md para un proyecto.")
     p_gcli.add_argument("--ruta", default="", help="Ruta del proyecto.")

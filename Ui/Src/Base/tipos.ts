@@ -976,3 +976,102 @@ export interface RespuestaGrafoImpacto {
   rutas_impactadas: string[];
   nodos_impactados: string[];
 }
+
+export type CategoriaNodoDocumental =
+  | "raiz_doc"
+  | "manual"
+  | "adr"
+  | "plan"
+  | "skill"
+  | "faltante"
+  | "codigo";
+
+export type EstadoNodoDocumental = "ok" | "faltante";
+
+export interface NodoGrafoDocumental {
+  id: string;
+  etiqueta: string;
+  ruta: string;
+  categoria: CategoriaNodoDocumental | string;
+  estado: EstadoNodoDocumental | string;
+  tamano_bytes: number;
+  tamano_texto: string;
+  lineas: number;
+}
+
+export interface AristaGrafoDocumental {
+  origen: string;
+  destino: string;
+  tipo: string;
+}
+
+export type TipoNodoArchivo = "raiz" | "carpeta" | "archivo_raiz" | "archivo_suelto";
+
+export type EstadoNodoArchivo = "ok" | "alerta" | "huerfana" | "duplicada";
+
+export interface NodoGrafoArchivo {
+  id: string;
+  etiqueta: string;
+  ruta: string;
+  tipo: TipoNodoArchivo | string;
+  archivos: number;
+  peso: number;
+  peso_texto: string;
+  profundidad: number;
+  estado: EstadoNodoArchivo | string;
+  detalle_estado?: string;
+}
+
+export interface AristaGrafoArchivo {
+  origen: string;
+  destino: string;
+  tipo: string;
+}
+
+export interface PropuestaOrganizacionDoc {
+  id: string;
+  tipo: string;
+  prioridad: string;
+  objetivo: string;
+  titulo: string;
+  accion_sugerida: string;
+  plantilla_sugerida?: string;
+}
+
+export interface ResumenGrafoDocumental {
+  total_docs_detectados: number;
+  total_docs_faltantes: number;
+  total_aristas_doc: number;
+  total_carpetas: number;
+  carpetas_con_alerta: number;
+  sueltos_raiz: number;
+  archivos_total: number;
+  peso_total_bytes: number;
+  peso_total_texto: string;
+  total_propuestas: number;
+  penalizacion: number;
+}
+
+export interface RespuestaGrafoDocumental {
+  ok: boolean;
+  ruta_app: string;
+  nombre_proyecto: string;
+  grafo_documental: {
+    nodos: NodoGrafoDocumental[];
+    aristas: AristaGrafoDocumental[];
+  };
+  grafo_archivos: {
+    nodos: NodoGrafoArchivo[];
+    aristas: AristaGrafoArchivo[];
+  };
+  resumen: ResumenGrafoDocumental;
+  organizacion: {
+    sueltos_raiz?: string[];
+    carpetas_duplicadas?: Array<{ familia: string; carpetas: string[] }>;
+    carpetas_huerfanas?: string[];
+    carpetas_vacias?: string[];
+    archivos_pesados?: Array<{ archivo: string; peso: string; peso_bytes: number }>;
+    penalizacion?: number;
+  };
+  propuestas: PropuestaOrganizacionDoc[];
+}

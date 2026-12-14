@@ -21,7 +21,7 @@ Organizados en `ELEMENTOS_NAV` (3 espacios enfocados, vigilados por `cohesion_y_
 
 1. **Visor Front** (`front`, vista inicial por defecto): unifica `MapaVisual` (app en vivo, marcado `#n`, comentarios de revision sobre elementos o pantalla completa, previsualizacion de propuestas visuales, catalogo de objetos y Sello de originalidad) junto con pestanas de `Referentes visuales` y `Paleta y contraste` (`TokensUi` + WCAG 2.1).
 2. **Grafo Back** (`back`): grafo visual SVG interactivo de dependencias e impacto (`GrafoImpactoPanel.tsx`, `GET /api/codigo/grafo-impacto` y `POST /api/codigo/mapa`) con capas `front`, `api`, `modulo` y `sql`, `ReferentesArquitectura` (comparador visual de arquetipos) y `EntornoBackend` (inspector SQLite y diagnostico tecnico del entorno).
-3. **Docs y Archivos** (`documentacion`): unifica la documentacion viva (`Documentacion.tsx` con estandares y `1_PROGRAMA.md`), el arbol visual de archivos y diagnostico de organizacion de carpetas (`ExploradorCodigoPanel.tsx`), y la memoria de decisiones, hallazgos y propuestas (`Mundo.tsx` + `PropuestasPisaPanel.tsx`).
+3. **Docs y Archivos** (`documentacion`): unifica la documentacion viva (`Documentacion.tsx` con estandares y `1_PROGRAMA.md`), el grafo visual SVG documental y de archivos (`GrafoDocumentalPanel.tsx`, `GET /api/codigo/grafo-documental` y CLI `codigo grafo-docs`), el arbol visual de archivos y diagnostico de organizacion de carpetas (`ExploradorCodigoPanel.tsx`), y la memoria de decisiones, hallazgos y propuestas (`Mundo.tsx` + `PropuestasPisaPanel.tsx`).
 
 ## Integracion con Map_Marketing y clientes IA
 - En la barra lateral se incluye un enlace rapido con `target="_blank"` a **Map_Marketing** (`http://127.0.0.1:8766`).
@@ -44,9 +44,10 @@ Organizados en `ELEMENTOS_NAV` (3 espacios enfocados, vigilados por `cohesion_y_
   - En `Grafo de impacto`: selector de carpeta, `Cargar grafo` (`GET /api/codigo/grafo-impacto` y `POST /api/codigo/mapa`), filtro por capa (`front`, `api`, `modulo`, `sql`), busqueda, zoom, seleccion interactiva de nodo en SVG con resaltado de impacto transitivo y boton `Copiar para IA`.
   - En `Arquitecturas de referencia`: listar, filtrar, comparar escenarios y registrar referentes.
   - En `Entorno y Base de Datos`: inspeccionar tablas SQLite y diagnostico tecnico del entorno local.
-- **3. Docs y Archivos (`Ui/Src/Modulos/Documentacion/Documentacion.tsx` + `Codigo/ExploradorCodigoPanel.tsx` + `Mundo/Mundo.tsx`):**
-  - Sub-pestanas: `Documentación viva`, `Árbol y Carpetas`, `Decisiones y Propuestas`.
+- **3. Docs y Archivos (`Ui/Src/Modulos/Documentacion/Documentacion.tsx` + `Codigo/GrafoDocumentalPanel.tsx` + `Codigo/ExploradorCodigoPanel.tsx` + `Mundo/Mundo.tsx`):**
+  - Sub-pestanas: `Documentación viva`, `Grafo Docs y Archivos`, `Árbol y Carpetas`, `Decisiones y Propuestas`.
   - En `Documentación viva`: `Referencias documentales` (copiar plantilla) y `Manual vivo (1_PROGRAMA.md y ADRs)` con selector de archivo `.md` y `Recargar`.
+  - En `Grafo Docs y Archivos`: selector de carpeta, `Cargar grafo` (`GET /api/codigo/grafo-documental`), selector de modo (`Grafo Documental` | `Grafo de Archivos`), busqueda, zoom, seleccion interactiva de nodo en SVG con detalle lateral de conexiones/peso/propuestas y boton `Copiar resumen para IA`.
   - En `Árbol y Carpetas`: `Cargar árbol` (`POST /api/codigo/explorar`), visor de codigo en solo lectura, `Diagnosticar carpetas` (`POST /api/codigo/diagnosticar-estructura`) y `Indexar / Mapear`.
   - En `Decisiones y Propuestas`: memoria persistente del proyecto (`Referentes`, `Documentos`, `Hallazgos`, `Decisiones`, `Propuestas` y `Propuestas PISA` con `Aprobar`/`Rechazar` y `Copiar decisiones para IA`).
 
