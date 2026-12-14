@@ -11,6 +11,7 @@ from Backend import rutas, scorecard
 from Modulos.Auditoria import (
     auditor,
     auditor_ui_externa,
+    coherencia,
     examen_pisa,
     propuestas_perfil,
     sello,
@@ -175,6 +176,13 @@ def puntaje_proyecto_endpoint(datos: dict[str, Any] | None = None) -> dict[str, 
         diag_doc=diag_doc,
         sello_res=sello_res,
     )
+
+
+def ejecutar_coherencia_endpoint(datos: dict[str, Any]) -> dict[str, Any]:
+    """Ejecuta el examen de coherencia triple (Docs <-> Front <-> Back <-> CLI)."""
+    ruta_objetivo = str(datos.get("ruta_app") or "").strip() or str(rutas.RAIZ)
+    mapa = cartografia.generar_mapa_proyecto(ruta_app=ruta_objetivo)
+    return coherencia.evaluar_coherencia(Path(ruta_objetivo), mapa_codigo=mapa)
 
 
 def comparar_referentes_arquitectura_endpoint(

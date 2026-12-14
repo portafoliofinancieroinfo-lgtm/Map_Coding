@@ -310,6 +310,10 @@ def _cmd_auditoria_puntaje(args: argparse.Namespace) -> dict[str, Any]:
     return rutas_auditoria.puntaje_proyecto_endpoint(datos)
 
 
+def _cmd_auditoria_coherencia(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.ejecutar_coherencia_endpoint({"ruta_app": args.ruta_app})
+
+
 # ---------------------------------------------------------------------------
 # Subgrupo: mapa
 # ---------------------------------------------------------------------------
@@ -663,6 +667,10 @@ def _registrar_subgrupo_auditoria(sub: argparse._SubParsersAction, padre_json: a
     p_pun.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
     p_pun.add_argument("--alcance", default="", help="Ejes separados por coma.")
     p_pun.set_defaults(func=_cmd_auditoria_puntaje)
+
+    p_coh = sub_aud.add_parser("coherencia", parents=[padre_json], help="Examen de coherencia triple (Docs <-> Front <-> Back <-> CLI).")
+    p_coh.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_coh.set_defaults(func=_cmd_auditoria_coherencia)
 
 
 def _registrar_subgrupo_mapa(sub: argparse._SubParsersAction, padre_json: argparse.ArgumentParser) -> None:
