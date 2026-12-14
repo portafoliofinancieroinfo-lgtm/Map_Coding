@@ -437,6 +437,44 @@ def _evaluar_contrato_api(
     )
 
 
+def _evaluar_guia_uso_coherente(raiz: Path, guias_uso: list[str]) -> tuple[bool, str, str, list[str]]:
+    """Contrasta las rutas de archivos y scripts citadas en las guias de uso contra el proyecto real."""
+    if not guias_uso:
+        return True, "Sin guia de uso para contrastar.", "", []
+
+    re_ref = re.compile(r"`([A-Za-z0-9_./-]+\.(?:py|md|ts|tsx|go|bat|ps1|sh|yaml|yml|json))`")
+    faltantes: list[str] = []
+    verificadas = 0
+
+    for rel_guia in guias_uso:
+        ruta_guia = raiz / rel_guia
+        if not ruta_guia.is_file():
+            continue
+        texto = ruta_guia.read_text(encoding="utf-8", errors="ignore")
+        for m in re_ref.finditer(texto):
+            ref = m.group(1).strip()
+            if ref.startswith("http") or ref.endswith(".xlsx") or "*" in ref:
+                continue
+            verificadas += 1
+            candidato = raiz / ref
+            if not candidato.exists():
+                # Permitir referencias por basename dentro de Documentacion/ o docs/
+                encontrado = any((raiz / c / ref).exists() for c in ("Documentacion", "docs"))
+                if not encontrado and f"{rel_guia}:{ref}" not in faltantes:
+                    faltantes.append(f"{rel_guia}:{ref}")
+
+    if faltantes:
+        return (
+            False,
+            "",
+            "La guia de uso referencia archivos o scripts inexistentes en el proyecto.",
+            faltantes[:5],
+        )
+    if verificadas == 0:
+        return True, "Guia de uso presente sin referencias rotas.", "", guias_uso[:3]
+    return True, f"Guia de uso coherente ({verificadas} referencias verificadas).", "", guias_uso[:3]
+
+
 def _evaluar_documentacion(raiz: Path, archivos: list[tuple[Path, str]]) -> list[dict[str, Any]]:
     readme = raiz / "README.md"
     readme_ok = readme.is_file() and readme.stat().st_size > 50
@@ -448,10 +486,17 @@ def _evaluar_documentacion(raiz: Path, archivos: list[tuple[Path, str]]) -> list
         for _, rel in archivos
         if (rel.startswith("docs/") or rel.startswith("Documentacion/")) and rel.endswith(".md")
     ]
+    for carpeta_doc in ("docs", "Documentacion"):
+        dir_doc = raiz / carpeta_doc
+        if dir_doc.is_dir():
+            for p in sorted(dir_doc.rglob("*.md")):
+                rel = p.relative_to(raiz).as_posix()
+                if rel not in docs_md:
+                    docs_md.append(rel)
     adrs_md = [
         rel
-        for _, rel in archivos
-        if (rel.startswith("docs/adr/") or rel.startswith("Documentacion/adr/")) and rel.endswith(".md")
+        for rel in docs_md
+        if rel.startswith("docs/adr/") or rel.startswith("Documentacion/adr/")
     ]
     ejemplos_env = [
         rel
@@ -470,7 +515,22 @@ def _evaluar_documentacion(raiz: Path, archivos: list[tuple[Path, str]]) -> list
         for _, rel in archivos
         if "/" not in rel and (Path(rel).suffix.lower() in sufijos_tmp or Path(rel).name.lower() in nombres_tmp)
     ]
+    guias_uso = [
+        rel
+        for rel in sorted(set(docs_md + [rel for _, rel in archivos if rel.endswith(".md")]))
+        if any(
+            k in Path(rel).name.lower()
+            for k in ("guia", "uso", "manual", "usuario", "tutorial", "howto", "usage")
+        )
+    ]
+    if not guias_uso:
+        for ruta, rel in archivos:
+            if rel in {"README.md", "Documentacion/1_PROGRAMA.md", "docs/README.md"} and ruta.is_file():
+                txt = ruta.read_text(encoding="utf-8", errors="ignore").lower()
+                if any(h in txt for h in ("## uso", "## guia de uso", "## como usar", "## cómo usar", "## usage")):
+                    guias_uso.append(rel)
     contrato_ok, contrato_si, contrato_no, contrato_ev = _evaluar_contrato_api(raiz, archivos)
+    guia_coherente_ok, guia_si, guia_no, guia_ev = _evaluar_guia_uso_coherente(raiz, guias_uso)
 
     return [
         _pregunta(
@@ -496,6 +556,22 @@ def _evaluar_documentacion(raiz: Path, archivos: list[tuple[Path, str]]) -> list
             f"Documentacion encontrada ({len(docs_md)} archivos).",
             "No hay archivos .md en docs/ ni Documentacion/.",
             4, docs_md[:5],
+        ),
+        _pregunta(
+            "doc_guia_uso", "documentacion", "documentacion",
+            "Existe guia de uso practica de como usar el programa (flujos de usuario, front y back)?",
+            bool(guias_uso),
+            f"Guia de uso encontrada ({len(guias_uso)} archivos).",
+            "Falta guia de uso (ej. Documentacion/2_GUIA_DE_USO.md o seccion de uso en README.md).",
+            4, guias_uso[:5],
+        ),
+        _pregunta(
+            "doc_guia_uso_coherente", "documentacion", "documentacion",
+            "La guia de uso coincide con los archivos y comandos reales del proyecto?",
+            guia_coherente_ok,
+            guia_si,
+            guia_no,
+            3, guia_ev,
         ),
         _pregunta(
             "doc_adr", "documentacion", "documentacion",
