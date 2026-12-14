@@ -13,6 +13,7 @@ import {
   Tablet,
 } from "lucide-react";
 import {
+  aplicarPropuestaEstilo,
   elegirCarpetaSistema,
   evaluarSello,
   generarCambiosMapa,
@@ -20,6 +21,7 @@ import {
   iniciarSesionInspectorVivo,
   listarCatalogoVivo,
   listarMundo,
+  listarPropuestasEstilos,
   sincronizarCatalogoVivo,
 } from "../../Base/api";
 import { Aviso } from "../../Base/componentes";
@@ -30,9 +32,11 @@ import type {
   MarcadorInspectorVivo,
   MundoPropuesta,
   PiezaCatalogoVivo,
+  PropuestaEstiloLocal,
   RespuestaMapaProyecto,
   ResultadoSello,
 } from "../../Base/tipos";
+import { BarraEstilosVivo } from "./BarraEstilosVivo";
 import { MapaCatalogo } from "./MapaCatalogo";
 import { MapaInspector } from "./MapaInspector";
 import { MapaRelaciones } from "./MapaRelaciones";
@@ -77,8 +81,24 @@ export function MapaVisual() {
   const [vistaComparativa, setVistaComparativa] = useState<VistaComparativa>("lado_a_lado");
   const [estadoAviso, setEstadoAviso] = useState<{ tipo: "info" | "alerta" | "exito"; texto: string } | null>(null);
   const [copiadoReciente, setCopiadoReciente] = useState<"cambios" | "contexto" | null>(null);
+  const [propuestasEstilos, setPropuestasEstilos] = useState<PropuestaEstiloLocal[]>([]);
+  const [slugEstiloPreview, setSlugEstiloPreview] = useState<string | null>(null);
+  const [cargandoEstilos, setCargandoEstilos] = useState(false);
+  const [aplicandoEstilo, setAplicandoEstilo] = useState(false);
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  async function cargarEstilosLocales(rutaObjetivo?: string) {
+    setCargandoEstilos(true);
+    try {
+      const res = await listarPropuestasEstilos(rutaObjetivo ?? rutaApp);
+      if (res.ok) {
+        setPropuestasEstilos(res.datos.propuestas);
+      }
+    } finally {
+      setCargandoEstilos(false);
+    }
+  }
 
   useEffect(() => {
     void (async () => {
@@ -98,6 +118,7 @@ export function MapaVisual() {
       if (resPropuestas.ok) {
         setPropuestas(resPropuestas.datos.map(normalizarPropuesta));
       }
+      await cargarEstilosLocales(rutaInicial);
     })();
   }, []);
 
@@ -157,6 +178,49 @@ export function MapaVisual() {
 
   function enviarModoIframe(activo: boolean) {
     iframeRef.current?.contentWindow?.postMessage({ tipo: "mapstudio:modo", activo }, "*");
+  }
+
+  function enviarTemaIframe(propuesta: PropuestaEstiloLocal | null) {
+    if (!propuesta) {
+      iframeRef.current?.contentWindow?.postMessage({ tipo: "mapstudio:tema", reset: true }, "*");
+      return;
+    }
+    iframeRef.current?.contentWindow?.postMessage(
+      { tipo: "mapstudio:tema", slug: propuesta.slug, css: propuesta.css },
+      "*"
+    );
+  }
+
+  function alCargarIframeVivo() {
+    enviarModoIframe(modoMarcar);
+    if (slugEstiloPreview) {
+      const activa = propuestasEstilos.find((p) => p.slug === slugEstiloPreview) ?? null;
+      if (activa) enviarTemaIframe(activa);
+    }
+  }
+
+  function manejarSeleccionarEstilo(propuesta: PropuestaEstiloLocal | null) {
+    setSlugEstiloPreview(propuesta?.slug ?? null);
+    enviarTemaIframe(propuesta);
+  }
+
+  async function manejarAplicarEstilo(slug: string) {
+    setAplicandoEstilo(true);
+    setEstadoAviso(null);
+    try {
+      const res = await aplicarPropuestaEstilo(slug, rutaApp);
+      if (!res.ok) {
+        setEstadoAviso({ tipo: "alerta", texto: res.error });
+        return;
+      }
+      setEstadoAviso({
+        tipo: "exito",
+        texto: `Estilo '${slug}' guardado en .map/tokens.json y decisiones.md.`,
+      });
+      await cargarEstilosLocales();
+    } finally {
+      setAplicandoEstilo(false);
+    }
   }
 
   function alternarModoMarcar() {
@@ -239,6 +303,7 @@ export function MapaVisual() {
       if (resPropuestas.ok) {
         setPropuestas(resPropuestas.datos.map(normalizarPropuesta));
       }
+      await cargarEstilosLocales(rutaDestino);
 
       setEstadoAviso({
         tipo: "exito",
@@ -643,6 +708,17 @@ export function MapaVisual() {
                     </button>
                   )}
                 </div>
+
+                <BarraEstilosVivo
+                  propuestas={propuestasEstilos}
+                  slugPreview={slugEstiloPreview}
+                  cargando={cargandoEstilos}
+                  aplicando={aplicandoEstilo}
+                  hayIframeActivo={Boolean(urlProxy)}
+                  onSeleccionar={manejarSeleccionarEstilo}
+                  onAplicar={(slug) => void manejarAplicarEstilo(slug)}
+                  onRecargar={() => void cargarEstilosLocales()}
+                />
               </>
             )}
 
@@ -741,7 +817,7 @@ export function MapaVisual() {
                           src={urlProxy}
                           title="Antes - App en vivo inspeccionada"
                           className="mapa-iframe-vivo"
-                          onLoad={() => enviarModoIframe(modoMarcar)}
+                          onLoad={alCargarIframeVivo}
                         />
                       ) : (
                         <div className="mapa-vacio">
@@ -783,7 +859,7 @@ export function MapaVisual() {
                           src={urlProxy}
                           title="Antes - App en vivo inspeccionada"
                           className="mapa-iframe-vivo"
-                          onLoad={() => enviarModoIframe(modoMarcar)}
+                          onLoad={alCargarIframeVivo}
                         />
                       </div>
                     </div>
@@ -823,7 +899,7 @@ export function MapaVisual() {
                           src={urlProxy}
                           title="App en vivo inspeccionada"
                           className="mapa-iframe-vivo"
-                          onLoad={() => enviarModoIframe(modoMarcar)}
+                          onLoad={alCargarIframeVivo}
                         />
                       </div>
                     </div>

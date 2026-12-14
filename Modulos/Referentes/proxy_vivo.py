@@ -299,6 +299,26 @@ _SCRIPT_INSPECTOR_JS = r"""
       if (ultimoResaltado === objetivo) {
         posicionarCaja(cajaSeleccion, objetivo);
       }
+      return;
+    }
+    if (datos.tipo === "mapstudio:tema") {
+      var idEstilo = "__mapstudio_tema_vivo";
+      var existente = document.getElementById(idEstilo);
+      if (datos.reset || !datos.css) {
+        if (existente && existente.parentNode) {
+          existente.parentNode.removeChild(existente);
+        }
+        return;
+      }
+      var estilo = existente || document.createElement("style");
+      estilo.id = idEstilo;
+      estilo.textContent = String(datos.css);
+      if (!estilo.parentNode) {
+        (document.head || document.documentElement).appendChild(estilo);
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ tipo: "mapstudio:tema_aplicado", slug: String(datos.slug || "") }, "*");
+      }
     }
   });
 })();

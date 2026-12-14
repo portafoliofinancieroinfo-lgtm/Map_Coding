@@ -1332,3 +1332,33 @@ export interface RespuestaLimpiarApi {
   plan_limpieza: AccionPlanLimpiezaApi[];
   texto_para_ia: string;
 }
+
+export interface PropuestaEstiloLocal {
+  slug: string;
+  nombre: string;
+  modo: "claro" | "oscuro" | string;
+  descripcion: string;
+  activa: boolean;
+  colores: Record<string, string>;
+  css: string;
+}
+
+export interface RespuestaPropuestasEstilos {
+  ok: boolean;
+  raiz: string;
+  activo: string | null;
+  total: number;
+  propuestas: PropuestaEstiloLocal[];
+}
+
+export interface RespuestaAplicarEstilo {
+  ok: boolean;
+  slug: string;
+  formato: string;
+  wcag_ok: boolean;
+  advertencias: string[];
+  tokens_archivo: string;
+  decision_archivo: string;
+  archivo_salida: string;
+  codigo: string;
+}

@@ -21,10 +21,11 @@ Pilar de **Documentacion, Front y Back** de la familia Maps (`Map_Coding` + `Map
 ## Reglas estrictas de fronteras
 1. **Flujo unidireccional:** `Api/ -> Modulos/ -> Backend/`.
 2. **Backend aislado:** `Backend/` nunca importa `Modulos/`, `Api/` ni `Ui/`.
-3. **Cero imports cruzados entre `Modulos/*`:** `Modulos/Auditoria`, `Modulos/Codigo`, `Modulos/Mapa`, `Modulos/Mcp`, `Modulos/Mundo` y `Modulos/Referentes` no se importan entre si. La orquestacion transversal vive en `Api/servidor.py` y las utilidades compartidas en `Backend/`.
+3. **Cero imports cruzados entre `Modulos/*`:** `Modulos/Auditoria`, `Modulos/Codigo`, `Modulos/Estilos`, `Modulos/Mapa`, `Modulos/Mcp`, `Modulos/Mundo` y `Modulos/Referentes` no se importan entre si. La orquestacion transversal vive en `Api/servidor.py` y las utilidades compartidas en `Backend/`.
 4. **UI desacoplada:** `Ui/Src/Base/` nunca importa desde `Ui/Src/Modulos/`.
 5. **Prohibidas carpetas genericas:** no crear `utils/`, `helpers/`, `common/` ni `misc/`.
 6. **Raiz limpia obligatoria:** en la raiz del repositorio solo queda lo estrictamente necesario para GitHub/herramientas (`README.md`, `AGENTS.md`, `LICENSE`, `pyproject.toml`, `.gitignore`, `.dockerignore`, `.env.example`, `Dockerfile`, `llms.txt`, `perfil_pisa.json`) y el lanzador `.exe` (`Abrir Map_Coding.exe`, `Arrancar.bat`); todo lo demas vive en carpetas (`Scripts/`, `Documentacion/`, `Datos/`).
+7. **Filtro IA vs. Codigo:** no agregar modulos heuristicos que la IA haga mejor sola; implementar solo piezas deterministas, medibles o interactivas (cartografia, validacion WCAG, proxy/visor en vivo, persistencia `.map/`).
 
 ## Convenciones de nombres y seguridad
 - Identificadores, archivos Python/SQL, rutas API y tablas en **espanol sin tildes**.

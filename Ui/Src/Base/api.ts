@@ -9,6 +9,7 @@ import type {
   ReferenteArquitectura,
   ReferenteWeb,
   RespuestaAnalizarAplicacionFrontend,
+  RespuestaAplicarEstilo,
   RespuestaAuditoria,
   RespuestaAuditoriaBd,
   RespuestaAuditoriaUi,
@@ -30,6 +31,7 @@ import type {
   RespuestaMapaProyecto,
   RespuestaOptimizarBd,
   RespuestaProponerFrontends,
+  RespuestaPropuestasEstilos,
   RespuestaPuntajeProyecto,
   RespuestaSembrarReferentes,
   RespuestaSesionInspectorVivo,
@@ -834,4 +836,25 @@ export function analizarLimpiezaApiBackend(
     ? `?ruta_app=${encodeURIComponent(rutaApp.trim())}`
     : "";
   return llamarApi<RespuestaLimpiarApi>(`/api/codigo/limpiar-api${consulta}`);
+}
+
+export function listarPropuestasEstilos(
+  rutaApp?: string
+): Promise<ResultadoApi<RespuestaPropuestasEstilos>> {
+  const consulta = rutaApp?.trim()
+    ? `?ruta=${encodeURIComponent(rutaApp.trim())}`
+    : "";
+  return llamarApi<RespuestaPropuestasEstilos>(`/api/estilos/propuestas${consulta}`);
+}
+
+export function aplicarPropuestaEstilo(
+  slug: string,
+  rutaApp?: string,
+  formato: "css" | "tailwind" = "css"
+): Promise<ResultadoApi<RespuestaAplicarEstilo>> {
+  return enviarJson<RespuestaAplicarEstilo>("/api/estilos/aplicar", {
+    slug,
+    ruta: rutaApp?.trim() || "",
+    formato,
+  });
 }

@@ -14,8 +14,9 @@ from typing import Any, Callable, Sequence
 
 from Api import cli_front, rutas_auditoria
 from Api.enrutador import ErrorHttp
-from Backend import base_datos, rutas
+from Backend import base_datos, proyecto_local, rutas
 from Modulos import Mapa as modulo_mapa
+from Modulos.Estilos import gestor as estilos_gestor
 from Modulos.Auditoria import (
     deriva_egm,
     examen_pisa,
@@ -26,8 +27,6 @@ from Modulos.Codigo import (
     experimentos,
     explorador,
     generador_cli_proyecto,
-    propositor_backend,
-    propositor_documentacion,
 )
 from Modulos.Mundo import (
     conservacion,
@@ -48,7 +47,13 @@ def _parsear_lista_coma(valor: str | None) -> list[str]:
 
 def _resolver_ruta(ruta_texto: str | None) -> str:
     limpia = (ruta_texto or "").strip()
-    return str(Path(limpia).expanduser().resolve()) if limpia else str(rutas.RAIZ.resolve())
+    if limpia:
+        return str(Path(limpia).expanduser().resolve())
+    cwd = Path.cwd().resolve()
+    for directorio in (cwd, *cwd.parents):
+        if (directorio / proyecto_local.CARPETA_MAP).is_dir():
+            return str(directorio)
+    return str(rutas.RAIZ.resolve())
 
 
 def _resolver_proyecto(ruta_texto: str | None) -> str:
@@ -160,14 +165,6 @@ def _cmd_codigo_bd_optimizar(args: argparse.Namespace) -> dict[str, Any]:
 
 def _cmd_codigo_entorno(_args: argparse.Namespace) -> dict[str, Any]:
     return rutas_auditoria.estado_entorno_backend()
-
-
-def _cmd_codigo_proponer(args: argparse.Namespace) -> dict[str, Any]:
-    return propositor_backend.proponer_evolucion_backend(args.ruta_app or None)
-
-
-def _cmd_codigo_proponer_docs(args: argparse.Namespace) -> dict[str, Any]:
-    return propositor_documentacion.proponer_documentacion_y_organizacion(args.ruta_app or None)
 
 
 def _cmd_codigo_grafo_docs(args: argparse.Namespace) -> dict[str, Any]:
@@ -578,14 +575,6 @@ def _registrar_subgrupo_codigo(sub: argparse._SubParsersAction, padre_json: argp
     p_ent = sub_cod.add_parser("entorno", parents=[padre_json], help="Diagnostico tecnico del entorno local.")
     p_ent.set_defaults(func=_cmd_codigo_entorno)
 
-    p_prop = sub_cod.add_parser("proponer", parents=[padre_json], help="Propone evolucion Backend a partir de cartografia y estructura.")
-    p_prop.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
-    p_prop.set_defaults(func=_cmd_codigo_proponer)
-
-    p_pdoc = sub_cod.add_parser("proponer-docs", parents=[padre_json], help="Propone documentacion faltante y reorganizacion de carpetas.")
-    p_pdoc.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
-    p_pdoc.set_defaults(func=_cmd_codigo_proponer_docs)
-
     p_gdoc = sub_cod.add_parser("grafo-docs", parents=[padre_json], help="Construye el grafo visual documental y de archivos/carpetas.")
     p_gdoc.add_argument("--ruta", "--ruta-app", dest="ruta", default="", help="Ruta del proyecto.")
     p_gdoc.set_defaults(func=_cmd_codigo_grafo_docs)
@@ -808,6 +797,92 @@ def _registrar_subgrupo_experimento(sub: argparse._SubParsersAction, padre_json:
     p_er.set_defaults(func=_cmd_experimento_revertir)
 
 
+# ---------------------------------------------------------------------------
+# Subgrupos: init y estilos (.map/ por proyecto)
+# ---------------------------------------------------------------------------
+
+
+def _resolver_raiz_local(ruta_texto: str | None) -> Path:
+    limpia = (ruta_texto or "").strip()
+    if limpia:
+        return Path(limpia).expanduser().resolve()
+    return proyecto_local.encontrar_raiz_proyecto()
+
+
+def _cmd_init(args: argparse.Namespace) -> dict[str, Any]:
+    raiz = Path(args.ruta).expanduser().resolve() if (args.ruta or "").strip() else Path.cwd().resolve()
+    return proyecto_local.inicializar_proyecto_map(raiz, nombre=args.nombre, url_local=args.url)
+
+
+def _cmd_estilos_validar(args: argparse.Namespace) -> dict[str, Any]:
+    datos = _cargar_json_o_archivo("@" + args.archivo if not args.archivo.startswith("@") else args.archivo)
+    return estilos_gestor.validar_propuesta_estilo(datos, auto_corregir=args.auto_corregir)
+
+
+def _cmd_estilos_guardar(args: argparse.Namespace) -> dict[str, Any]:
+    datos = _cargar_json_o_archivo("@" + args.archivo if not args.archivo.startswith("@") else args.archivo)
+    raiz = _resolver_raiz_local(args.ruta)
+    return estilos_gestor.guardar_propuesta(raiz, datos, auto_corregir=args.auto_corregir)
+
+
+def _cmd_estilos_listar(args: argparse.Namespace) -> dict[str, Any]:
+    return estilos_gestor.listar_propuestas(_resolver_raiz_local(args.ruta))
+
+
+def _cmd_estilos_exportar(args: argparse.Namespace) -> dict[str, Any]:
+    return estilos_gestor.exportar_propuesta(_resolver_raiz_local(args.ruta), args.slug, formato=args.formato)
+
+
+def _cmd_estilos_aplicar(args: argparse.Namespace) -> dict[str, Any]:
+    return estilos_gestor.aplicar_propuesta(
+        _resolver_raiz_local(args.ruta),
+        args.slug,
+        formato=args.formato,
+        archivo_salida=args.salida,
+    )
+
+
+def _registrar_subgrupo_init(sub: argparse._SubParsersAction[argparse.ArgumentParser], padre_json: argparse.ArgumentParser) -> None:
+    p_init = sub.add_parser("init", parents=[padre_json], help="Inicializa la carpeta local .map/ en el proyecto.")
+    p_init.add_argument("--ruta", default="", help="Ruta del proyecto (por defecto directorio actual).")
+    p_init.add_argument("--nombre", default="", help="Nombre opcional del proyecto.")
+    p_init.add_argument("--url", default="", help="URL local de la app (ej. http://127.0.0.1:8080).")
+    p_init.set_defaults(func=_cmd_init)
+
+
+def _registrar_subgrupo_estilos(sub: argparse._SubParsersAction[argparse.ArgumentParser], padre_json: argparse.ArgumentParser) -> None:
+    p_est = sub.add_parser("estilos", parents=[padre_json], help="Validar, guardar, exportar y aplicar estilos en .map/.")
+    sub_est = p_est.add_subparsers(dest="accion", required=True)
+
+    p_ev = sub_est.add_parser("validar", parents=[padre_json], help="Valida una propuesta JSON contra WCAG 2.1.")
+    p_ev.add_argument("--archivo", required=True, help="Ruta al archivo JSON de la propuesta.")
+    p_ev.add_argument("--auto-corregir", action="store_true", default=False, help="Ajusta texto/secundario si no pasa AA.")
+    p_ev.set_defaults(func=_cmd_estilos_validar)
+
+    p_eg = sub_est.add_parser("guardar", parents=[padre_json], help="Valida y guarda una propuesta en .map/propuestas/.")
+    p_eg.add_argument("--archivo", required=True, help="Ruta al archivo JSON de la propuesta.")
+    p_eg.add_argument("--ruta", default="", help="Ruta del proyecto (por defecto detecta .map/ o .git/).")
+    p_eg.add_argument("--auto-corregir", action="store_true", default=False, help="Ajusta texto/secundario si no pasa AA.")
+    p_eg.set_defaults(func=_cmd_estilos_guardar)
+
+    p_el = sub_est.add_parser("listar", parents=[padre_json], help="Lista propuestas guardadas en .map/propuestas/.")
+    p_el.add_argument("--ruta", default="", help="Ruta del proyecto.")
+    p_el.set_defaults(func=_cmd_estilos_listar)
+
+    p_ex = sub_est.add_parser("exportar", parents=[padre_json], help="Exporta una propuesta a CSS o Tailwind.")
+    p_ex.add_argument("--slug", required=True, help="Slug de la propuesta.")
+    p_ex.add_argument("--ruta", default="", help="Ruta del proyecto.")
+    p_ex.add_argument("--formato", choices=("css", "tailwind"), default="css", help="Formato de salida.")
+    p_ex.set_defaults(func=_cmd_estilos_exportar)
+
+    p_ea = sub_est.add_parser("aplicar", parents=[padre_json], help="Activa una propuesta en .map/tokens.json y decisiones.md.")
+    p_ea.add_argument("--slug", required=True, help="Slug de la propuesta.")
+    p_ea.add_argument("--ruta", default="", help="Ruta del proyecto.")
+    p_ea.add_argument("--formato", choices=("css", "tailwind"), default="css", help="Formato de exportacion.")
+    p_ea.add_argument("--salida", default="", help="Ruta relativa opcional dentro del proyecto para escribir el CSS/Tailwind.")
+    p_ea.set_defaults(func=_cmd_estilos_aplicar)
+
+
 def _crear_parser() -> argparse.ArgumentParser:
     padre_json = argparse.ArgumentParser(add_help=False)
     padre_json.add_argument(
@@ -818,9 +893,9 @@ def _crear_parser() -> argparse.ArgumentParser:
     )
 
     parser = argparse.ArgumentParser(
-        prog="python -m Api.cli",
+        prog="mapcoding",
         parents=[padre_json],
-        description="CLI unificada de Map_Coding: front, codigo, auditoria, mapa y mundo.",
+        description="CLI unificada de Map_Coding: init, estilos, front, codigo, auditoria, mapa y mundo.",
     )
     parser.set_defaults(json=False)
     sub = parser.add_subparsers(dest="grupo", required=True)
@@ -832,6 +907,8 @@ def _crear_parser() -> argparse.ArgumentParser:
         add_help=False,
         help="Delega a Api.cli_front (referentes, templates, tokens, catalogo, proponer, analizar).",
     )
+    _registrar_subgrupo_init(sub, padre_json)
+    _registrar_subgrupo_estilos(sub, padre_json)
     _registrar_subgrupo_codigo(sub, padre_json)
     _registrar_subgrupo_auditoria(sub, padre_json)
     _registrar_subgrupo_mapa(sub, padre_json)
@@ -867,7 +944,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(args_sin_json)
 
     try:
-        base_datos.inicializar_bd()
+        if args.grupo not in {"init", "estilos", "mapa"}:
+            base_datos.inicializar_bd()
         handler: Callable[[argparse.Namespace], dict[str, Any]] = args.func
         resultado = handler(args)
     except (ValueError, LookupError, RuntimeError, OSError, ImportError, ErrorHttp) as exc:

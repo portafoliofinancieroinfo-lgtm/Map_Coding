@@ -133,3 +133,15 @@ def test_deriva_egm_archivos_ausentes_y_cli_main(tmp_path: Path, monkeypatch, ca
 
     assert deriva_egm.main(["--strict"]) == 1
     capsys.readouterr()
+
+
+def test_deriva_egm_proyecto_externo_sin_falsos_positivos(tmp_path: Path) -> None:
+    """Un proyecto externo (sin Api/ ni Modulos/) no dispara falsos positivos de Map_Coding."""
+    (tmp_path / "Apps").mkdir()
+    (tmp_path / "Documentacion").mkdir()
+    (tmp_path / "Documentacion" / "README.md").write_text("# Documentacion\n", encoding="utf-8")
+    (tmp_path / "Documentacion" / "1_PROGRAMA.md").write_text("# Programa externo\n", encoding="utf-8")
+
+    resultado = detectar_deriva_egm(tmp_path)
+    assert resultado["ok"] is True
+    assert resultado["hallazgos"] == []

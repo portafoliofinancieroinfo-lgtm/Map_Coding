@@ -14,6 +14,7 @@ from Api.rutas_auditoria import (
     ejecutar_auditoria_sello,
     registrar_rutas as registrar_rutas_auditoria,
 )
+from Api.rutas_estilos import registrar_rutas as registrar_rutas_estilos
 from Api.rutas_mundo import (
     registrar_decision_mundo_endpoint,
     registrar_rutas as registrar_rutas_mundo,
@@ -96,6 +97,7 @@ def obtener_salud() -> dict[str, Any]:
 
 registrar_rutas_referentes(enrutador)
 registrar_rutas_auditoria(enrutador)
+registrar_rutas_estilos(enrutador)
 registrar_rutas_mundo(enrutador)
 registrar_rutas_proxy(enrutador)
 

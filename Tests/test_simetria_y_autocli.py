@@ -1,4 +1,4 @@
-"""Pruebas de Fase 5: simetria Proponer (Backend y Documentacion) + Generador Auto-CLI."""
+"""Pruebas del Generador Auto-CLI de proyectos."""
 
 from __future__ import annotations
 
@@ -11,11 +11,7 @@ import pytest
 
 from Api import cli
 from Backend import rutas
-from Modulos.Codigo import (
-    generador_cli_proyecto,
-    propositor_backend,
-    propositor_documentacion,
-)
+from Modulos.Codigo import generador_cli_proyecto
 
 
 def _crear_proyecto_demo(tmp_path: Path) -> Path:
@@ -47,45 +43,6 @@ def _crear_proyecto_demo(tmp_path: Path) -> Path:
         encoding="utf-8",
     )
     return proyecto
-
-
-def test_proponer_evolucion_backend_detecta_categorias(tmp_path: Path) -> None:
-    proyecto = _crear_proyecto_demo(tmp_path)
-    res = propositor_backend.proponer_evolucion_backend(str(proyecto))
-
-    assert res["ok"] is True
-    assert res["resumen"]["total_propuestas"] >= 4
-    categorias = {p["categoria"] for p in res["propuestas"]}
-    assert "endpoints_huerfanos" in categorias
-    assert "desacoplamiento" in categorias
-    assert "tests_faltantes" in categorias
-    assert "capas" in categorias
-    assert any(p["id"].startswith("BE-") for p in res["propuestas"])
-
-
-def test_proponer_documentacion_y_organizacion_detecta_faltantes_y_reorg(tmp_path: Path) -> None:
-    proyecto = tmp_path / "demo_docs"
-    proyecto.mkdir()
-    (proyecto / "docs").mkdir()
-    (proyecto / "documentacion").mkdir()
-    (proyecto / "vacia").mkdir()
-    (proyecto / "notas.txt").write_text("hola\n", encoding="utf-8")
-
-    res = propositor_documentacion.proponer_documentacion_y_organizacion(str(proyecto))
-    assert res["ok"] is True
-    esperados = {
-        "README.md",
-        "AGENTS.md",
-        "Documentacion/1_PROGRAMA.md",
-        "Documentacion/adr/",
-        "Documentacion/planes/PENDIENTES.md",
-        "llms.txt",
-    }
-    assert esperados <= set(res["documentos_faltantes"])
-    docs_props = [p for p in res["propuestas"] if p["tipo"] == "documento_faltante"]
-    assert all(p.get("plantilla_sugerida") for p in docs_props)
-    reorg_props = [p for p in res["propuestas"] if p["tipo"] == "reorganizacion"]
-    assert len(reorg_props) >= 2
 
 
 def test_generar_cli_proyecto_escribe_y_ejecuta_cli_stdlib(tmp_path: Path) -> None:
@@ -170,18 +127,8 @@ def test_generar_cli_proyecto_bloquea_path_traversal(tmp_path: Path) -> None:
         rutas.resolver_ruta_segura(proyecto, "../afuera.py")
 
 
-def test_cli_unificada_codigo_proponer_y_generar_cli(capsys, tmp_path: Path) -> None:
+def test_cli_unificada_codigo_generar_cli(capsys, tmp_path: Path) -> None:
     proyecto = _crear_proyecto_demo(tmp_path)
-
-    assert cli.main(["codigo", "proponer", "--ruta-app", str(proyecto), "--json"]) == 0
-    out_be = json.loads(capsys.readouterr().out)
-    assert out_be["ok"] is True
-    assert out_be["resumen"]["total_propuestas"] >= 1
-
-    assert cli.main(["codigo", "proponer-docs", "--ruta-app", str(proyecto), "--json"]) == 0
-    out_doc = json.loads(capsys.readouterr().out)
-    assert out_doc["ok"] is True
-    assert "README.md" in out_doc["documentos_faltantes"]
 
     assert (
         cli.main(

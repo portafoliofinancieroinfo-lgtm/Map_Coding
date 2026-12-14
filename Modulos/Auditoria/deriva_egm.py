@@ -90,9 +90,11 @@ def detectar_deriva_egm(raiz: Path | None = None) -> dict[str, Any]:
     total_rutas = _contar_rutas_api(raiz_real)
     stack_http = _detectar_stack_http(raiz_real)
 
-    # 1. Cobertura Peanuts & Hay de README.md
-    directorios_objetivo = list(DIRECTORIOS_EGM_OBLIGATORIOS) + [
-        f"Modulos/{nombre}" for nombre in submodulos
+    # 1. Cobertura Peanuts & Hay de README.md (solo directorios existentes en el proyecto)
+    directorios_objetivo = [
+        rel
+        for rel in (*DIRECTORIOS_EGM_OBLIGATORIOS, *(f"Modulos/{nombre}" for nombre in submodulos))
+        if (raiz_real / rel).is_dir()
     ]
     faltantes_readme: list[str] = []
     for rel in directorios_objetivo:
@@ -108,9 +110,10 @@ def detectar_deriva_egm(raiz: Path | None = None) -> dict[str, Any]:
                 }
             )
 
-    # 2. Contrato protegido de Documentacion/1_PROGRAMA.md
+    # 2. Contrato protegido de Documentacion/1_PROGRAMA.md (solo estructura Map_Coding)
     programa_md = _leer_texto(raiz_real / "Documentacion" / "1_PROGRAMA.md")
-    if programa_md:
+    es_estructura_map_coding = (raiz_real / "Api").is_dir() and (raiz_real / "Modulos").is_dir()
+    if programa_md and es_estructura_map_coding:
         for encabezado in (
             "## Vision general",
             "## Inventario detallado de pantallas y botones",
