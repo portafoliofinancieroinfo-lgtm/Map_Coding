@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
   Columns3,
   Cpu,
   Database,
   KeyRound,
-  Play,
   RefreshCw,
   Server,
   Table2,
@@ -54,23 +53,6 @@ interface RespuestaEntorno {
   variables_env?: Record<string, boolean> | EstadoVariableEnv[];
   variables?: Record<string, boolean> | EstadoVariableEnv[];
 }
-
-interface ResultadoPruebaGet {
-  ruta: string;
-  codigoHttp: number;
-  ok: boolean;
-  duracionMs: number;
-  cuerpoFormateado: string;
-}
-
-const RUTAS_GET_PREDEFINIDAS = [
-  "/api/salud",
-  "/api/referentes",
-  "/api/templates-extraidos",
-  "/api/frontend/tokens",
-  "/api/backend/bd",
-  "/api/backend/entorno",
-] as const;
 
 const HERRAMIENTAS_ESPERADAS = [
   "ffmpeg",
@@ -210,14 +192,7 @@ export function EntornoBackend() {
   const [cargandoBd, setCargandoBd] = useState(false);
   const [errorBd, setErrorBd] = useState<string | null>(null);
 
-  // 2. Probador rápido de endpoints GET
-  const [rutaSeleccionada, setRutaSeleccionada] = useState<string>(RUTAS_GET_PREDEFINIDAS[0]);
-  const [rutaCustom, setRutaCustom] = useState<string>(RUTAS_GET_PREDEFINIDAS[0]);
-  const [probandoGet, setProbandoGet] = useState(false);
-  const [errorGet, setErrorGet] = useState<string | null>(null);
-  const [resultadoGet, setResultadoGet] = useState<ResultadoPruebaGet | null>(null);
-
-  // 3. Diagnóstico técnico de entorno
+  // 2. Diagnóstico técnico de entorno
   const [entorno, setEntorno] = useState<RespuestaEntorno | null>(null);
   const [cargandoEntorno, setCargandoEntorno] = useState(false);
   const [errorEntorno, setErrorEntorno] = useState<string | null>(null);
@@ -268,53 +243,6 @@ export function EntornoBackend() {
     void cargarBd();
     void cargarEntorno();
   }, [cargarBd, cargarEntorno]);
-
-  function alCambiarRutaPredefinida(nuevaRuta: string) {
-    setRutaSeleccionada(nuevaRuta);
-    setRutaCustom(nuevaRuta);
-  }
-
-  async function manejarProbarGet(evento: FormEvent) {
-    evento.preventDefault();
-    const rutaLimpia = rutaCustom.trim();
-    if (!rutaLimpia) {
-      setErrorGet("Indica una ruta GET para probar.");
-      return;
-    }
-    const rutaNormalizada = rutaLimpia.startsWith("/") ? rutaLimpia : `/${rutaLimpia}`;
-
-    setProbandoGet(true);
-    setErrorGet(null);
-    const inicio = performance.now();
-    try {
-      const res = await fetch(rutaNormalizada, { method: "GET" });
-      const duracionMs = Math.round(performance.now() - inicio);
-      const texto = await res.text();
-      let cuerpoFormateado = texto;
-      try {
-        const parsed: unknown = JSON.parse(texto);
-        cuerpoFormateado = JSON.stringify(parsed, null, 2);
-      } catch {
-        // Si la respuesta no es JSON válido, mostrar texto plano
-      }
-      setResultadoGet({
-        ruta: rutaNormalizada,
-        codigoHttp: res.status,
-        ok: res.ok,
-        duracionMs,
-        cuerpoFormateado: cuerpoFormateado || "(respuesta vacía)",
-      });
-    } catch (err) {
-      setErrorGet(
-        err instanceof Error
-          ? err.message
-          : `Error de red al consultar ${rutaNormalizada}`
-      );
-      setResultadoGet(null);
-    } finally {
-      setProbandoGet(false);
-    }
-  }
 
   const tablas = bd?.tablas ?? [];
   const herramientas = normalizarHerramientas(entorno?.herramientas);
@@ -396,82 +324,9 @@ export function EntornoBackend() {
         )}
       </Paso>
 
-      {/* 2. Probador rápido de endpoints GET */}
+      {/* 2. Diagnóstico técnico de entorno */}
       <Paso
         numero={2}
-        titulo="Probador rápido de endpoints GET"
-        ayuda="Ejecuta peticiones GET directas contra el backend FastAPI e inspecciona el JSON devuelto."
-      >
-        <form className="formulario-grid" onSubmit={(e) => void manejarProbarGet(e)}>
-          <div className="campo-grupo">
-            <label className="campo-etiqueta" htmlFor="ruta-preset-get">
-              Ruta predefinida
-            </label>
-            <select
-              id="ruta-preset-get"
-              className="campo-select"
-              value={rutaSeleccionada}
-              onChange={(e) => alCambiarRutaPredefinida(e.target.value)}
-            >
-              {RUTAS_GET_PREDEFINIDAS.map((ruta) => (
-                <option key={ruta} value={ruta}>
-                  {ruta}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="campo-grupo">
-            <label className="campo-etiqueta" htmlFor="ruta-custom-get">
-              Ruta GET personalizada
-            </label>
-            <input
-              id="ruta-custom-get"
-              className="campo-entrada"
-              value={rutaCustom}
-              onChange={(e) => setRutaCustom(e.target.value)}
-              placeholder="/api/salud"
-            />
-          </div>
-
-          <div className="campo-grupo campo-ancho-completo">
-            <button type="submit" className="boton-primario" disabled={probandoGet}>
-              <Play size={15} />
-              {probandoGet ? "Consultando..." : "Probar GET"}
-            </button>
-          </div>
-        </form>
-
-        {errorGet && <Aviso tipo="alerta">{errorGet}</Aviso>}
-
-        {resultadoGet && (
-          <div className="campo-grupo e-56f435">
-            <div
-              className="e-7d4fa6"
-            >
-              <span className="campo-etiqueta e-116966">
-                Respuesta de {resultadoGet.ruta}
-              </span>
-              <div className="e-48a19c">
-                <span className="etiqueta-item">
-                  HTTP {resultadoGet.codigoHttp} ({resultadoGet.ok ? "OK" : "Error"})
-                </span>
-                <span className="etiqueta-item">{resultadoGet.duracionMs} ms</span>
-              </div>
-            </div>
-            <pre
-       className="bloque-codigo e-70bfe1"
-       
-      >
-              {resultadoGet.cuerpoFormateado}
-            </pre>
-          </div>
-        )}
-      </Paso>
-
-      {/* 3. Diagnóstico técnico de entorno */}
-      <Paso
-        numero={3}
         titulo="Diagnóstico técnico de entorno"
         ayuda="Estado del runtime Python, sistema operativo, aceleración GPU, binarios CLI y variables de .env."
       >

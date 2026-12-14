@@ -11,14 +11,11 @@ Stack: Python (servidor HTTP de libreria estandar en `Api/servidor.py`), SQLite 
 
 ## Vision general
 
-La interfaz consolida 6 espacios principales en `Ui/Src/App.tsx` (`ELEMENTOS_NAV`):
+La interfaz consolida 3 espacios principales en `Ui/Src/App.tsx` (`ELEMENTOS_NAV`):
 
-1. **Mapa Visual** (`mapa`, vista inicial por defecto): lienzo vivo, catalogo de objetos visuales, evaluacion de Sello y relaciones front-back-SQL.
-2. **Documentacion** (`documentacion`): visor vivo de los `.md` en la raiz de `Documentacion/`, estandares documentales y referencias.
-3. **Front** (`front`): referentes web (carpeta local, Git, URL publica con Playwright), templates extraidas exportables a HTML/CSS, React, Vue y Svelte, Design Tokens con verificador WCAG 2.1, Componentes UI (Playground, **Inspector visual en vivo** mediante proxy `localhost` mismo-origen con marcadores `#n` y copia de `CAMBIOS MAPA`, y **Catalogo vivo** sincronizado por hash) y constructor de landings.
-4. **Back** (`back`): comparador de referentes de arquitectura e inspector de entorno y base de datos SQLite.
-5. **Analisis** (`analisis`): diagnostico unificado con Scorecard 0-100, Auto-Auditoria y auditoria tecnica de UI (`Auditoria.tsx`), Cartografia/generacion/diagnostico (`Codigo.tsx`), Examen PISA y propuestas de Frontend.
-6. **Mundo** (`mundo`): memoria persistente del proyecto en SQLite (referentes, documentos, hallazgos, decisiones y propuestas).
+1. **Visor Front** (`front`, vista inicial por defecto): lienzo en vivo con proxy `localhost` mismo-origen, marcado `#n`, comentarios de revision sobre elementos o pantalla completa, previsualizacion de propuestas visuales, catalogo de objetos, evaluacion de Sello, referentes web y paleta/contraste WCAG 2.1.
+2. **Grafo Back** (`back`): grafo visual SVG interactivo de dependencias e impacto (`Front -> API -> Back -> SQL`), comparador de referentes de arquitectura e inspector de entorno y base de datos SQLite.
+3. **Docs y Archivos** (`documentacion`): documentacion viva (`1_PROGRAMA.md`, ADRs y estandares), arbol visual de archivos con diagnostico de organizacion de carpetas y memoria de decisiones, hallazgos y propuestas.
 
 ## Arquitectura
 
@@ -69,6 +66,6 @@ Backend/        Nucleo: rutas, SQLite, configuracion
 Modulos/        Auditoria (incl. Sello), Codigo, Mapa, Mcp, Mundo, Referentes
 Documentacion/  Documentacion del programa
 Tests/          Pruebas y validacion de arquitectura
-Ui/             React + TypeScript + Vite (Mapa, Documentacion, Front, Back, Analisis, Mundo)
+Ui/             React + TypeScript + Vite (Visor Front, Grafo Back, Docs y Archivos)
 Datos/          Datos locales (no versionar)
 ```

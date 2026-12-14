@@ -1,13 +1,10 @@
 import type { ContextoAppDiseno, ReferenteWeb, TipoReferente } from "../../Base/tipos";
 
-export type TabDetalle = "resumen" | "templates" | "tokens" | "componentes" | "landings";
+export type TabDetalle = "resumen" | "tokens";
 
 export const PESTANAS_DETALLE: Array<{ id: TabDetalle; etiqueta: string }> = [
   { id: "resumen", etiqueta: "Resumen y Captura" },
-  { id: "templates", etiqueta: "Templates extraídas" },
-  { id: "tokens", etiqueta: "Design Tokens y WCAG" },
-  { id: "componentes", etiqueta: "Componentes UI" },
-  { id: "landings", etiqueta: "Landings" },
+  { id: "tokens", etiqueta: "Paleta y contraste WCAG" },
 ];
 
 export const CONTEXTOS_APP: Array<{ id: ContextoAppDiseno; etiqueta: string }> = [

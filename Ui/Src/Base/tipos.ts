@@ -1,10 +1,4 @@
-export type VistaEstudio =
-  | "mapa"
-  | "documentacion"
-  | "front"
-  | "back"
-  | "analisis"
-  | "mundo";
+export type VistaEstudio = "front" | "back" | "documentacion";
 
 export interface SaludServidor {
   estado: string;
@@ -947,3 +941,38 @@ export interface PropuestaPisa {
 }
 
 export type DecisionPisa = "aprobada" | "rechazada";
+
+export type TipoNodoGrafo = "front" | "api" | "modulo" | "sql";
+
+export interface NodoGrafoImpacto {
+  id: string;
+  tipo: TipoNodoGrafo | string;
+  etiqueta: string;
+  archivo?: string;
+}
+
+export interface AristaGrafoImpacto {
+  origen: string;
+  destino: string;
+  tipo: string;
+}
+
+export interface ResumenGrafoImpacto {
+  total_nodos: number;
+  total_aristas: number;
+  por_tipo_nodo: Record<string, number>;
+  por_tipo_arista: Record<string, number>;
+  total_impactados: number;
+}
+
+export interface RespuestaGrafoImpacto {
+  ok: boolean;
+  ruta_app: string;
+  archivo_objetivo: string;
+  resumen: ResumenGrafoImpacto;
+  nodos: NodoGrafoImpacto[];
+  aristas: AristaGrafoImpacto[];
+  impactados: string[];
+  rutas_impactadas: string[];
+  nodos_impactados: string[];
+}

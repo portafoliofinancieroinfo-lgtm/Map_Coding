@@ -21,6 +21,7 @@ import type {
   RespuestaExplorarProyecto,
   RespuestaExportarKitWeb,
   RespuestaGenerarApp,
+  RespuestaGrafoImpacto,
   RespuestaGuardarPiezaCatalogoVivo,
   RespuestaLeerArchivo,
   RespuestaMapaProyecto,
@@ -472,6 +473,19 @@ export function generarMapaProyecto(
     ...(entrada.filtro?.trim() ? { filtro: entrada.filtro.trim() } : {}),
     ...(typeof entrada.forzar === "boolean" ? { forzar: entrada.forzar } : {}),
   });
+}
+
+export function obtenerGrafoImpacto(
+  rutaApp?: string,
+  archivoObjetivo?: string
+): Promise<ResultadoApi<RespuestaGrafoImpacto>> {
+  const params = new URLSearchParams();
+  if (rutaApp?.trim()) params.set("ruta_app", rutaApp.trim());
+  if (archivoObjetivo?.trim()) params.set("archivo_objetivo", archivoObjetivo.trim());
+  const qs = params.toString();
+  return llamarApi<RespuestaGrafoImpacto>(
+    `/api/codigo/grafo-impacto${qs ? `?${qs}` : ""}`
+  );
 }
 
 export function autoAnalizarApp(

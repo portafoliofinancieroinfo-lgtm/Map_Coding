@@ -4,12 +4,14 @@ import {
   Database,
   FileCode2,
   Folder,
+  FolderCheck,
   FolderTree,
   RefreshCw,
   Route,
   Server,
 } from "lucide-react";
 import {
+  diagnosticarEstructuraProyecto,
   explorarProyectoCodigo,
   generarMapaProyecto,
   leerArchivoProyectoCodigo,
@@ -18,6 +20,7 @@ import { Aviso, Ayuda, Paso } from "../../Base/componentes";
 import type {
   EntradaArbolProyecto,
   EstadoConexionMapa,
+  RespuestaDiagnosticoEstructura,
   RespuestaLeerArchivo,
   RespuestaMapaProyecto,
 } from "../../Base/tipos";
@@ -43,6 +46,9 @@ export function ExploradorCodigoPanel() {
   const [errorExplorar, setErrorExplorar] = useState<string | null>(null);
   const [entradasArbol, setEntradasArbol] = useState<EntradaArbolProyecto[]>([]);
   const [archivoAbierto, setArchivoAbierto] = useState<RespuestaLeerArchivo | null>(null);
+  const [diagnosticando, setDiagnosticando] = useState(false);
+  const [errorEstructura, setErrorEstructura] = useState<string | null>(null);
+  const [estructura, setEstructura] = useState<RespuestaDiagnosticoEstructura | null>(null);
 
   const [filtroMapa, setFiltroMapa] = useState("");
   const [mapeando, setMapeando] = useState(false);
@@ -62,6 +68,23 @@ export function ExploradorCodigoPanel() {
       return;
     }
     setEntradasArbol(res.datos.entradas);
+  }
+
+  async function manejarDiagnosticarEstructura() {
+    setDiagnosticando(true);
+    setErrorEstructura(null);
+    try {
+      const res = await diagnosticarEstructuraProyecto({
+        ruta_app: rutaExplorar.trim() || undefined,
+      });
+      if (!res.ok) {
+        setErrorEstructura(res.error);
+        return;
+      }
+      setEstructura(res.datos);
+    } finally {
+      setDiagnosticando(false);
+    }
   }
 
   async function manejarAbrirArchivo(rel: string) {
@@ -167,9 +190,68 @@ export function ExploradorCodigoPanel() {
             <FolderTree size={14} />
             <span>{explorando ? "Cargando..." : "Cargar árbol"}</span>
           </button>
+          <button
+            type="button"
+            className="boton-secundario"
+            disabled={diagnosticando}
+            onClick={() => void manejarDiagnosticarEstructura()}
+          >
+            <FolderCheck size={14} />
+            <span>{diagnosticando ? "Analizando..." : "Diagnosticar carpetas"}</span>
+          </button>
         </div>
 
         {errorExplorar && <Aviso tipo="alerta">{errorExplorar}</Aviso>}
+        {errorEstructura && <Aviso tipo="alerta">{errorEstructura}</Aviso>}
+
+        {estructura && (
+          <div className="panel-resultado">
+            <div className="mapa-resumen-grid">
+              <div className="mapa-metrica metrica-exito">
+                <span className="mapa-metrica-valor">
+                  {estructura.puntaje_documentacion_y_estructura}/100
+                </span>
+                <span className="mapa-metrica-etiqueta">Docs y Estructura</span>
+              </div>
+              <div className="mapa-metrica">
+                <span className="mapa-metrica-valor">{estructura.puntaje_organizacion}/100</span>
+                <span className="mapa-metrica-etiqueta">Organización</span>
+              </div>
+              <div className="mapa-metrica">
+                <span className="mapa-metrica-valor">{estructura.medicion.carpetas_medidas}</span>
+                <span className="mapa-metrica-etiqueta">Carpetas</span>
+              </div>
+              <div className="mapa-metrica metrica-aviso">
+                <span className="mapa-metrica-valor">{estructura.raiz.sueltos.length}</span>
+                <span className="mapa-metrica-etiqueta">Sueltos en raíz</span>
+              </div>
+            </div>
+
+            {estructura.carpetas_medidas.length > 0 && (
+              <div className="grid-mejoras">
+                {estructura.carpetas_medidas.slice(0, 12).map((c) => (
+                  <article key={c.carpeta} className="tarjeta-mejora">
+                    <div className="tarjeta-mejora-cabecera">
+                      <strong>{c.carpeta}</strong>
+                      <span className="etiqueta-item">{c.estado}</span>
+                    </div>
+                    <p className="ayuda-campo">
+                      {c.archivos} archivo(s) · {c.peso} · prof. {c.profundidad}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+
+            {estructura.movimientos_sugeridos.length > 0 && (
+              <ul className="lista-archivos">
+                {estructura.movimientos_sugeridos.map((mov, idx) => (
+                  <li key={idx}>{mov}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         {(entradasArbol.length > 0 || archivoAbierto) && (
           <div className="e-066037">

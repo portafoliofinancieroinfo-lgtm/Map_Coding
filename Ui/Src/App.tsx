@@ -1,13 +1,9 @@
 import { lazy, useEffect, useState } from "react";
 import {
-  Activity,
   BookOpen,
   Code2,
   Compass,
   ExternalLink,
-  Globe,
-  Map,
-  Palette,
   RefreshCw,
   Sparkles,
 } from "lucide-react";
@@ -34,10 +30,12 @@ import { MUESTRAS_TEMA } from "./Base/paletas";
 import { VistaDiferida } from "./Base/VistaDiferida";
 
 // Cada espacio se descarga la primera vez que se abre (ver Base/VistaDiferida.tsx).
-const Analisis = lazy(() => import("./Modulos/Analisis/Analisis").then((m) => ({ default: m.Analisis })));
 const EntornoBackend = lazy(() => import("./Modulos/Codigo/EntornoBackend").then((m) => ({ default: m.EntornoBackend })));
+const ExploradorCodigoPanel = lazy(() => import("./Modulos/Codigo/ExploradorCodigoPanel").then((m) => ({ default: m.ExploradorCodigoPanel })));
+const GrafoImpactoPanel = lazy(() => import("./Modulos/Codigo/GrafoImpactoPanel").then((m) => ({ default: m.GrafoImpactoPanel })));
 const ReferentesArquitectura = lazy(() => import("./Modulos/Codigo/ReferentesArquitectura").then((m) => ({ default: m.ReferentesArquitectura })));
 const Documentacion = lazy(() => import("./Modulos/Documentacion/Documentacion").then((m) => ({ default: m.Documentacion })));
+const TokensUi = lazy(() => import("./Modulos/Frontend/TokensUi").then((m) => ({ default: m.TokensUi })));
 const MapaVisual = lazy(() => import("./Modulos/Mapa/MapaVisual").then((m) => ({ default: m.MapaVisual })));
 const Mundo = lazy(() => import("./Modulos/Mundo/Mundo").then((m) => ({ default: m.Mundo })));
 const Referentes = lazy(() => import("./Modulos/Referentes/Referentes").then((m) => ({ default: m.Referentes })));
@@ -46,43 +44,25 @@ const ELEMENTOS_NAV: Array<{
   id: VistaEstudio;
   etiqueta: string;
   subtitulo: string;
-  icono: typeof Palette;
+  icono: typeof Compass;
 }> = [
   {
-    id: "mapa",
-    etiqueta: "Mapa Visual",
-    subtitulo: "Lienzo vivo, catálogo de objetos visuales y relaciones front-back-SQL.",
-    icono: Map,
-  },
-  {
-    id: "documentacion",
-    etiqueta: "Documentación",
-    subtitulo: "Referencias documentales, plantillas estructurales y manual vivo.",
-    icono: BookOpen,
-  },
-  {
     id: "front",
-    etiqueta: "Front",
-    subtitulo: "Referentes visuales, Templates multi-framework, Tokens WCAG, Componentes y Landings.",
+    etiqueta: "Visor Front",
+    subtitulo: "App en vivo, marcado #n, propuestas visuales, referentes y paleta WCAG.",
     icono: Compass,
   },
   {
     id: "back",
-    etiqueta: "Back",
-    subtitulo: "Arquitecturas de referencia, seguridad estructural, entorno y base de datos.",
+    etiqueta: "Grafo Back",
+    subtitulo: "Grafo visual interactivo Front → API → Back → SQL, arquetipos y entorno local.",
     icono: Code2,
   },
   {
-    id: "analisis",
-    etiqueta: "Análisis",
-    subtitulo: "Diagnóstico unificado: Scorecard 0–100, Examen PISA, seguridad y propuestas de Frontend.",
-    icono: Activity,
-  },
-  {
-    id: "mundo",
-    etiqueta: "Mundo",
-    subtitulo: "Memoria persistente del proyecto: referentes, documentos, hallazgos, decisiones y propuestas.",
-    icono: Globe,
+    id: "documentacion",
+    etiqueta: "Docs y Archivos",
+    subtitulo: "Documentación viva, árbol de archivos, diagnóstico de carpetas y decisiones.",
+    icono: BookOpen,
   },
 ];
 
@@ -98,8 +78,10 @@ const TEMAS_ESTUDIO: Array<{
 ];
 
 export function App() {
-  const [vista, setVista] = useState<VistaEstudio>("mapa");
-  const [tabBack, setTabBack] = useState<"arquitecturas" | "entorno">("arquitecturas");
+  const [vista, setVista] = useState<VistaEstudio>("front");
+  const [tabFront, setTabFront] = useState<"visor" | "referentes" | "paleta">("visor");
+  const [tabBack, setTabBack] = useState<"grafo" | "arquitecturas" | "entorno">("grafo");
+  const [tabDoc, setTabDoc] = useState<"docs" | "archivos" | "memoria">("docs");
 
   const [salud, setSalud] = useState<SaludServidor>({
     estado: "cargando",
@@ -221,7 +203,7 @@ export function App() {
             </div>
             <div>
               <p className="marca-nombre">Map_Coding</p>
-              <p className="marca-sub">Familia Maps · Documentación, Front, Back y Análisis</p>
+              <p className="marca-sub">Familia Maps · Visor Front, Back y Docs</p>
             </div>
           </div>
 
@@ -313,38 +295,79 @@ export function App() {
         </header>
 
         <section className="cuerpo-vista">
-          <VistaDiferida activa={vista === "mapa"}>
-            <MapaVisual />
-          </VistaDiferida>
-
-          <VistaDiferida activa={vista === "documentacion"}>
-            <Documentacion />
-          </VistaDiferida>
-
           <VistaDiferida activa={vista === "front"}>
-            <Referentes
-              referentes={referentes}
-              cargando={cargandoInicial}
-              error={errorReferentes}
-              onAgregarReferente={manejarAgregarReferente}
-              onAnalizarReferente={manejarAnalizarReferente}
-              onActualizarReferente={manejarActualizarReferente}
-              onEliminarReferente={manejarEliminarReferente}
-              onRecargarReferentes={(nuevos) => {
-                if (nuevos) {
-                  setReferentes(nuevos);
-                  setErrorReferentes(null);
-                  return;
-                }
-                void cargarDatosEstudio();
-              }}
-            />
+            <div className="grupo-chips e-2b583d" role="tablist" aria-label="Secciones de Visor Front">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tabFront === "visor"}
+                className={`chip-formato ${tabFront === "visor" ? "activo" : ""}`}
+                onClick={() => setTabFront("visor")}
+              >
+                App en vivo y Propuestas
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tabFront === "referentes"}
+                className={`chip-formato ${tabFront === "referentes" ? "activo" : ""}`}
+                onClick={() => setTabFront("referentes")}
+              >
+                Referentes visuales ({referentes.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tabFront === "paleta"}
+                className={`chip-formato ${tabFront === "paleta" ? "activo" : ""}`}
+                onClick={() => setTabFront("paleta")}
+              >
+                Paleta y contraste
+              </button>
+            </div>
+
+            <div hidden={tabFront !== "visor"}>
+              <MapaVisual />
+            </div>
+            <div hidden={tabFront !== "referentes"}>
+              <Referentes
+                referentes={referentes}
+                cargando={cargandoInicial}
+                error={errorReferentes}
+                onAgregarReferente={manejarAgregarReferente}
+                onAnalizarReferente={manejarAnalizarReferente}
+                onActualizarReferente={manejarActualizarReferente}
+                onEliminarReferente={manejarEliminarReferente}
+                onRecargarReferentes={(nuevos) => {
+                  if (nuevos) {
+                    setReferentes(nuevos);
+                    setErrorReferentes(null);
+                    return;
+                  }
+                  void cargarDatosEstudio();
+                }}
+              />
+            </div>
+            <div hidden={tabFront !== "paleta"}>
+              <TokensUi />
+            </div>
           </VistaDiferida>
 
           <VistaDiferida activa={vista === "back"}>
-            <div className="grupo-chips e-2b583d">
+            <div className="grupo-chips e-2b583d" role="tablist" aria-label="Secciones de Grafo Back">
               <button
                 type="button"
+                role="tab"
+                aria-selected={tabBack === "grafo"}
+                className={`chip-formato ${tabBack === "grafo" ? "activo" : ""}`}
+                onClick={() => setTabBack("grafo")}
+              >
+                Grafo de impacto
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tabBack === "arquitecturas"}
                 className={`chip-formato ${tabBack === "arquitecturas" ? "activo" : ""}`}
                 onClick={() => setTabBack("arquitecturas")}
               >
@@ -352,11 +375,16 @@ export function App() {
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={tabBack === "entorno"}
                 className={`chip-formato ${tabBack === "entorno" ? "activo" : ""}`}
                 onClick={() => setTabBack("entorno")}
               >
                 Entorno y Base de Datos
               </button>
+            </div>
+            <div hidden={tabBack !== "grafo"}>
+              <GrafoImpactoPanel />
             </div>
             <div hidden={tabBack !== "arquitecturas"}>
               <ReferentesArquitectura />
@@ -366,12 +394,45 @@ export function App() {
             </div>
           </VistaDiferida>
 
-          <VistaDiferida activa={vista === "analisis"}>
-            <Analisis />
-          </VistaDiferida>
-
-          <VistaDiferida activa={vista === "mundo"}>
-            <Mundo rutaApp={rutaApp} />
+          <VistaDiferida activa={vista === "documentacion"}>
+            <div className="grupo-chips e-2b583d" role="tablist" aria-label="Secciones de Docs y Archivos">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tabDoc === "docs"}
+                className={`chip-formato ${tabDoc === "docs" ? "activo" : ""}`}
+                onClick={() => setTabDoc("docs")}
+              >
+                Documentación viva
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tabDoc === "archivos"}
+                className={`chip-formato ${tabDoc === "archivos" ? "activo" : ""}`}
+                onClick={() => setTabDoc("archivos")}
+              >
+                Árbol y Carpetas
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tabDoc === "memoria"}
+                className={`chip-formato ${tabDoc === "memoria" ? "activo" : ""}`}
+                onClick={() => setTabDoc("memoria")}
+              >
+                Decisiones y Propuestas
+              </button>
+            </div>
+            <div hidden={tabDoc !== "docs"}>
+              <Documentacion />
+            </div>
+            <div hidden={tabDoc !== "archivos"}>
+              <ExploradorCodigoPanel />
+            </div>
+            <div hidden={tabDoc !== "memoria"}>
+              <Mundo rutaApp={rutaApp} />
+            </div>
           </VistaDiferida>
         </section>
       </main>

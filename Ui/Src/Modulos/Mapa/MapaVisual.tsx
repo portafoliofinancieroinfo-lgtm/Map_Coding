@@ -162,6 +162,26 @@ export function MapaVisual() {
     enviarModoIframe(siguiente);
   }
 
+  function agregarComentarioPantalla() {
+    setMarcadores((previos) => {
+      const numero = previos.length + 1;
+      const nuevo: MarcadorInspectorVivo = {
+        numero,
+        selector: "pantalla-completa",
+        texto_visible: `Pantalla (${anchoDispositivo})`,
+        texto_nuevo: "",
+        estilos_antes: {},
+        estilos_despues: {},
+        origen: archivoSeleccionado || urlApp,
+        componente: "Pantalla completa",
+        nota: "",
+      };
+      const siguiente = [...previos, nuevo];
+      setIndiceMarcadorActivo(siguiente.length - 1);
+      return siguiente;
+    });
+  }
+
   async function manejarElegirCarpeta() {
     const res = await elegirCarpetaSistema(rutaApp);
     if (!res.ok) {
@@ -595,6 +615,13 @@ export function MapaVisual() {
                   >
                     <Crosshair size={13} />
                     <span>{modoMarcar ? "Marcando #n (Activo)" : "Marcar #n"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="mapa-chip"
+                    onClick={agregarComentarioPantalla}
+                  >
+                    <span>+ Comentar pantalla</span>
                   </button>
                 </div>
               </>

@@ -374,21 +374,6 @@ textarea {
 
 /* Kanban Flujos */
 
-/* Media Lab */
-.barra-vram {
-  width: 100%;
-  height: 10px;
-  border-radius: var(--radio-pildora);
-  background: color-mix(in srgb, var(--color-lavanda-fria) 14%, transparent);
-  overflow: hidden;
-}
-
-.barra-vram-relleno {
-  height: 100%;
-  border-radius: var(--radio-pildora);
-  background: linear-gradient(90deg, var(--color-acento-primario), var(--color-acento-creativo));
-}
-
 @media (max-width: 1080px) {
   .estudio-marco {
     grid-template-columns: 1fr;

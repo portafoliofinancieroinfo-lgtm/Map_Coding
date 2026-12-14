@@ -11,9 +11,6 @@ import {
 } from "lucide-react";
 import { Aviso, Ayuda } from "../../Base/componentes";
 import type { ReferenteWeb } from "../../Base/tipos";
-import { ComponentesUi } from "../Frontend/ComponentesUi";
-import { LandingsUi } from "../Frontend/LandingsUi";
-import { TemplatesExtraidas } from "../Frontend/TemplatesExtraidas";
 import { TokensUi } from "../Frontend/TokensUi";
 import {
   CONTEXTOS_APP,
@@ -358,10 +355,7 @@ export function ReferenteDetalle({
         </section>
       )}
 
-      {tabDetalle === "templates" && <TemplatesExtraidas />}
       {tabDetalle === "tokens" && <TokensUi />}
-      {tabDetalle === "componentes" && <ComponentesUi />}
-      {tabDetalle === "landings" && <LandingsUi />}
     </div>
   );
 }
