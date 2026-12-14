@@ -408,6 +408,16 @@ def _guardar_cache_mapa(ruta_clave: str, hash_actual: str, mapa: dict[str, Any])
             )
 
 
+def _es_archivo_prueba(rel: str) -> bool:
+    """Detecta archivos de prueba para no contar endpoints o fixtures sinteticos como produccion."""
+    norm = rel.replace("\\", "/").lower()
+    partes = norm.split("/")
+    if any(p in {"tests", "test", "__tests__"} for p in partes[:-1]):
+        return True
+    nombre = partes[-1]
+    return nombre.startswith("test_") or nombre.endswith(("_test.py", ".test.ts", ".test.tsx", ".spec.ts", ".spec.tsx"))
+
+
 def generar_mapa_proyecto(
     ruta_app: str | None = None,
     filtro: str = "",
@@ -434,6 +444,8 @@ def generar_mapa_proyecto(
     esquemas_sql: list[dict[str, Any]] = []
 
     for rel, ruta_abs, _ in archivos:
+        if _es_archivo_prueba(rel):
+            continue
         ext = ruta_abs.suffix.lower()
         try:
             texto = ruta_abs.read_text(encoding="utf-8", errors="replace")
@@ -662,6 +674,8 @@ def construir_grafo_impacto(
         else None
     )
     for rel, ruta_abs, _ in archivos:
+        if _es_archivo_prueba(rel):
+            continue
         ext = ruta_abs.suffix.lower()
         if ext not in {".py", ".go", ".js", ".ts"}:
             continue

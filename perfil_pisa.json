@@ -1,11 +1,11 @@
 {
   "version_esquema": 1,
   "estado": "aprobado",
-  "generado_en": "2026-12-11",
+  "generado_en": "2026-12-14",
   "fuentes": {
     "AGENTS.md": "sha256:196064342aef70dd2aa31671755841b7e50aa8619b7f6328331ff8ce7e156c64",
-    "README.md": "sha256:e35160f4c5ca5560baadd0032955bed2e661316526ef3b8e7d0e319655d22d2d",
-    "Documentacion/1_PROGRAMA.md": "sha256:bd211b06a1a5090c6030c54a1f613cfebcb8844bdd929f2b2f6e825fa5e7fe72"
+    "README.md": "sha256:04e92b7cff4fb2b3a041f0dfc0bd007e98da674ebe4e46d105f5be5f36efb6ad",
+    "Documentacion/1_PROGRAMA.md": "sha256:802d82b98828ae857db3763f59619a6bbc72e89ab4e73434cfe5dcd63926de1f"
   },
   "lineas_base": {
     "estilos_inline": 458
