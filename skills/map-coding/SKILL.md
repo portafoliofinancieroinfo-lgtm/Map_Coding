@@ -39,6 +39,8 @@ Ejemplo:
 - `estructura [--ruta-app ...]`
 - `arquitecturas`: `listar [--tipo-proyecto ...]`, `comparar [--tipo-proyecto ...] [--escenario ...]`, `diagnosticar [--ruta-app ...]`
 - `bd` (inspecciona tablas y conteos SQLite)
+- `bd-auditar [--ruta ...]` (audita BDs, verifica BD unica, detecta tablas duplicadas/huerfanas, salud SQLite, plan de poda/fusion y referencias)
+- `bd-optimizar --ruta-bd ... [--aplicar]` (dry-run u optimizacion segura SQLite con respaldo `.bak`, WAL, `ANALYZE`, `PRAGMA optimize` y `VACUUM`)
 - `entorno` (diagnostico tecnico local)
 - `proponer [--ruta-app ...]` (propuestas de evolucion Backend: endpoints huerfanos, desacoplamiento, tests, capas)
 - `proponer-docs [--ruta-app ...]` (propuestas de documentacion faltante con plantillas y reorganizacion)

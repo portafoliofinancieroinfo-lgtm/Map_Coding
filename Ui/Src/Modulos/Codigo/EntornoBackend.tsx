@@ -1,17 +1,33 @@
 import { useCallback, useEffect, useState } from "react";
 import {
+  AlertTriangle,
+  BookOpen,
   CheckCircle2,
   Columns3,
   Cpu,
   Database,
+  FolderOpen,
+  GitMerge,
   KeyRound,
   RefreshCw,
   Server,
+  ShieldCheck,
+  Sparkles,
   Table2,
   Terminal,
+  Wrench,
   XCircle,
 } from "lucide-react";
+import {
+  auditarBasesDatosBackend,
+  elegirCarpetaSistema,
+  optimizarBaseDatosBackend,
+} from "../../Base/api";
 import { Aviso, Ayuda, Paso } from "../../Base/componentes";
+import type {
+  RespuestaAuditoriaBd,
+  RespuestaOptimizarBd,
+} from "../../Base/tipos";
 
 interface ColumnaSqlite {
   nombre: string;
@@ -192,7 +208,17 @@ export function EntornoBackend() {
   const [cargandoBd, setCargandoBd] = useState(false);
   const [errorBd, setErrorBd] = useState<string | null>(null);
 
-  // 2. Diagnóstico técnico de entorno
+  // 2. Auditoría, Poda/Fusión, Optimización y Referencias de BD
+  const [rutaAuditoria, setRutaAuditoria] = useState("");
+  const [auditoriaBd, setAuditoriaBd] = useState<RespuestaAuditoriaBd | null>(null);
+  const [cargandoAuditoria, setCargandoAuditoria] = useState(false);
+  const [errorAuditoria, setErrorAuditoria] = useState<string | null>(null);
+  const [optimizandoRuta, setOptimizandoRuta] = useState<string | null>(null);
+  const [confirmandoRuta, setConfirmandoRuta] = useState<string | null>(null);
+  const [resultadoOptimizar, setResultadoOptimizar] = useState<RespuestaOptimizarBd | null>(null);
+  const [errorOptimizar, setErrorOptimizar] = useState<string | null>(null);
+
+  // 3. Diagnóstico técnico de entorno
   const [entorno, setEntorno] = useState<RespuestaEntorno | null>(null);
   const [cargandoEntorno, setCargandoEntorno] = useState(false);
   const [errorEntorno, setErrorEntorno] = useState<string | null>(null);
@@ -218,6 +244,46 @@ export function EntornoBackend() {
     }
   }, []);
 
+  const cargarAuditoriaBd = useCallback(async (rutaObjetivo?: string) => {
+    setCargandoAuditoria(true);
+    setErrorAuditoria(null);
+    const res = await auditarBasesDatosBackend(rutaObjetivo);
+    if (res.ok) {
+      setAuditoriaBd(res.datos);
+    } else {
+      setErrorAuditoria(res.error);
+    }
+    setCargandoAuditoria(false);
+  }, []);
+
+  const elegirCarpetaAuditoria = useCallback(async () => {
+    const res = await elegirCarpetaSistema(rutaAuditoria);
+    if (res.ok && res.datos.ruta) {
+      setRutaAuditoria(res.datos.ruta);
+      void cargarAuditoriaBd(res.datos.ruta);
+    }
+  }, [rutaAuditoria, cargarAuditoriaBd]);
+
+  const ejecutarOptimizacion = useCallback(
+    async (rutaBd: string, aplicar: boolean) => {
+      setOptimizandoRuta(rutaBd);
+      setErrorOptimizar(null);
+      const res = await optimizarBaseDatosBackend(rutaBd, aplicar);
+      if (res.ok) {
+        setResultadoOptimizar(res.datos);
+        if (aplicar) {
+          setConfirmandoRuta(null);
+          void cargarAuditoriaBd(rutaAuditoria);
+          void cargarBd();
+        }
+      } else {
+        setErrorOptimizar(res.error);
+      }
+      setOptimizandoRuta(null);
+    },
+    [cargarAuditoriaBd, cargarBd, rutaAuditoria]
+  );
+
   const cargarEntorno = useCallback(async () => {
     setCargandoEntorno(true);
     setErrorEntorno(null);
@@ -241,8 +307,9 @@ export function EntornoBackend() {
 
   useEffect(() => {
     void cargarBd();
+    void cargarAuditoriaBd();
     void cargarEntorno();
-  }, [cargarBd, cargarEntorno]);
+  }, [cargarBd, cargarAuditoriaBd, cargarEntorno]);
 
   const tablas = bd?.tablas ?? [];
   const herramientas = normalizarHerramientas(entorno?.herramientas);
@@ -257,9 +324,7 @@ export function EntornoBackend() {
         titulo="Inspector SQLite"
         ayuda="Estructura viva de las tablas locales, conteo de registros y columnas detectadas."
       >
-        <div
-          className="e-659e26"
-        >
+        <div className="e-659e26">
           <div className="e-015a5e">
             <Database size={16} />
             <span className="ayuda-campo e-116966">
@@ -299,9 +364,7 @@ export function EntornoBackend() {
                     {tabla.filas} {tabla.filas === 1 ? "fila" : "filas"}
                   </span>
                 </div>
-                <div
-                  className="e-b1d66d"
-                >
+                <div className="e-b1d66d">
                   <Columns3 size={13} />
                   <span className="ayuda-campo e-116966">
                     Columnas ({tabla.columnas.length})
@@ -311,7 +374,10 @@ export function EntornoBackend() {
                   {tabla.columnas.map((colRaw, idx) => {
                     const col = normalizarColumna(colRaw);
                     return (
-                      <span key={`${tabla.nombre}-${col.nombre}-${idx}`} className="etiqueta-item">
+                      <span
+                        key={`${tabla.nombre}-${col.nombre}-${idx}`}
+                        className="etiqueta-item"
+                      >
                         {col.nombre}
                         {col.tipo ? `: ${col.tipo}` : ""}
                       </span>
@@ -324,15 +390,311 @@ export function EntornoBackend() {
         )}
       </Paso>
 
-      {/* 2. Diagnóstico técnico de entorno */}
+      {/* 2. Auditoría, Poda/Fusión, Optimización y Referencias de BD */}
       <Paso
         numero={2}
+        titulo="Auditoría, Poda/Fusión, Optimización y Referencias de BD"
+        ayuda="Verifica si el backend usa una sola BD consistente, detecta tablas duplicadas o huérfanas, propone un plan seguro de poda/fusión y optimiza SQLite con respaldo .bak."
+      >
+        <div className="campo-grupo">
+          <label htmlFor="ruta-auditoria-bd" className="campo-etiqueta">
+            Carpeta del proyecto a auditar (vacío = proyecto actual)
+          </label>
+          <div className="e-659e26">
+            <input
+              id="ruta-auditoria-bd"
+              type="text"
+              className="campo-entrada"
+              value={rutaAuditoria}
+              onChange={(e) => setRutaAuditoria(e.target.value)}
+              placeholder="Ej. C:\Proyectos\MiApp (dejar vacío para Map_Coding)"
+            />
+            <button
+              type="button"
+              className="boton-secundario"
+              onClick={() => void elegirCarpetaAuditoria()}
+            >
+              <FolderOpen size={15} />
+              Elegir carpeta
+            </button>
+            <button
+              type="button"
+              className="boton-primario"
+              onClick={() => void cargarAuditoriaBd(rutaAuditoria)}
+              disabled={cargandoAuditoria}
+            >
+              <RefreshCw size={15} />
+              {cargandoAuditoria ? "Auditando..." : "Auditar BD"}
+            </button>
+          </div>
+        </div>
+
+        {errorAuditoria && <Aviso tipo="alerta">{errorAuditoria}</Aviso>}
+
+        {auditoriaBd && (
+          <>
+            <Aviso tipo={auditoriaBd.usa_bd_unica ? "exito" : "alerta"}>
+              <strong>
+                {auditoriaBd.usa_bd_unica
+                  ? "Fuente Única de Verdad verificada"
+                  : "Atención: múltiples bases de datos o rutas detectadas"}
+              </strong>{" "}
+              — {auditoriaBd.motivo_bd_unica}
+            </Aviso>
+
+            <div className="etiqueta-lista e-87c136">
+              <span className="etiqueta-item">
+                Archivos BD: {auditoriaBd.resumen.total_archivos_bd}
+              </span>
+              <span className="etiqueta-item">
+                Archivos SQL: {auditoriaBd.resumen.total_archivos_sql}
+              </span>
+              <span className="etiqueta-item">
+                Conexiones Back: {auditoriaBd.resumen.total_conexiones}
+              </span>
+              <span className="etiqueta-item">
+                Duplicados: {auditoriaBd.resumen.total_duplicados}
+              </span>
+              <span className="etiqueta-item">
+                Huérfanas: {auditoriaBd.resumen.total_huerfanas}
+              </span>
+              <span className="etiqueta-item">
+                Índices *_id faltantes: {auditoriaBd.resumen.total_indices_faltantes}
+              </span>
+            </div>
+
+            {/* Bases de datos detectadas + Optimizador SQLite */}
+            {auditoriaBd.bases_datos.length > 0 && (
+              <div className="campo-grupo e-87c136">
+                <span className="campo-etiqueta e-915275">
+                  <Wrench size={14} />
+                  Bases de datos detectadas y Optimizador SQLite
+                </span>
+                <div className="grid-mejoras">
+                  {auditoriaBd.bases_datos.map((archivoBd) => {
+                    const enProceso = optimizandoRuta === archivoBd.ruta_absoluta;
+                    const confirmando = confirmandoRuta === archivoBd.ruta_absoluta;
+                    return (
+                      <article key={archivoBd.ruta_relativa} className="tarjeta-mejora">
+                        <div className="tarjeta-mejora-cabecera">
+                          <strong className="e-915275">
+                            <Database size={15} />
+                            {archivoBd.ruta_relativa}
+                          </strong>
+                          <span className="etiqueta-item">{archivoBd.tamano_texto}</span>
+                        </div>
+                        <div className="etiqueta-lista">
+                          <span className="etiqueta-item">
+                            WAL: {archivoBd.salud.journal_mode ?? "desconocido"}
+                          </span>
+                          <span className="etiqueta-item">
+                            Freelist: {archivoBd.salud.freelist_count}
+                          </span>
+                          <span className="etiqueta-item">
+                            Integridad: {archivoBd.salud.integrity_check ?? "n/a"}
+                          </span>
+                          <span className="etiqueta-item">
+                            Tablas: {archivoBd.tablas.length}
+                          </span>
+                        </div>
+                        {archivoBd.salud.alertas.length > 0 && (
+                          <p className="ayuda-campo">
+                            {archivoBd.salud.alertas.join(" ")}
+                          </p>
+                        )}
+                        <div className="grupo-chips">
+                          <button
+                            type="button"
+                            className="boton-secundario"
+                            disabled={enProceso || !archivoBd.es_sqlite_valido}
+                            onClick={() =>
+                              void ejecutarOptimizacion(archivoBd.ruta_absoluta, false)
+                            }
+                          >
+                            <Sparkles size={14} />
+                            {enProceso ? "Analizando..." : "Simular (Dry-run)"}
+                          </button>
+                          {!confirmando ? (
+                            <button
+                              type="button"
+                              className="boton-primario"
+                              disabled={enProceso || !archivoBd.es_sqlite_valido}
+                              onClick={() => setConfirmandoRuta(archivoBd.ruta_absoluta)}
+                            >
+                              <ShieldCheck size={14} />
+                              Aplicar optimización
+                            </button>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                className="boton-primario"
+                                disabled={enProceso}
+                                onClick={() =>
+                                  void ejecutarOptimizacion(archivoBd.ruta_absoluta, true)
+                                }
+                              >
+                                Confirmar (.bak + WAL + VACUUM)
+                              </button>
+                              <button
+                                type="button"
+                                className="boton-secundario"
+                                disabled={enProceso}
+                                onClick={() => setConfirmandoRuta(null)}
+                              >
+                                Cancelar
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {errorOptimizar && <Aviso tipo="alerta">{errorOptimizar}</Aviso>}
+
+            {resultadoOptimizar && (
+              <Aviso tipo={resultadoOptimizar.aplicado ? "exito" : "info"}>
+                <strong>
+                  {resultadoOptimizar.aplicado
+                    ? "Optimización aplicada"
+                    : "Resultado Dry-run"}
+                </strong>
+                : {resultadoOptimizar.resumen}
+                {resultadoOptimizar.respaldo
+                  ? ` | Respaldo: ${resultadoOptimizar.respaldo}`
+                  : ""}
+                {resultadoOptimizar.acciones_propuestas.length > 0 && (
+                  <div className="ayuda-campo">
+                    Acciones: {resultadoOptimizar.acciones_propuestas.join(" · ")}
+                  </div>
+                )}
+              </Aviso>
+            )}
+
+            {/* Duplicados y Huérfanas */}
+            <div className="campo-grupo e-87c136">
+              <span className="campo-etiqueta e-915275">
+                <AlertTriangle size={14} />
+                Tablas duplicadas ({auditoriaBd.tablas_duplicadas.length}) y huérfanas (
+                {auditoriaBd.tablas_huerfanas.length})
+              </span>
+              {auditoriaBd.tablas_duplicadas.length === 0 &&
+              auditoriaBd.tablas_huerfanas.length === 0 ? (
+                <Ayuda>
+                  No se detectaron tablas duplicadas ni huérfanas en este proyecto.
+                </Ayuda>
+              ) : (
+                <div className="grid-mejoras">
+                  {auditoriaBd.tablas_duplicadas.map((dup, idx) => (
+                    <article
+                      key={`dup-${dup.tipo}-${dup.tablas.join("-")}-${idx}`}
+                      className="tarjeta-mejora"
+                    >
+                      <div className="tarjeta-mejora-cabecera">
+                        <strong>{dup.tablas.join(" ↔ ")}</strong>
+                        <span className="etiqueta-item">Duplicado ({dup.tipo})</span>
+                      </div>
+                      <p className="ayuda-campo">{dup.motivo}</p>
+                      <div className="etiqueta-lista">
+                        {dup.fuentes.map((f) => (
+                          <span key={f} className="etiqueta-item">
+                            {f}
+                          </span>
+                        ))}
+                      </div>
+                    </article>
+                  ))}
+                  {auditoriaBd.tablas_huerfanas.map((huerfana) => (
+                    <article
+                      key={`huerfana-${huerfana.nombre}`}
+                      className="tarjeta-mejora"
+                    >
+                      <div className="tarjeta-mejora-cabecera">
+                        <strong>{huerfana.nombre}</strong>
+                        <span className="etiqueta-item">
+                          Huérfana · {huerfana.filas} filas
+                        </span>
+                      </div>
+                      <p className="ayuda-campo">{huerfana.motivo}</p>
+                      <div className="etiqueta-lista">
+                        {huerfana.fuentes.map((f) => (
+                          <span key={f} className="etiqueta-item">
+                            {f}
+                          </span>
+                        ))}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Plan de poda y fusión segura */}
+            <div className="campo-grupo e-87c136">
+              <span className="campo-etiqueta e-915275">
+                <GitMerge size={14} />
+                Plan de poda y fusión segura ({auditoriaBd.plan_poda_fusion.length})
+              </span>
+              {auditoriaBd.plan_poda_fusion.length === 0 ? (
+                <Ayuda>No hay acciones pendientes en el plan de poda/fusión.</Ayuda>
+              ) : (
+                <div className="grid-mejoras">
+                  {auditoriaBd.plan_poda_fusion.map((accion) => (
+                    <article key={accion.id} className="tarjeta-mejora">
+                      <div className="tarjeta-mejora-cabecera">
+                        <strong>
+                          [{accion.id}] {accion.titulo}
+                        </strong>
+                        <span className="etiqueta-item">
+                          Prioridad {accion.prioridad}
+                        </span>
+                      </div>
+                      <p className="ayuda-campo">{accion.descripcion}</p>
+                      <pre className="bloque-codigo">{accion.sql_sugerido}</pre>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Referencias curadas de buenas prácticas */}
+            <div className="campo-grupo">
+              <span className="campo-etiqueta e-915275">
+                <BookOpen size={14} />
+                Referencias de buenas prácticas de Bases de Datos
+              </span>
+              <div className="grid-mejoras">
+                {auditoriaBd.referencias_buenas_practicas.map((ref) => (
+                  <article key={ref.id} className="tarjeta-mejora">
+                    <div className="tarjeta-mejora-cabecera">
+                      <strong>{ref.titulo}</strong>
+                      <span className="etiqueta-item">{ref.categoria}</span>
+                    </div>
+                    <p className="ayuda-campo">{ref.resumen}</p>
+                    <p className="ayuda-campo">
+                      <strong>Regla clave:</strong> {ref.regla_clave}
+                    </p>
+                    <pre className="bloque-codigo">{ref.ejemplo_sql_o_pragma}</pre>
+                    <span className="ayuda-campo">{ref.fuente}</span>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+      </Paso>
+
+      {/* 3. Diagnóstico técnico de entorno */}
+      <Paso
+        numero={3}
         titulo="Diagnóstico técnico de entorno"
         ayuda="Estado del runtime Python, sistema operativo, aceleración GPU, binarios CLI y variables de .env."
       >
-        <div
-          className="e-659e26"
-        >
+        <div className="e-659e26">
           <div className="e-015a5e">
             <Server size={16} />
             <span className="ayuda-campo e-116966">
@@ -396,9 +758,7 @@ export function EntornoBackend() {
               <article key={herramienta.nombre} className="tarjeta-mejora">
                 <div className="tarjeta-mejora-cabecera">
                   <strong>{herramienta.nombre}</strong>
-                  <span
-                    className="e-69ea0b"
-                  >
+                  <span className="e-69ea0b">
                     {herramienta.disponible ? (
                       <>
                         <CheckCircle2 size={15} color="var(--color-ok)" />
@@ -421,10 +781,7 @@ export function EntornoBackend() {
         </div>
 
         <div className="campo-grupo">
-          <span
-      className="campo-etiqueta e-915275"
-      
-     >
+          <span className="campo-etiqueta e-915275">
             <KeyRound size={14} />
             Variables de entorno (.env.example)
           </span>
@@ -435,12 +792,8 @@ export function EntornoBackend() {
             {variablesEnv.map((variable) => (
               <article key={variable.nombre} className="tarjeta-mejora">
                 <div className="tarjeta-mejora-cabecera">
-                  <strong className="e-a3a209">
-                    {variable.nombre}
-                  </strong>
-                  <span
-                    className="e-69ea0b"
-                  >
+                  <strong className="e-a3a209">{variable.nombre}</strong>
+                  <span className="e-69ea0b">
                     {variable.configurada ? (
                       <>
                         <CheckCircle2 size={15} color="var(--color-ok)" />

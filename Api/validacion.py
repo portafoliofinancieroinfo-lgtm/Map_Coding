@@ -267,6 +267,15 @@ ESQUEMA_INSPECTOR_VIVO_CAMBIOS_ENTRADA: dict[str, Any] = {
     },
 }
 
+ESQUEMA_OPTIMIZAR_BD_ENTRADA: dict[str, Any] = {
+    "type": "object",
+    "required": ["ruta_bd"],
+    "properties": {
+        "ruta_bd": {"type": "string", "minLength": 1},
+        "aplicar": {"type": "boolean", "default": False},
+    },
+}
+
 
 def validar_referente_entrada(datos: Any) -> dict[str, Any]:
     """Valida entrada para crear un referente web."""
@@ -414,3 +423,8 @@ def validar_inspector_vivo_sesion_entrada(datos: Any) -> dict[str, Any]:
 def validar_inspector_vivo_cambios_entrada(datos: Any) -> dict[str, Any]:
     """Valida entrada para generar bloque CAMBIOS MAPA."""
     return aplicar_esquema(ESQUEMA_INSPECTOR_VIVO_CAMBIOS_ENTRADA, datos)
+
+
+def validar_optimizar_bd_entrada(datos: Any) -> dict[str, Any]:
+    """Valida entrada para optimizar una base de datos SQLite."""
+    return aplicar_esquema(ESQUEMA_OPTIMIZAR_BD_ENTRADA, datos)

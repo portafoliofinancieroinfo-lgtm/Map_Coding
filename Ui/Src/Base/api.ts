@@ -10,6 +10,7 @@ import type {
   ReferenteWeb,
   RespuestaAnalizarAplicacionFrontend,
   RespuestaAuditoria,
+  RespuestaAuditoriaBd,
   RespuestaAuditoriaUi,
   RespuestaAutoAnalisis,
   RespuestaCambiosInspectorVivo,
@@ -26,6 +27,7 @@ import type {
   RespuestaGuardarPiezaCatalogoVivo,
   RespuestaLeerArchivo,
   RespuestaMapaProyecto,
+  RespuestaOptimizarBd,
   RespuestaProponerFrontends,
   RespuestaPuntajeProyecto,
   RespuestaSembrarReferentes,
@@ -803,4 +805,23 @@ export async function listarPropuestasPisa(
     `/api/pisa/propuestas${consulta}`
   );
   return transformar(resultado, (datos) => datos.propuestas ?? []);
+}
+
+export function auditarBasesDatosBackend(
+  rutaApp?: string
+): Promise<ResultadoApi<RespuestaAuditoriaBd>> {
+  const consulta = rutaApp?.trim()
+    ? `?ruta_app=${encodeURIComponent(rutaApp.trim())}`
+    : "";
+  return llamarApi<RespuestaAuditoriaBd>(`/api/backend/bd/auditar${consulta}`);
+}
+
+export function optimizarBaseDatosBackend(
+  rutaBd: string,
+  aplicar = false
+): Promise<ResultadoApi<RespuestaOptimizarBd>> {
+  return enviarJson<RespuestaOptimizarBd>("/api/backend/bd/optimizar", {
+    ruta_bd: rutaBd.trim(),
+    aplicar,
+  });
 }

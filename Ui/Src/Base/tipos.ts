@@ -1075,3 +1075,138 @@ export interface RespuestaGrafoDocumental {
   };
   propuestas: PropuestaOrganizacionDoc[];
 }
+
+export interface IndiceFaltanteBd {
+  tabla: string;
+  columna: string;
+}
+
+export interface SaludSqliteBd {
+  journal_mode: string | null;
+  foreign_keys: boolean | null;
+  freelist_count: number;
+  page_count: number;
+  page_size: number;
+  integrity_check: string | null;
+  indices_faltantes_id: IndiceFaltanteBd[];
+  alertas: string[];
+}
+
+export interface TablaAuditadaBd {
+  nombre: string;
+  filas: number;
+  columnas: Array<{ nombre: string; tipo: string; notnull: boolean; pk: boolean }>;
+  indices: Array<{ nombre: string; unique: boolean; columnas: string[] }>;
+  columnas_id_sin_indice: string[];
+}
+
+export interface ArchivoBdAuditado {
+  nombre: string;
+  ruta_relativa: string;
+  ruta_absoluta: string;
+  tamano_bytes: number;
+  tamano_texto: string;
+  es_sqlite_valido: boolean;
+  error: string | null;
+  salud: SaludSqliteBd;
+  tablas: TablaAuditadaBd[];
+}
+
+export interface ConexionBdDetectada {
+  archivo: string;
+  linea: number;
+  motor: string;
+  patron: string;
+  objetivo: string;
+  tipo_objetivo: string;
+  fragmento: string;
+}
+
+export interface TablaDuplicadaBd {
+  tipo: string;
+  tablas: string[];
+  fuentes: string[];
+  similitud: number;
+  columnas_comunes: string[];
+  motivo: string;
+}
+
+export interface TablaHuerfanaBd {
+  nombre: string;
+  fuentes: string[];
+  filas: number;
+  motivo: string;
+}
+
+export interface AccionPlanPodaFusionBd {
+  id: string;
+  tipo: string;
+  prioridad: string;
+  titulo: string;
+  descripcion: string;
+  sql_sugerido: string;
+  segura: boolean;
+}
+
+export interface ReferenciaBuenaPracticaBd {
+  id: string;
+  titulo: string;
+  categoria: string;
+  resumen: string;
+  regla_clave: string;
+  cuando_aplicar: string;
+  ejemplo_sql_o_pragma: string;
+  fuente: string;
+}
+
+export interface RespuestaAuditoriaBd {
+  ok: boolean;
+  ruta_proyecto: string;
+  usa_bd_unica: boolean;
+  motivo_bd_unica: string;
+  objetivos_bd: string[];
+  resumen: {
+    total_archivos_bd: number;
+    total_archivos_sql: number;
+    total_conexiones: number;
+    total_tablas: number;
+    total_duplicados: number;
+    total_huerfanas: number;
+    total_indices_faltantes: number;
+    total_alertas_salud: number;
+    total_acciones_plan: number;
+  };
+  bases_datos: ArchivoBdAuditado[];
+  archivos_sql: Array<{ ruta_relativa: string; tablas: Array<{ nombre: string; columnas: string[] }> }>;
+  conexiones: ConexionBdDetectada[];
+  tablas_duplicadas: TablaDuplicadaBd[];
+  tablas_huerfanas: TablaHuerfanaBd[];
+  plan_poda_fusion: AccionPlanPodaFusionBd[];
+  referencias_buenas_practicas: ReferenciaBuenaPracticaBd[];
+}
+
+export interface EstadoOptimizarSqlite {
+  tamano_bytes: number;
+  tamano_texto: string;
+  journal_mode: string;
+  foreign_keys: boolean;
+  freelist_count: number;
+  page_count: number;
+  page_size: number;
+  integrity_check: string;
+}
+
+export interface RespuestaOptimizarBd {
+  ok: boolean;
+  modo: "dry_run" | "aplicado" | string;
+  aplicado: boolean;
+  ruta_bd: string;
+  respaldo: string | null;
+  estado_actual: EstadoOptimizarSqlite;
+  estado_antes: EstadoOptimizarSqlite;
+  estado_despues: EstadoOptimizarSqlite | null;
+  ahorro_bytes: number;
+  acciones_propuestas: string[];
+  acciones_ejecutadas: string[];
+  resumen: string;
+}

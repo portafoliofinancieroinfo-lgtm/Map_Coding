@@ -148,6 +148,16 @@ def _cmd_codigo_bd(_args: argparse.Namespace) -> dict[str, Any]:
     return rutas_auditoria.inspeccionar_bd_backend()
 
 
+def _cmd_codigo_bd_auditar(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.auditar_bd_backend(ruta_app=args.ruta)
+
+
+def _cmd_codigo_bd_optimizar(args: argparse.Namespace) -> dict[str, Any]:
+    return rutas_auditoria.optimizar_bd_backend(
+        {"ruta_bd": args.ruta_bd, "aplicar": args.aplicar}
+    )
+
+
 def _cmd_codigo_entorno(_args: argparse.Namespace) -> dict[str, Any]:
     return rutas_auditoria.estado_entorno_backend()
 
@@ -534,6 +544,28 @@ def _registrar_subgrupo_codigo(sub: argparse._SubParsersAction, padre_json: argp
 
     p_bd = sub_cod.add_parser("bd", parents=[padre_json], help="Inspecciona tablas y conteos de SQLite.")
     p_bd.set_defaults(func=_cmd_codigo_bd)
+
+    p_bda = sub_cod.add_parser(
+        "bd-auditar",
+        parents=[padre_json],
+        help="Audita BDs, duplicados, tablas huerfanas, salud SQLite y plan de poda/fusion.",
+    )
+    p_bda.add_argument("--ruta", "--ruta-app", dest="ruta", default="", help="Ruta del proyecto.")
+    p_bda.set_defaults(func=_cmd_codigo_bd_auditar)
+
+    p_bdo = sub_cod.add_parser(
+        "bd-optimizar",
+        parents=[padre_json],
+        help="Evalua (dry-run) o aplica optimizacion segura SQLite (respaldo .bak, WAL, ANALYZE, VACUUM).",
+    )
+    p_bdo.add_argument("--ruta-bd", required=True, help="Ruta del archivo .db/.sqlite/.sqlite3.")
+    p_bdo.add_argument(
+        "--aplicar",
+        action="store_true",
+        default=False,
+        help="Aplica los cambios tras crear respaldo .bak (sin flag ejecuta dry-run).",
+    )
+    p_bdo.set_defaults(func=_cmd_codigo_bd_optimizar)
 
     p_ent = sub_cod.add_parser("entorno", parents=[padre_json], help="Diagnostico tecnico del entorno local.")
     p_ent.set_defaults(func=_cmd_codigo_entorno)

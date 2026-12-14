@@ -20,7 +20,7 @@ Reglas obligatorias:
 Organizados en `ELEMENTOS_NAV` (3 espacios enfocados, vigilados por `cohesion_y_poda` con `MAX_VISTAS_NAV = 7`):
 
 1. **Visor Front** (`front`, vista inicial por defecto): unifica `MapaVisual` (app en vivo, marcado `#n`, comentarios de revision sobre elementos o pantalla completa, previsualizacion de propuestas visuales, catalogo de objetos y Sello de originalidad) junto con pestanas de `Referentes visuales` y `Paleta y contraste` (`TokensUi` + WCAG 2.1).
-2. **Grafo Back** (`back`): grafo visual SVG interactivo de dependencias e impacto (`GrafoImpactoPanel.tsx`, `GET /api/codigo/grafo-impacto` y `POST /api/codigo/mapa`) con capas `front`, `api`, `modulo` y `sql`, `ReferentesArquitectura` (comparador visual de arquetipos) y `EntornoBackend` (inspector SQLite y diagnostico tecnico del entorno).
+2. **Grafo Back** (`back`): grafo visual SVG interactivo de dependencias e impacto (`GrafoImpactoPanel.tsx`, `GET /api/codigo/grafo-impacto` y `POST /api/codigo/mapa`) con capas `front`, `api`, `modulo` y `sql`, `ReferentesArquitectura` (comparador visual de arquetipos) y `EntornoBackend` (inspector SQLite, auditor de BD unica/duplicados/huerfanas/plan de poda y fusion, optimizador SQLite con respaldo `.bak`, referencias de buenas practicas y diagnostico tecnico del entorno).
 3. **Docs y Archivos** (`documentacion`): unifica la documentacion viva (`Documentacion.tsx` con estandares y `1_PROGRAMA.md`), el grafo visual SVG documental y de archivos (`GrafoDocumentalPanel.tsx`, `GET /api/codigo/grafo-documental` y CLI `codigo grafo-docs`), el arbol visual de archivos y diagnostico de organizacion de carpetas (`ExploradorCodigoPanel.tsx`), y la memoria de decisiones, hallazgos y propuestas (`Mundo.tsx` + `PropuestasPisaPanel.tsx`).
 
 ## Integracion con Map_Marketing y clientes IA
@@ -43,7 +43,7 @@ Organizados en `ELEMENTOS_NAV` (3 espacios enfocados, vigilados por `cohesion_y_
   - Sub-pestanas: `Grafo de impacto`, `Arquitecturas de referencia`, `Entorno y Base de Datos`.
   - En `Grafo de impacto`: selector de carpeta, `Cargar grafo` (`GET /api/codigo/grafo-impacto` y `POST /api/codigo/mapa`), filtro por capa (`front`, `api`, `modulo`, `sql`), busqueda, zoom, seleccion interactiva de nodo en SVG con resaltado de impacto transitivo y boton `Copiar para IA`.
   - En `Arquitecturas de referencia`: listar, filtrar, comparar escenarios y registrar referentes.
-  - En `Entorno y Base de Datos`: inspeccionar tablas SQLite y diagnostico tecnico del entorno local.
+  - En `Entorno y Base de Datos`: inspeccionar tablas SQLite, auditar bases de datos (`GET /api/backend/bd/auditar` y CLI `codigo bd-auditar`) verificando BD unica, tablas duplicadas/huerfanas, plan de poda/fusion y referencias de buenas practicas, optimizar SQLite en dry-run o con respaldo `.bak` (`POST /api/backend/bd/optimizar` y CLI `codigo bd-optimizar`), y diagnostico tecnico del entorno local.
 - **3. Docs y Archivos (`Ui/Src/Modulos/Documentacion/Documentacion.tsx` + `Codigo/GrafoDocumentalPanel.tsx` + `Codigo/ExploradorCodigoPanel.tsx` + `Mundo/Mundo.tsx`):**
   - Sub-pestanas: `Documentación viva`, `Grafo Docs y Archivos`, `Árbol y Carpetas`, `Decisiones y Propuestas`.
   - En `Documentación viva`: `Referencias documentales` (copiar plantilla) y `Manual vivo (1_PROGRAMA.md y ADRs)` con selector de archivo `.md` y `Recargar`.

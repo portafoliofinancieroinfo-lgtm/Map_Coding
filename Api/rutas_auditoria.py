@@ -16,6 +16,7 @@ from Modulos.Auditoria import (
     sello,
 )
 from Modulos.Codigo import (
+    auditor_bd,
     cartografia,
     explorador,
     generador,
@@ -287,6 +288,20 @@ def inspeccionar_bd_backend() -> dict[str, Any]:
     return explorador.inspeccionar_bd_estudio()
 
 
+def auditar_bd_backend(ruta_app: str = "") -> dict[str, Any]:
+    """Audita BDs, duplicados, tablas huerfanas, salud SQLite y plan de poda/fusion."""
+    return auditor_bd.auditar_bases_datos((ruta_app or "").strip() or None)
+
+
+def optimizar_bd_backend(datos: dict[str, Any]) -> dict[str, Any]:
+    """Ejecuta dry-run u optimizacion segura (con respaldo .bak) de una BD SQLite."""
+    entrada = validacion.validar_optimizar_bd_entrada(datos)
+    return auditor_bd.optimizar_base_datos(
+        ruta_bd=entrada["ruta_bd"],
+        aplicar=bool(entrada["aplicar"]),
+    )
+
+
 def estado_entorno_backend() -> dict[str, Any]:
     """Devuelve diagnostico tecnico del entorno local sin exponer secretos."""
     return explorador.estado_entorno_tecnico()
@@ -375,6 +390,8 @@ def registrar_rutas(enrutador: Enrutador) -> None:
     enrutador.ruta("POST", "/api/sistema/elegir-carpeta")(elegir_carpeta_sistema)
     enrutador.ruta("POST", "/api/sistema/validar-carpeta")(validar_carpeta_sistema)
     enrutador.ruta("GET", "/api/backend/bd")(inspeccionar_bd_backend)
+    enrutador.ruta("GET", "/api/backend/bd/auditar")(auditar_bd_backend)
+    enrutador.ruta("POST", "/api/backend/bd/optimizar")(optimizar_bd_backend)
     enrutador.ruta("GET", "/api/backend/entorno")(estado_entorno_backend)
     enrutador.ruta("POST", "/api/auditoria/ejecutar")(ejecutar_auditoria)
     enrutador.ruta("POST", "/api/auditoria/ui")(ejecutar_auditoria_ui)
