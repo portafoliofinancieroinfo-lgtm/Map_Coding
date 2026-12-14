@@ -341,27 +341,189 @@ def interpolar_diseno_optimo(
     }
 
 
+def _sintetizar_ux_referentes(referentes: list[dict[str, Any]]) -> dict[str, Any]:
+    """Consolida jerarquia UX, estados, densidad y patrones de interaccion de referentes."""
+    conteo_jerarquia: Counter[str] = Counter()
+    conteo_estados: Counter[str] = Counter()
+    conteo_patrones: Counter[str] = Counter()
+    conteo_densidad: Counter[str] = Counter()
+    conteo_ritmo: Counter[str] = Counter()
+    referentes_con_ux = 0
+
+    for ref in referentes:
+        resumen = ref.get("resumen") if isinstance(ref, dict) else None
+        if not isinstance(resumen, dict):
+            continue
+        ux = resumen.get("interaccion_ux")
+        if not isinstance(ux, dict) or not ux:
+            continue
+        referentes_con_ux += 1
+        for sec in ux.get("jerarquia_secciones") or []:
+            s = str(sec).strip().lower()
+            if s:
+                conteo_jerarquia[s] += 1
+        for est in ux.get("estados_detectados") or []:
+            e = str(est).strip().lower()
+            if e:
+                conteo_estados[e] += 1
+        for pat in ux.get("patrones_interaccion") or []:
+            p = str(pat).strip().lower()
+            if p:
+                conteo_patrones[p] += 1
+        dr = ux.get("densidad_ritmo")
+        if isinstance(dr, dict):
+            nivel = str(dr.get("nivel") or "").strip().lower()
+            ritmo = str(dr.get("ritmo_visual") or "").strip().lower()
+            if nivel:
+                conteo_densidad[nivel] += 1
+            if ritmo:
+                conteo_ritmo[ritmo] += 1
+
+    jerarquia = [k for k, _ in conteo_jerarquia.most_common(8)] or [
+        "navegacion",
+        "hero",
+        "cards",
+        "cta",
+    ]
+    estados = [k for k, _ in conteo_estados.most_common(7)] or [
+        "hover",
+        "focus-visible",
+        "transiciones",
+    ]
+    patrones = [k for k, _ in conteo_patrones.most_common(7)] or [
+        "feedback_microinteraccion",
+        "acciones_rapidas_cta",
+    ]
+    densidad = conteo_densidad.most_common(1)[0][0] if conteo_densidad else "equilibrada"
+    ritmo = conteo_ritmo.most_common(1)[0][0] if conteo_ritmo else "modular_tarjetas"
+
+    return {
+        "referentes_con_ux": referentes_con_ux,
+        "jerarquia_secciones": jerarquia,
+        "estados_detectados": estados,
+        "densidad_dominante": densidad,
+        "ritmo_visual": ritmo,
+        "patrones_interaccion": patrones,
+    }
+
+
+def _construir_capa_tokens_css(
+    paleta: dict[str, str],
+    tipografia: dict[str, str],
+    densidad: str,
+) -> str:
+    """Capa 1: tokens CSS con variables de color, tipografia, ritmo y transicion."""
+    espacio_base = "10px" if densidad == "compacta" else ("20px" if densidad == "amplia" else "14px")
+    radio_tarjeta = "10px" if densidad == "compacta" else "14px"
+    return "\n".join([
+        ":root {",
+        f"  --color-fondo: {paleta['fondo']};",
+        f"  --color-superficie: {paleta['superficie']};",
+        f"  --color-texto: {paleta['texto']};",
+        f"  --color-primario: {paleta['primario']};",
+        f"  --color-acento: {paleta['acento']};",
+        f"  --fuente-display: {tipografia['display']};",
+        f"  --fuente-cuerpo: {tipografia['cuerpo']};",
+        f"  --fuente-mono: {tipografia.get('mono', TIPOGRAFIA_ZERO['mono'])};",
+        f"  --espacio-base: {espacio_base};",
+        f"  --radio-tarjeta: {radio_tarjeta};",
+        "  --radio-boton: 10px;",
+        "  --borde-sutil: 1px solid rgba(148, 163, 184, 0.24);",
+        "  --transicion-base: 160ms ease;",
+        "}",
+    ])
+
+
+def _construir_capa_componentes_base(ux_sintesis: dict[str, Any]) -> dict[str, Any]:
+    """Capa 2: catalogo de componentes base y sus reglas CSS interactivas."""
+    estados_base = list(dict.fromkeys(["hover", "focus-visible", *ux_sintesis.get("estados_detectados", [])]))[:6]
+    patrones = set(ux_sintesis.get("patrones_interaccion") or [])
+    jerarquia = set(ux_sintesis.get("jerarquia_secciones") or [])
+
+    css_componentes = "\n".join([
+        "*, *::before, *::after { box-sizing: border-box; }",
+        "body { margin: 0; padding: calc(var(--espacio-base) * 1.5); background: var(--color-fondo); color: var(--color-texto); font-family: var(--fuente-cuerpo); line-height: 1.5; }",
+        "h1, h2, h3 { font-family: var(--fuente-display); margin: 0 0 8px 0; }",
+        ".topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; background: var(--color-superficie); border-radius: var(--radio-tarjeta); border: var(--borde-sutil); margin-bottom: var(--espacio-base); position: sticky; top: 0; }",
+        ".hero { padding: calc(var(--espacio-base) * 1.4); border-radius: var(--radio-tarjeta); border: var(--borde-sutil); background: linear-gradient(135deg, var(--color-superficie), var(--color-fondo)); margin-bottom: var(--espacio-base); }",
+        ".tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: var(--espacio-base); }",
+        ".tab { padding: 6px 12px; border-radius: 999px; border: var(--borde-sutil); background: transparent; color: var(--color-texto); font-size: 12px; font-weight: 600; transition: background var(--transicion-base), border-color var(--transicion-base); }",
+        ".tab.activa, .tab:hover { border-color: var(--color-primario); background: rgba(32, 111, 227, 0.18); }",
+        ".badge { background: var(--color-acento); color: var(--color-fondo); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }",
+        ".grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--espacio-base); }",
+        ".card { background: var(--color-superficie); padding: calc(var(--espacio-base) * 1.15); border-radius: var(--radio-tarjeta); border: var(--borde-sutil); transition: transform var(--transicion-base), border-color var(--transicion-base); }",
+        ".card:hover { transform: translateY(-2px); border-color: var(--color-primario); }",
+        ".muted { opacity: 0.78; font-size: 13px; margin: 0 0 12px 0; }",
+        ".actions { display: flex; gap: 8px; flex-wrap: wrap; }",
+        ".btn { display: inline-flex; align-items: center; background: var(--color-primario); color: #FFFFFF; padding: 7px 12px; border-radius: var(--radio-boton); border: 0; font-size: 12px; font-weight: 600; transition: filter var(--transicion-base), transform var(--transicion-base); }",
+        ".btn:hover { filter: brightness(1.08); transform: translateY(-1px); }",
+        ".btn:focus-visible, .tab:focus-visible { outline: 2px solid var(--color-acento); outline-offset: 2px; }",
+        ".filtro { width: 100%; max-width: 280px; padding: 8px 12px; border-radius: var(--radio-boton); border: var(--borde-sutil); background: var(--color-fondo); color: var(--color-texto); font-size: 12.5px; }",
+    ])
+
+    piezas: list[dict[str, Any]] = [
+        {
+            "nombre": "BarraNavegacion",
+            "rol": "navegacion_sticky" if "navegacion_sticky" in patrones else "navegacion",
+            "estados": ["default", "sticky"],
+            "clases": [".topbar", ".badge"],
+        },
+        {
+            "nombre": "TarjetaModular",
+            "rol": "cards",
+            "estados": [e for e in estados_base if e in ("hover", "transiciones")] or ["hover"],
+            "clases": [".grid", ".card", ".muted"],
+        },
+        {
+            "nombre": "BotonAccion",
+            "rol": "cta",
+            "estados": [e for e in estados_base if e in ("hover", "focus-visible", "active", "disabled")] or ["hover", "focus-visible"],
+            "clases": [".actions", ".btn"],
+        },
+    ]
+    if "tabs" in jerarquia or "pestanas_y_vistas" in patrones:
+        piezas.append({
+            "nombre": "BarraPestanas",
+            "rol": "tabs",
+            "estados": ["activa", "hover", "focus-visible"],
+            "clases": [".tabs", ".tab"],
+        })
+    if "busqueda_y_filtros" in patrones or "formularios" in jerarquia:
+        piezas.append({
+            "nombre": "CampoFiltro",
+            "rol": "formularios",
+            "estados": ["focus", "focus-visible"],
+            "clases": [".filtro"],
+        })
+
+    return {
+        "css": css_componentes,
+        "piezas": piezas,
+    }
+
+
 def _construir_html_preview_seguro(
     nombre_app: str,
     titulo_propuesta: str,
     paleta: dict[str, str],
     tipografia: dict[str, str],
     pantallas: list[dict[str, Any]],
+    tokens_css: str | None = None,
+    componentes_css: str | None = None,
+    ux_sintesis: dict[str, Any] | None = None,
 ) -> str:
-    """Genera HTML autocontenido seguro (sin <script> ni atributos on*=) para previsualizacion."""
+    """Capa 3: genera HTML autocontenido seguro (sin <script> ni atributos on*=) para previsualizacion."""
     app_seguro = escape(nombre_app or "MiApp")
     titulo_seguro = escape(titulo_propuesta)
-    fondo = escape(paleta["fondo"])
-    superficie = escape(paleta["superficie"])
-    texto = escape(paleta["texto"])
-    primario = escape(paleta["primario"])
-    acento = escape(paleta["acento"])
-    fuente_display = escape(tipografia["display"])
-    fuente_cuerpo = escape(tipografia["cuerpo"])
+    ux = ux_sintesis or _sintetizar_ux_referentes([])
+    css_tokens = tokens_css or _construir_capa_tokens_css(paleta, tipografia, ux.get("densidad_dominante", "equilibrada"))
+    css_comp = componentes_css or _construir_capa_componentes_base(ux)["css"]
 
     tarjetas = []
-    for p in pantallas[:3]:
+    tabs_html = []
+    for idx, p in enumerate(pantallas[:3]):
         nombre_p = escape(str(p.get("nombre") or "Vista"))
+        tabs_html.append(f"<span class='tab{' activa' if idx == 0 else ''}' role='tab'>{nombre_p}</span>")
         botones = "".join(
             f"<span class='btn'>{escape(str(b))}</span>" for b in (p.get("botones") or [])[:3]
         )
@@ -370,23 +532,155 @@ def _construir_html_preview_seguro(
             f"<article class='card'><h3>{nombre_p}</h3><p class='muted'>{comps}</p><div class='actions'>{botones}</div></article>"
         )
 
+    patrones = set(ux.get("patrones_interaccion") or [])
+    bloque_filtro = (
+        "<input class='filtro' type='search' placeholder='Filtrar vistas o acciones...' aria-label='Filtrar'/>"
+        if ("busqueda_y_filtros" in patrones or "formularios_inline" in patrones)
+        else ""
+    )
+    resumen_ux = escape(
+        f"Ritmo: {ux.get('ritmo_visual', 'modular_tarjetas')} | Densidad: {ux.get('densidad_dominante', 'equilibrada')}"
+    )
+
     return (
         "<!DOCTYPE html><html lang='es'><head><meta charset='utf-8'/>"
         f"<title>{app_seguro} - {titulo_seguro}</title>"
-        "<style>"
-        f"body{{margin:0;padding:24px;background:{fondo};color:{texto};font-family:{fuente_cuerpo};}}"
-        f"h1,h2,h3{{font-family:{fuente_display};margin:0 0 8px 0;}}"
-        f".bar{{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:{superficie};border-radius:12px;border:1px solid rgba(148,163,184,0.25);margin-bottom:18px;}}"
-        f".badge{{background:{acento};color:{fondo};padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;}}"
-        ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;}"
-        f".card{{background:{superficie};padding:16px;border-radius:12px;border:1px solid rgba(148,163,184,0.22);}}"
-        ".muted{opacity:.78;font-size:13px;margin:0 0 12px 0;}"
-        ".actions{display:flex;gap:8px;flex-wrap:wrap;}"
-        f".btn{{background:{primario};color:#FFFFFF;padding:6px 10px;border-radius:8px;font-size:12px;font-weight:600;}}"
-        "</style></head><body>"
-        f"<header class='bar'><strong>{app_seguro}</strong><span class='badge'>{titulo_seguro}</span></header>"
+        f"<style>{css_tokens}\n{css_comp}</style></head><body>"
+        f"<header class='topbar'><strong>{app_seguro}</strong>{bloque_filtro}<span class='badge'>{titulo_seguro}</span></header>"
+        f"<section class='hero'><h1>{titulo_seguro}</h1><p class='muted'>{resumen_ux}</p></section>"
+        f"<nav class='tabs' role='tablist' aria-label='Vistas principales'>{''.join(tabs_html)}</nav>"
         f"<main class='grid'>{''.join(tarjetas)}</main>"
         "</body></html>"
+    )
+
+
+def _resumir_mejoras_visuales(
+    contexto_app: str,
+    tema: str,
+    paleta: dict[str, str],
+    ux_sintesis: dict[str, Any],
+    optimo: dict[str, Any],
+) -> list[str]:
+    """Genera resumen accionable de mejoras visuales y UX basadas en referentes."""
+    contraste = calcular_contraste_wcag(paleta["fondo"], paleta["texto"])["ratio"]
+    mejoras = [
+        f"Contraste WCAG verificado ({contraste}:1) en tema '{tema}' para contexto '{contexto_app}'.",
+        f"Jerarquia modular ordenada ({', '.join(ux_sintesis['jerarquia_secciones'][:5])}) con ritmo '{ux_sintesis['ritmo_visual']}'.",
+        f"Estados interactivos cubiertos ({', '.join(ux_sintesis['estados_detectados'][:5])}) con transiciones consistentes.",
+    ]
+    if ux_sintesis.get("patrones_interaccion"):
+        mejoras.append(
+            "Patrones UX adoptados desde referentes: "
+            + ", ".join(ux_sintesis["patrones_interaccion"][:4])
+            + "."
+        )
+    if optimo.get("brechas"):
+        mejoras.append(f"Cierra {len(optimo['brechas'])} brecha(s) de paleta/tipografia frente a los referentes activos.")
+    return mejoras
+
+
+_PANTALLAS_POR_CONTEXTO: dict[str, list[dict[str, Any]]] = {
+    "herramienta_dev": [
+        {"nombre": "Workspace y Explorador", "botones": ["Analizar", "Exportar"], "componentes": ["ArbolArchivo", "PanelCodigo", "BadgeEstado"]},
+        {"nombre": "Auditoria y Seguridad", "botones": ["Ejecutar PISA", "Copiar Plan"], "componentes": ["Scorecard", "TablaHallazgos", "AlertaSeguridad"]},
+        {"nombre": "Tokens y Preview", "botones": ["Aplicar Tema", "Guardar"], "componentes": ["SelectorPaleta", "PreviewMarco"]},
+    ],
+    "fintech": [
+        {"nombre": "Resumen Ejecutivo", "botones": ["Transferir", "Exportar CSV"], "componentes": ["KpiCard", "GraficoFlujo", "TablaMovimientos"]},
+        {"nombre": "Cuentas y Reglas", "botones": ["Nueva Regla", "Auditar"], "componentes": ["ListaCuentas", "ModalConfirmacion"]},
+    ],
+    "ecommerce": [
+        {"nombre": "Catalogo y Colecciones", "botones": ["Agregar", "Filtrar"], "componentes": ["GridProducto", "BarraFiltros", "BadgeStock"]},
+        {"nombre": "Checkout Seguro", "botones": ["Pagar", "Aplicar Cupon"], "componentes": ["ResumenCarrito", "FormularioPago"]},
+    ],
+    "saas_dashboard": [
+        {"nombre": "Panel Operativo", "botones": ["Crear", "Compartir"], "componentes": ["BentoKpi", "TablaActividad", "Buscador"]},
+        {"nombre": "Configuracion y Equipo", "botones": ["Invitar", "Guardar"], "componentes": ["ListaMiembros", "TarjetaPermisos"]},
+    ],
+}
+
+
+def proponer_rediseno_por_capas(
+    contexto_app: str,
+    referentes: list[dict[str, Any]],
+    nombre_app: str = "MiApp",
+    tema: str = "oscuro",
+) -> dict[str, Any]:
+    """Genera una propuesta de rediseno estructurada en 3 capas + resumen de mejoras visuales."""
+    ctx = normalizar_contexto_app(contexto_app)
+    nombre_limpio = (nombre_app or "").strip()[:60] or "MiApp"
+    tema_limpio = (tema or "oscuro").strip().lower()
+    if tema_limpio not in ("oscuro", "claro", "hibrido"):
+        tema_limpio = "oscuro"
+
+    optimo = interpolar_diseno_optimo(ctx, referentes)
+    ux_sintesis = _sintetizar_ux_referentes(referentes)
+    pal = optimo["paleta_optima"]
+    tipo = optimo["tipografia_dominante"]
+    pantallas_base = _PANTALLAS_POR_CONTEXTO.get(ctx, _PANTALLAS_POR_CONTEXTO["saas_dashboard"])
+
+    paletas_por_tema = {
+        "oscuro": {
+            "fondo": pal["fondo_oscuro"],
+            "superficie": pal["superficie"],
+            "texto": pal["texto_sobre_oscuro"],
+            "primario": pal["primario"],
+            "acento": pal["acento"],
+        },
+        "claro": {
+            "fondo": pal["fondo_claro"],
+            "superficie": "#FFFFFF",
+            "texto": pal["texto_sobre_claro"],
+            "primario": pal["primario"],
+            "acento": pal["acento"],
+        },
+        "hibrido": {
+            "fondo": "#0F172A",
+            "superficie": "#1E293B",
+            "texto": "#F8FAFC",
+            "primario": pal["primario"],
+            "acento": "#38BDF8",
+        },
+    }
+    titulos_por_tema = {
+        "oscuro": "Rediseno Modular Dark Pro",
+        "claro": "Rediseno Modular Editorial Claro",
+        "hibrido": "Rediseno Modular Bento Hibrido",
+    }
+
+    paleta_tema = paletas_por_tema[tema_limpio]
+    titulo = titulos_por_tema[tema_limpio]
+    tokens_css = _construir_capa_tokens_css(paleta_tema, tipo, ux_sintesis["densidad_dominante"])
+    componentes_base = _construir_capa_componentes_base(ux_sintesis)
+    pantalla_html = _construir_html_preview_seguro(
+        nombre_app=nombre_limpio,
+        titulo_propuesta=titulo,
+        paleta=paleta_tema,
+        tipografia=tipo,
+        pantallas=pantallas_base,
+        tokens_css=tokens_css,
+        componentes_css=componentes_base["css"],
+        ux_sintesis=ux_sintesis,
+    )
+    mejoras = _resumir_mejoras_visuales(ctx, tema_limpio, paleta_tema, ux_sintesis, optimo)
+    capas = {
+        "tokens_css": tokens_css,
+        "componentes_base": componentes_base,
+        "pantalla_html": pantalla_html,
+    }
+    return normalizar_propuesta_visual(
+        propuesta_id=f"rediseno_{tema_limpio}_{ctx}",
+        titulo=titulo,
+        resumen=f"Propuesta modular en 3 capas para '{ctx}' basada en {optimo['referentes_usados']} referentes.",
+        html=pantalla_html,
+        estado="borrador",
+        tema=tema_limpio,
+        paleta=paleta_tema,
+        tipografia=tipo,
+        pantallas=pantallas_base,
+        capas=capas,
+        mejoras_visuales=mejoras,
+        extras={"referentes_ux": ux_sintesis},
     )
 
 
@@ -395,33 +689,14 @@ def proponer_frontends_interactivos(
     referentes: list[dict[str, Any]],
     nombre_app: str = "MiApp",
 ) -> dict[str, Any]:
-    """Genera 3 propuestas de frontend basadas en referentes reales y tokens WCAG."""
+    """Genera 3 propuestas de frontend modulares en 3 capas basadas en referentes reales y tokens WCAG."""
     ctx = normalizar_contexto_app(contexto_app)
     nombre_limpio = (nombre_app or "").strip()[:60] or "MiApp"
     optimo = interpolar_diseno_optimo(ctx, referentes)
+    ux_sintesis = _sintetizar_ux_referentes(referentes)
     pal = optimo["paleta_optima"]
     tipo = optimo["tipografia_dominante"]
-
-    pantallas_por_contexto: dict[str, list[dict[str, Any]]] = {
-        "herramienta_dev": [
-            {"nombre": "Workspace y Explorador", "botones": ["Analizar", "Exportar"], "componentes": ["ArbolArchivo", "PanelCodigo", "BadgeEstado"]},
-            {"nombre": "Auditoria y Seguridad", "botones": ["Ejecutar PISA", "Copiar Plan"], "componentes": ["Scorecard", "TablaHallazgos", "AlertaSeguridad"]},
-            {"nombre": "Tokens y Preview", "botones": ["Aplicar Tema", "Guardar"], "componentes": ["SelectorPaleta", "PreviewMarco"]},
-        ],
-        "fintech": [
-            {"nombre": "Resumen Ejecutivo", "botones": ["Transferir", "Exportar CSV"], "componentes": ["KpiCard", "GraficoFlujo", "TablaMovimientos"]},
-            {"nombre": "Cuentas y Reglas", "botones": ["Nueva Regla", "Auditar"], "componentes": ["ListaCuentas", "ModalConfirmacion"]},
-        ],
-        "ecommerce": [
-            {"nombre": "Catalogo y Colecciones", "botones": ["Agregar", "Filtrar"], "componentes": ["GridProducto", "BarraFiltros", "BadgeStock"]},
-            {"nombre": "Checkout Seguro", "botones": ["Pagar", "Aplicar Cupon"], "componentes": ["ResumenCarrito", "FormularioPago"]},
-        ],
-        "saas_dashboard": [
-            {"nombre": "Panel Operativo", "botones": ["Crear", "Compartir"], "componentes": ["BentoKpi", "TablaActividad", "Buscador"]},
-            {"nombre": "Configuracion y Equipo", "botones": ["Invitar", "Guardar"], "componentes": ["ListaMiembros", "TarjetaPermisos"]},
-        ],
-    }
-    pantallas_base = pantallas_por_contexto.get(ctx, pantallas_por_contexto["saas_dashboard"])
+    pantallas_base = _PANTALLAS_POR_CONTEXTO.get(ctx, _PANTALLAS_POR_CONTEXTO["saas_dashboard"])
 
     especs = [
         {
@@ -466,14 +741,25 @@ def proponer_frontends_interactivos(
     ]
 
     propuestas: list[dict[str, Any]] = []
+    componentes_base = _construir_capa_componentes_base(ux_sintesis)
     for esp in especs:
+        tokens_css = _construir_capa_tokens_css(esp["paleta"], tipo, ux_sintesis["densidad_dominante"])
         html_preview = _construir_html_preview_seguro(
             nombre_app=nombre_limpio,
             titulo_propuesta=esp["nombre"],
             paleta=esp["paleta"],
             tipografia=tipo,
             pantallas=pantallas_base,
+            tokens_css=tokens_css,
+            componentes_css=componentes_base["css"],
+            ux_sintesis=ux_sintesis,
         )
+        mejoras = _resumir_mejoras_visuales(ctx, esp["tema"], esp["paleta"], ux_sintesis, optimo)
+        capas = {
+            "tokens_css": tokens_css,
+            "componentes_base": componentes_base,
+            "pantalla_html": html_preview,
+        }
         propuestas.append(
             normalizar_propuesta_visual(
                 propuesta_id=esp["id"],
@@ -485,12 +771,24 @@ def proponer_frontends_interactivos(
                 paleta=esp["paleta"],
                 tipografia=tipo,
                 pantallas=pantallas_base,
+                capas=capas,
+                mejoras_visuales=mejoras,
             )
         )
+
+    resumen_mejoras = list(
+        dict.fromkeys(
+            mejora
+            for prop in propuestas
+            for mejora in prop.get("mejoras_visuales", [])
+        )
+    )
 
     return {
         "contexto_app": ctx,
         "nombre_app": nombre_limpio,
         "referentes_usados": optimo["referentes_usados"],
+        "referentes_ux": ux_sintesis,
+        "resumen_mejoras_visuales": resumen_mejoras,
         "propuestas": propuestas,
     }

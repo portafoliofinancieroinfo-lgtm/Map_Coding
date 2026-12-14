@@ -24,6 +24,8 @@ def normalizar_propuesta_visual(
     paleta: dict[str, Any] | None = None,
     tipografia: dict[str, Any] | None = None,
     pantallas: list[dict[str, Any]] | None = None,
+    capas: dict[str, Any] | None = None,
+    mejoras_visuales: list[str] | None = None,
     extras: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Construye una propuesta visual con esquema comun para Front (tokens) y Mundo."""
@@ -50,6 +52,10 @@ def normalizar_propuesta_visual(
         contrato["tipografia"] = dict(tipografia)
     if pantallas is not None:
         contrato["pantallas"] = list(pantallas)
+    if capas is not None:
+        contrato["capas"] = dict(capas)
+    if mejoras_visuales is not None:
+        contrato["mejoras_visuales"] = [str(m) for m in mejoras_visuales if str(m).strip()]
     if extras:
         contrato.update(extras)
     return contrato

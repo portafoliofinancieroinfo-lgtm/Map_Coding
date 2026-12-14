@@ -36,7 +36,7 @@ Organizados en `ELEMENTOS_NAV` (3 espacios enfocados, vigilados por `cohesion_y_
   - Cabecera superior: boton `Actualizar`.
 - **1. Visor Front (`Ui/Src/Modulos/Mapa/MapaVisual.tsx` + `Referentes/` + `Frontend/TokensUi.tsx`):**
   - Sub-pestanas: `App en vivo y Propuestas`, `Referentes visuales`, `Paleta y contraste`.
-  - En `App en vivo y Propuestas`: modos `App en vivo`, `Objetos visuales`, `Relaciones (Codigo)`; acciones `Elegir carpeta`, `Indexar proyecto`, `Conectar en vivo`, `Marcar #n`, `+ Comentar pantalla`, `Evaluar Sello` (`POST /api/auditoria/sello`), `Abrir propuesta`, `Volver a la app`, `Copiar CAMBIOS MAPA` y `Copiar CONTEXTO MAPA`.
+  - En `App en vivo y Propuestas`: modos `App en vivo`, `Objetos visuales`, `Relaciones (Codigo)`; acciones `Elegir carpeta`, `Indexar proyecto`, `Conectar en vivo`, `Marcar #n`, `+ Comentar pantalla`, `Comparar Antes/Despues`, `Evaluar Sello` (`POST /api/auditoria/sello`), `Abrir propuesta`, comparativa (`Antes vs Despues`, `Antes (En vivo)`, `Despues (Propuesta)`), `Volver a la app`, `Copiar CAMBIOS MAPA` y `Copiar CONTEXTO MAPA`.
   - En `Referentes visuales`: cargar referentes base, registrar referente, `Analizar`, marcar favorito y eliminar.
   - En `Paleta y contraste`: editar tokens, verificar contraste WCAG AA/AAA, interpolar diseno optimo (`POST /api/frontend/diseno-optimo`) y exportar CSS/Tailwind.
 - **2. Grafo Back (`Ui/Src/Modulos/Codigo/GrafoImpactoPanel.tsx` + `ReferentesArquitectura.tsx` + `EntornoBackend.tsx`):**

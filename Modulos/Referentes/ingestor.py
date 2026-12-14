@@ -23,6 +23,7 @@ from Modulos.Referentes.analisis_visual import (
     capturar_sitio_web,
     elegir_fuentes,
     escanear_directorio_local,
+    extraer_interaccion_ux,
 )
 from Modulos.Referentes.catalogo_referentes_base import _REFERENTES_BASE_CURADOS
 from Modulos.Referentes.red_ssrf import (
@@ -61,6 +62,7 @@ __all__ = [
     "eliminar_referente",
     "eliminar_template_extraido",
     "escanear_directorio_local",
+    "extraer_interaccion_ux",
     "extraer_template_local",
     "extraer_template_web",
     "extraer_y_guardar_template",
@@ -362,7 +364,7 @@ def analizar_referente(referente_id: int, db_path: Path | None = None) -> dict[s
     origen = str(ref["origen"]).strip()
     ruta_local = Path(origen)
 
-    if ruta_local.exists() and ruta_local.is_dir():
+    if ruta_local.exists() and (ruta_local.is_dir() or ruta_local.is_file()):
         resumen = escanear_directorio_local(ruta_local)
         estado = "analizado"
     elif _es_url_git(origen):

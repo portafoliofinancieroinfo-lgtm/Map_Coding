@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Code2,
+  Columns2,
   Crosshair,
   FolderOpen,
   Globe,
@@ -44,6 +45,7 @@ import {
   type MensajeElementoCrudo,
   type ModoLienzo,
   type PropuestaPantalla,
+  type VistaComparativa,
 } from "./MapaTipos";
 import "./mapa.css";
 
@@ -72,6 +74,7 @@ export function MapaVisual() {
   const [cargandoSello, setCargandoSello] = useState(false);
   const [propuestas, setPropuestas] = useState<PropuestaPantalla[]>([]);
   const [propuestaActiva, setPropuestaActiva] = useState<PropuestaPantalla | null>(null);
+  const [vistaComparativa, setVistaComparativa] = useState<VistaComparativa>("lado_a_lado");
   const [estadoAviso, setEstadoAviso] = useState<{ tipo: "info" | "alerta" | "exito"; texto: string } | null>(null);
   const [copiadoReciente, setCopiadoReciente] = useState<"cambios" | "contexto" | null>(null);
 
@@ -160,6 +163,12 @@ export function MapaVisual() {
     const siguiente = !modoMarcar;
     setModoMarcar(siguiente);
     enviarModoIframe(siguiente);
+  }
+
+  function abrirPropuesta(propuesta: PropuestaPantalla, vistaInicial?: VistaComparativa) {
+    setPropuestaActiva(propuesta);
+    setModo("vivo");
+    setVistaComparativa(vistaInicial ?? (urlProxy ? "lado_a_lado" : "despues"));
   }
 
   function agregarComentarioPantalla() {
@@ -623,6 +632,16 @@ export function MapaVisual() {
                   >
                     <span>+ Comentar pantalla</span>
                   </button>
+                  {!propuestaActiva && propuestas.length > 0 && (
+                    <button
+                      type="button"
+                      className="mapa-chip"
+                      onClick={() => abrirPropuesta(propuestas[0], "lado_a_lado")}
+                    >
+                      <Columns2 size={13} />
+                      <span>Comparar Antes/Despues</span>
+                    </button>
+                  )}
                 </div>
               </>
             )}
@@ -676,20 +695,122 @@ export function MapaVisual() {
               <div className="mapa-propuesta-vista">
                 <div className="mapa-propuesta-barra">
                   <strong>{propuestaActiva.nombre}</strong>
-                  <button
-                    type="button"
-                    className="boton-secundario"
-                    onClick={() => setPropuestaActiva(null)}
-                  >
-                    Volver a la app
-                  </button>
+                  <div className="mapa-comparativa-controles" role="group" aria-label="Comparativa Antes y Despues">
+                    <button
+                      type="button"
+                      className={`mapa-chip ${vistaComparativa === "lado_a_lado" ? "activo" : ""}`}
+                      onClick={() => setVistaComparativa("lado_a_lado")}
+                    >
+                      <Columns2 size={13} />
+                      <span>Antes vs Despues</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`mapa-chip ${vistaComparativa === "antes" ? "activo" : ""}`}
+                      onClick={() => setVistaComparativa("antes")}
+                    >
+                      <span>Antes (En vivo)</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`mapa-chip ${vistaComparativa === "despues" ? "activo" : ""}`}
+                      onClick={() => setVistaComparativa("despues")}
+                    >
+                      <span>Despues (Propuesta)</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="boton-secundario"
+                      onClick={() => setPropuestaActiva(null)}
+                    >
+                      Volver a la app
+                    </button>
+                  </div>
                 </div>
-                <iframe
-                  title={propuestaActiva.nombre}
-                  sandbox=""
-                  srcDoc={propuestaActiva.html}
-                  className="mapa-iframe"
-                />
+
+                {vistaComparativa === "lado_a_lado" && (
+                  <div className="mapa-comparativa-grid">
+                    <div className="mapa-comparativa-panel">
+                      <div className="mapa-comparativa-etiqueta">
+                        <span>Antes — App en vivo</span>
+                        <code>{urlApp}</code>
+                      </div>
+                      {urlProxy ? (
+                        <iframe
+                          ref={iframeRef}
+                          src={urlProxy}
+                          title="Antes - App en vivo inspeccionada"
+                          className="mapa-iframe-vivo"
+                          onLoad={() => enviarModoIframe(modoMarcar)}
+                        />
+                      ) : (
+                        <div className="mapa-vacio">
+                          <Globe size={28} />
+                          <p>Conecta la app en vivo para comparar lado a lado y usar Marcar #n.</p>
+                          <button
+                            type="button"
+                            className="boton-primario"
+                            onClick={() => void manejarConectarVivo()}
+                          >
+                            <Play size={14} />
+                            <span>Conectar {urlApp}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mapa-comparativa-panel">
+                      <div className="mapa-comparativa-etiqueta">
+                        <span>Despues — Propuesta</span>
+                        <code>{propuestaActiva.nombre}</code>
+                      </div>
+                      <iframe
+                        title={propuestaActiva.nombre}
+                        sandbox=""
+                        srcDoc={propuestaActiva.html}
+                        className="mapa-iframe-vivo"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {vistaComparativa === "antes" && (
+                  urlProxy ? (
+                    <div className="mapa-iframe-envoltorio">
+                      <div className="mapa-iframe-marco" style={{ maxWidth: anchoDispositivo }}>
+                        <iframe
+                          ref={iframeRef}
+                          src={urlProxy}
+                          title="Antes - App en vivo inspeccionada"
+                          className="mapa-iframe-vivo"
+                          onLoad={() => enviarModoIframe(modoMarcar)}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mapa-vacio">
+                      <Globe size={30} />
+                      <p>Conecta la app local para inspeccionar el estado Antes.</p>
+                      <button
+                        type="button"
+                        className="boton-primario"
+                        onClick={() => void manejarConectarVivo()}
+                      >
+                        <Play size={14} />
+                        <span>Conectar {urlApp}</span>
+                      </button>
+                    </div>
+                  )
+                )}
+
+                {vistaComparativa === "despues" && (
+                  <iframe
+                    title={propuestaActiva.nombre}
+                    sandbox=""
+                    srcDoc={propuestaActiva.html}
+                    className="mapa-iframe"
+                  />
+                )}
               </div>
             ) : (
               <>
@@ -782,7 +903,7 @@ export function MapaVisual() {
           onActualizarEstiloMarcador={actualizarEstiloMarcador}
           onEvaluarSello={() => void manejarEvaluarSello()}
           onClickHallazgoSello={manejarClickHallazgoSello}
-          onAbrirPropuesta={setPropuestaActiva}
+          onAbrirPropuesta={abrirPropuesta}
           onCopiarCambiosMapa={() => void manejarCopiarCambiosMapa()}
           onCopiarContextoMapa={() => void manejarCopiarContextoMapa()}
         />

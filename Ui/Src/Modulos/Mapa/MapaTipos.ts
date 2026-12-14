@@ -4,6 +4,7 @@ import type { MundoPropuesta, PiezaCatalogoVivo } from "../../Base/tipos";
 export type ModoLienzo = "vivo" | "catalogo" | "relaciones";
 export type AnchoDispositivo = "1280px" | "768px" | "375px";
 export type FiltroCatalogo = "todos" | "objeto" | "pantalla";
+export type VistaComparativa = "lado_a_lado" | "antes" | "despues";
 
 export type PropuestaPantalla = MundoPropuesta & {
   nombre: string;
