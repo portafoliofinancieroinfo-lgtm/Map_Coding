@@ -4,5 +4,4 @@ Fuente unica de lo que queda por hacer (regla en `AGENTS.md`). Borrar cada pendi
 
 Formato: `P-NNN | estado | alta | que y por que | hecho cuando`
 
-P-005 | abierto | 2026-12-14 | Fase 5: Limpieza final, documentacion viva (`Documentacion/1_PROGRAMA.md`) y cierre | Documentacion sincronizada, `cohesion_y_poda` y suite completa en verde
 

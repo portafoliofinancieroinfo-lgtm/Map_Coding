@@ -22,7 +22,13 @@ from Modulos.Auditoria import (
     perfil_pisa,
     propuestas_perfil,
 )
-from Modulos.Codigo import experimentos, explorador
+from Modulos.Codigo import (
+    experimentos,
+    explorador,
+    generador_cli_proyecto,
+    propositor_backend,
+    propositor_documentacion,
+)
 from Modulos.Mundo import (
     conservacion,
     decisiones,
@@ -144,6 +150,22 @@ def _cmd_codigo_bd(_args: argparse.Namespace) -> dict[str, Any]:
 
 def _cmd_codigo_entorno(_args: argparse.Namespace) -> dict[str, Any]:
     return rutas_auditoria.estado_entorno_backend()
+
+
+def _cmd_codigo_proponer(args: argparse.Namespace) -> dict[str, Any]:
+    return propositor_backend.proponer_evolucion_backend(args.ruta_app or None)
+
+
+def _cmd_codigo_proponer_docs(args: argparse.Namespace) -> dict[str, Any]:
+    return propositor_documentacion.proponer_documentacion_y_organizacion(args.ruta_app or None)
+
+
+def _cmd_codigo_generar_cli(args: argparse.Namespace) -> dict[str, Any]:
+    return generador_cli_proyecto.generar_cli_proyecto(
+        ruta_proyecto=args.ruta or None,
+        nombre_app=args.nombre,
+        escribir=args.escribir,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -511,6 +533,20 @@ def _registrar_subgrupo_codigo(sub: argparse._SubParsersAction, padre_json: argp
 
     p_ent = sub_cod.add_parser("entorno", parents=[padre_json], help="Diagnostico tecnico del entorno local.")
     p_ent.set_defaults(func=_cmd_codigo_entorno)
+
+    p_prop = sub_cod.add_parser("proponer", parents=[padre_json], help="Propone evolucion Backend a partir de cartografia y estructura.")
+    p_prop.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_prop.set_defaults(func=_cmd_codigo_proponer)
+
+    p_pdoc = sub_cod.add_parser("proponer-docs", parents=[padre_json], help="Propone documentacion faltante y reorganizacion de carpetas.")
+    p_pdoc.add_argument("--ruta-app", default="", help="Ruta del proyecto.")
+    p_pdoc.set_defaults(func=_cmd_codigo_proponer_docs)
+
+    p_gcli = sub_cod.add_parser("generar-cli", parents=[padre_json], help="Genera una CLI stdlib propia y SKILL.md para un proyecto.")
+    p_gcli.add_argument("--ruta", default="", help="Ruta del proyecto.")
+    p_gcli.add_argument("--nombre", default="", help="Nombre de la app o slug.")
+    p_gcli.add_argument("--escribir", action="store_true", default=False, help="Escribe cli_<slug>.py y skills/<slug>/SKILL.md en el proyecto.")
+    p_gcli.set_defaults(func=_cmd_codigo_generar_cli)
 
 
 def _registrar_subgrupo_auditoria(sub: argparse._SubParsersAction, padre_json: argparse.ArgumentParser) -> None:

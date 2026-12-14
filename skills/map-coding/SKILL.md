@@ -40,6 +40,9 @@ Ejemplo:
 - `arquitecturas`: `listar [--tipo-proyecto ...]`, `comparar [--tipo-proyecto ...] [--escenario ...]`, `diagnosticar [--ruta-app ...]`
 - `bd` (inspecciona tablas y conteos SQLite)
 - `entorno` (diagnostico tecnico local)
+- `proponer [--ruta-app ...]` (propuestas de evolucion Backend: endpoints huerfanos, desacoplamiento, tests, capas)
+- `proponer-docs [--ruta-app ...]` (propuestas de documentacion faltante con plantillas y reorganizacion)
+- `generar-cli --ruta ... [--nombre ...] [--escribir]` (genera CLI 100% stdlib `cli_<slug>.py` con `--json` y `skills/<slug>/SKILL.md`)
 
 ### 3. `auditoria`
 - `auto-auditoria [--ruta-app ...] [--incluir-ui] [--incluir-ui-profunda] [--url-app ...]`
