@@ -145,3 +145,25 @@ def test_deriva_egm_proyecto_externo_sin_falsos_positivos(tmp_path: Path) -> Non
     resultado = detectar_deriva_egm(tmp_path)
     assert resultado["ok"] is True
     assert resultado["hallazgos"] == []
+
+
+def test_deriva_egm_detecta_rastros_del_mcp_retirado(tmp_path: Path) -> None:
+    """Sin Api/mcp_stdio.py ni Modulos/Mcp, citar el MCP en documentos vivos es deriva; ADR historicos no."""
+    _crear_repo_base(tmp_path)
+    (tmp_path / "skills" / "demo").mkdir(parents=True)
+    (tmp_path / "skills" / "demo" / "SKILL.md").write_text(
+        "Paso 1: lanza `python -m Api.mcp_stdio`.\n", encoding="utf-8"
+    )
+    (tmp_path / "Documentacion" / "adr").mkdir()
+    (tmp_path / "Documentacion" / "adr" / "0001.md").write_text(
+        "Historico: Modulos/Mcp/servidor_mcp.py.\n", encoding="utf-8"
+    )
+    resultado = detectar_deriva_egm(tmp_path)
+    rastros = [h for h in resultado["hallazgos"] if h["tipo"] == "deriva_mcp_retirado"]
+    assert [h["archivo"] for h in rastros] == ["skills/demo/SKILL.md:1"]
+    assert resultado["ok"] is True  # Major: avisa sin bloquear
+
+    # Si el servidor MCP existiera, citarlo no seria deriva.
+    (tmp_path / "Api" / "mcp_stdio.py").write_text("", encoding="utf-8")
+    con_mcp = detectar_deriva_egm(tmp_path)
+    assert not [h for h in con_mcp["hallazgos"] if h["tipo"] == "deriva_mcp_retirado"]

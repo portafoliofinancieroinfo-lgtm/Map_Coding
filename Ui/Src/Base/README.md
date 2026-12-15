@@ -11,11 +11,9 @@ Capa transversal de fundamentos de la interfaz web: cliente HTTP tipado, contrat
 
 ## Inventario de archivos reales
 
-- `api.ts` — Cliente HTTP centralizado hacia `/api/*` (`ResultadoApi<T>`), cubriendo salud del servidor, estado MCP/IA, referentes web, templates extraidos, tokens WCAG, componentes/catalogo/inspector, codigo/cartografia, auditoria, sello y mundo del proyecto.
+- `api.ts` — Cliente HTTP centralizado hacia `/api/*` (`ResultadoApi<T>`), cubriendo salud del servidor, referentes web, templates extraidos, tokens WCAG, componentes/catalogo/inspector, codigo/cartografia, auditoria, sello y mundo del proyecto.
 - `tipos.ts` — Contratos e interfaces TypeScript compartidos en toda la UI (`VistaEstudio`, `SaludServidor`, `ClienteIa`, `EstadoIa`, `ReferenteWeb`, `TemplateExtraido`, tipos de cartografia, auditoria, sello y mundo).
 - `componentes.tsx` — Primitivas de interfaz guiada reutilizables por los modulos: `Paso`, `Avanzado`, `Aviso` y `Ayuda`.
-- `IndicadorIa.tsx` — Componente `IndicadorIa` que muestra en la barra lateral si hay clientes IA conectados por MCP (`EstadoIa`).
-- `BloqueoModoIa.tsx` — Componente `BloqueoModoIa` para informar y guiar al usuario cuando una accion requiere sesion activa de agente IA por MCP.
 - `preferencias.ts` — Lectura y escritura en `localStorage` del tema visual (`TemaEstudio`: `grafito`, `negro`, `esmeralda`, `purpura`), ruta de proyecto activa (`CLAVE_RUTA_PROYECTO`) y modo de red IA (`ModoRedIA`).
 - `VistaDiferida.tsx` — Envoltorio de cada espacio de `App.tsx`: monta el contenido (y descarga su chunk con `React.lazy`) la primera vez que se abre y despues lo mantiene oculto para conservar su estado.
 - `estilos-extraidos.css` — Clases `e-<hash>` generadas al migrar los estilos inline estaticos de la UI (P-001); cada una conserva el efecto exacto del estilo original. Ante un estilo nuevo, preferir una clase con nombre en `intuitivo.css`.

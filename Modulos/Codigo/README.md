@@ -24,4 +24,4 @@ Inspección estática de repositorios, cartografía `Front <-> API <-> Back <-> 
   - `/api/codigo/*` (`referentes-arquitectura`, `estandares-documentacion`, `diagnosticar-estructura`, `puntaje-proyecto`, `arquetipos`, `generar`, `auto-analizar`, `mapa`, `explorar`, `leer-archivo`)
   - `/api/sistema/elegir-carpeta` y `/api/sistema/validar-carpeta`
   - `/api/backend/bd` y `/api/backend/entorno`
-- **Herramientas MCP:** `generar_app_estructurada`, `analizar_app_automatico`, `explorar_proyecto`, `leer_archivo_proyecto`, `editar_archivo_proyecto` y `generar_mapa_proyecto`.
+- **CLI (`mapcoding codigo ...` y `mapcoding experimento ...`):** `generar`, `auto-analizar`, `explorar`, `leer`, `editar`, `mapa`, `impacto`, `estructura`, `arquitecturas`, `bd`, `bd-auditar`, `bd-optimizar`, `limpiar-api`, `grafo-docs` y `generar-cli`; sandbox con `experimento crear|listar|verificar|promover|revertir`.

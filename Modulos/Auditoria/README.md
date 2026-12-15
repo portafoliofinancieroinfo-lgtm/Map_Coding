@@ -28,4 +28,4 @@ Motor determinista de auditoría arquitectónica, cohesión y poda, diagnóstico
   - `POST /api/auditoria/sello`
   - `POST /api/auditoria/sello-render`
   - `POST /api/codigo/puntaje-proyecto` (combina diagnóstico estructural con `examen_pisa`)
-- **Herramientas MCP:** `auditar_estudio`, `sello_evaluar` y `sello_comparar_referentes`.
+- **CLI (`mapcoding auditoria ...`):** `auto-auditoria`, `ui`, `sello`, `sello-render`, `pisa examen|borrador|proponer|listar-propuestas|aplicar`, `deriva`, `puntaje` y `coherencia`. La puerta `mapcoding sprint hecho` (en `Api/sprint.py`) encadena varias de estas auditorias.

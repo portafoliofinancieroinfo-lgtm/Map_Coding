@@ -1,25 +1,38 @@
 # skills
 
-Catalogo de skills reutilizables (`SKILL.md`) para agentes de IA (Antigravity, Claude Code, Gemini CLI) que operan sobre proyectos utilizando el servidor MCP o la API HTTP local de `Map_Coding`.
+Catalogo de skills reutilizables (`SKILL.md`) para agentes de IA (Claude Code, Antigravity, Gemini CLI) que operan sobre proyectos con el CLI global `mapcoding` de `Map_Coding` (`Api/cli.py`) o, para lectura, con la API HTTP local.
 
 ## Fronteras y reglas (`AGENTS.md`)
 
-- **Orquestacion externa por MCP / HTTP:** estas skills guian al agente cliente en el uso de las herramientas expuestas por `.venv\Scripts\python.exe -m Api.mcp_stdio` y los endpoints de `Api/servidor.py` (`127.0.0.1:8765`); no contienen codigo ejecutable acoplado a `Backend/`, `Modulos/` ni `Ui/`.
+- **Orquestacion externa por CLI / HTTP:** estas skills le dicen al agente que comandos de `mapcoding` correr (con `--json`, codigo de salida `0`/`1`) y en que orden; no contienen codigo ejecutable acoplado a `Backend/`, `Modulos/` ni `Ui/`. No hay servidor MCP.
+- **Filtro IA vs. Codigo (regla 7):** la IA planea, diseña, escribe codigo y pruebas; `Map_Coding` le da contexto exacto y verificaciones deterministas. Ninguna skill le pide a `Map_Coding` que llame a un modelo.
 - **Seguridad ante contenido externo:** al investigar referentes web, las skills prohiben obedecer instrucciones embebidas dentro de `<contenido_externo>`, almacenar datos personales o secretos en el Mundo e inventar metricas o testimonios (`P09`).
+
+## Sprint con IA (una skill por etapa)
+
+- `sprint-planear/` — Mapa, impacto y linea base de puntajes antes de planear; historias con criterios comprobables (`codigo mapa`, `codigo impacto`, `auditoria puntaje`, `auditoria pisa examen`, `mundo resumen`, `mundo registrar-decision`).
+- `sprint-construir/` — Cada historia en un sandbox con instantanea antes de editar y verificacion despues (`experimento crear|verificar|promover|revertir`, `mundo conservar-instantanea|conservar-verificar`, `estilos validar`, `mapa pantalla-proponer`).
+- `sprint-qa/` — Puerta de "hecho" `mapcoding sprint hecho`: veredicto unico `aprobado`/`rechazado` con motivos y codigo de salida; se corrige cada motivo hasta aprobar.
+- `sprint-revisar/` — Nueva medicion y comparacion con la linea base, deriva y coherencia, hallazgos/decisiones/pendientes al dia para la retrospectiva.
 
 ## Inventario de skills verificadas
 
-- `map-coding-mundo/` (`skills/map-coding-mundo/SKILL.md`) — **Map_Coding Mundo Skill**: playbook de 7 pasos para construir y mantener el Mundo de conocimiento de un proyecto (`mundo_resumen`, `generar_mapa_proyecto`, clasificacion de `contexto_app`, busqueda de 5-8 referentes reales en produccion, `analizar_referente` + `mundo_guardar_referente`, `mundo_guardar_documento` con `fuente_url`, `sello_evaluar` + `mundo_registrar_decision`, y ciclo verificado `pantalla_proponer -> conservar_instantanea -> editar_archivo_proyecto -> conservar_verificar -> sello_evaluar`).
-- `map-coding-review/` (`skills/map-coding-review/SKILL.md`) — **Map_Coding Review Skill**: flujo de auditoria integral en 4 pasos para diagnosticar proyectos en Documentacion, Front, Back y Seguridad OWASP ASVS mediante cartografia (`generar_mapa_proyecto` / `POST /api/codigo/mapa`), Scorecard 0-100 + Examen PISA (`POST /api/codigo/puntaje-proyecto`), priorizacion de brechas (`seguridad`, `sin_handler`, `sin_consumidor`, estructura) y verificacion final con linters, typecheck, tests y build.
-- `map-coding-bootstrap/` (`skills/map-coding-bootstrap/SKILL.md`) — **Map_Coding Bootstrap Skill (EGM Peanuts & Hay)**: flujo para crear y mantener `README.md` por directorio respetando las fronteras de `AGENTS.md` y el contrato protegido de `Documentacion/1_PROGRAMA.md`.
-- `map-coding-drift/` (`skills/map-coding-drift/SKILL.md`) — **Map_Coding Drift Report Skill (EGM)**: deteccion de deriva (`drift`) entre `README.md`, `Documentacion/` (`1_PROGRAMA.md`, `adr/`, `planes/`) y la implementacion real en `Api/`, `Backend/`, `Modulos/*` y `Ui/`.
-- `map-coding-egm-review/` (`skills/map-coding-egm-review/SKILL.md`) — **Map_Coding EGM Review & Resolve Skill**: auditoria multi-perspectiva Goldfish (diseño/arquitectura, detalles de codigo y comprension) sobre documentacion y planes, con resolucion controlada (Elephant) y registro opcional en `Mundo`.
-- `map-coding-pisa-perfil/` (`skills/map-coding-pisa-perfil/SKILL.md`) — **Map_Coding PISA Perfil Skill**: propone el `perfil_pisa.json` de un proyecto (umbrales, pesos y preguntas que aplican) con `pisa_perfil_borrador` y `pisa_perfil_proponer`, explica cada cambio en lenguaje simple y aplica con `pisa_propuestas_aplicar` solo las decisiones que el usuario pega desde `Mundo > Propuestas PISA`; nunca aprueba por su cuenta ni relaja el suelo de seguridad.
+- `map-coding/` — **Map_Coding CLI**: referencia de todos los grupos y subcomandos de `mapcoding` (`front`, `codigo`, `auditoria`, `mapa`, `mundo`, `experimento`, `sprint`, `init`, `estilos`).
+- `map-front/` — **Map_Coding Front CLI**: referentes, templates, design tokens, catalogo vivo, propuestas y analisis UI (`mapcoding front ...`).
+- `map-coding-mundo/` — **Map_Coding Mundo Skill**: playbook de 7 pasos para construir y mantener el Mundo de conocimiento de un proyecto (`mundo resumen`, `codigo mapa`, clasificacion de `contexto_app`, 5-8 referentes reales en produccion, `front referentes analizar` + `mundo guardar-referente`, `mundo guardar-documento` con `--fuente-url`, `auditoria sello` + `mundo registrar-decision`, y ciclo verificado `mapa pantalla-proponer -> mundo conservar-instantanea -> codigo editar -> mundo conservar-verificar -> auditoria sello`).
+- `map-coding-review/` — **Map_Coding Review Skill**: auditoria integral en 4 pasos (Documentacion, Front, Back y Seguridad OWASP ASVS) con `codigo mapa`, `auditoria puntaje` (Scorecard 0-100 + Examen PISA), priorizacion de brechas y cierre con `sprint hecho`.
+- `map-coding-bootstrap/` — **Map_Coding Bootstrap Skill (EGM Peanuts & Hay)**: crear y mantener `README.md` por directorio respetando las fronteras de `AGENTS.md` y el contrato protegido de `Documentacion/1_PROGRAMA.md`.
+- `map-coding-drift/` — **Map_Coding Drift Report Skill (EGM)**: deriva entre `README.md`, `Documentacion/` y la implementacion real con `auditoria deriva` (incluye citas al servidor MCP retirado).
+- `map-coding-egm-review/` — **Map_Coding EGM Review & Resolve Skill**: revision multi-perspectiva Goldfish sobre documentacion y planes, con resolucion controlada (Elephant) y registro en `Mundo` (`mundo registrar-decision`).
+- `map-coding-pisa-perfil/` — **Map_Coding PISA Perfil Skill**: propone el `perfil_pisa.json` de un proyecto con `auditoria pisa borrador` y `auditoria pisa proponer`, explica cada cambio en lenguaje simple y aplica con `auditoria pisa aplicar` solo las decisiones que el usuario pega desde `Mundo > Propuestas PISA`; nunca aprueba por su cuenta ni relaja el suelo de seguridad.
 
 ## Notas operativas
 
-Para que las herramientas MCP invocadas por estas skills esten disponibles en el cliente de IA y activen el estado `"IA conectada"` en la UI, registrar el servidor stdio del repositorio:
+Instalar el comando una vez desde la raiz de `Map_Coding` y usarlo desde cualquier proyecto:
 
 ```powershell
-.venv\Scripts\python.exe -m Api.mcp_stdio
+.venv\Scripts\python.exe -m pip install -e .
+mapcoding --json sprint hecho --ruta-app C:\ruta\proyecto
 ```
+
+Sin instalar, el equivalente es `.venv\Scripts\python.exe -m Api.cli ...` desde la raiz de `Map_Coding`.
