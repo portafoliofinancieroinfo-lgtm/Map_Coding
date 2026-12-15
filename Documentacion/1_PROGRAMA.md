@@ -1,7 +1,7 @@
 # 1. Programa y Arquitectura de Map_Coding
 
 ## Vision general
-**Map_Coding** (evolucion especializada de `Map_Studio` / `Map_editor`) es el pilar de **Documentacion, Front y Back** de la familia Maps (`Map_Coding` + `Map_Marketing`). Opera de forma autocontenida en Windows/Linux con un servidor HTTP en libreria estandar de Python (`ThreadingHTTPServer` en `Api/servidor.py`), almacenamiento SQLite (`Datos/map_studio.db`), servidor MCP por stdio (`python -m Api.mcp_stdio`) y una interfaz React 19 + TypeScript + Vite (`Ui/`).
+**Map_Coding** (evolucion especializada de `Map_Studio` / `Map_editor`) es el pilar de **Documentacion, Front y Back** de la familia Maps (`Map_Coding` + `Map_Marketing`). Opera de forma autocontenida en Windows/Linux con un servidor HTTP en libreria estandar de Python (`ThreadingHTTPServer` en `Api/servidor.py`), almacenamiento SQLite (`Datos/map_studio.db`), CLI global `mapcoding` (`Api/cli.py`, `python -m Api.cli`) con estado local por proyecto en `.map/` y una interfaz React 19 + TypeScript + Vite (`Ui/`).
 
 El modulo de Diseno/Multimedia/Publicacion (`Map_Marketing`, `http://127.0.0.1:8766`) vive en su repositorio especializado y se enlaza desde la barra lateral.
 
@@ -12,7 +12,7 @@ Flujo unidireccional estricto:
 
 Reglas obligatorias:
 1. `Backend/` contiene rutas unicas, esquema SQL, conexion SQLite y configuracion compartida. Nunca importa `Modulos/`, `Api/` ni `Ui/`.
-2. Los paquetes dentro de `Modulos/` (`Auditoria`, `Codigo`, `Mapa`, `Mcp`, `Mundo`, `Referentes`) nunca se importan entre si. Todo estado o utilidad compartida vive en `Backend/`.
+2. Los paquetes dentro de `Modulos/` (`Auditoria`, `Codigo`, `Estilos`, `Mapa`, `Mundo`, `Referentes`) nunca se importan entre si. Todo estado o utilidad compartida vive en `Backend/`.
 3. Identificadores, archivos, funciones, tablas SQL y rutas en espanol sin tildes.
 4. Carpetas principales en `PascalCase`; archivos Python/SQL en `minusculas`.
 
@@ -26,7 +26,7 @@ Organizados en `ELEMENTOS_NAV` (3 espacios enfocados, vigilados por `cohesion_y_
 ## Integracion con Map_Marketing y clientes IA
 - En la barra lateral se incluye un enlace rapido con `target="_blank"` a **Map_Marketing** (`http://127.0.0.1:8766`).
 - Las acciones de **Copiar contexto para IA** (Cartografia, Catalogo vivo y alcance `/swarm`) y **Copiar CAMBIOS MAPA para IA** (Inspector visual en vivo) copian el bloque estructurado al portapapeles para pegarlo directamente en **Antigravity** o **Claude**.
-- El servidor MCP (`Modulos/Mcp/servidor_mcp.py`, entrypoint `python -m Api.mcp_stdio`) expone 22 herramientas de `Map_Coding` (incluyendo `analizar_referente`, `generar_app_estructurada`, `auditar_estudio`, `analizar_app_automatico`, `obtener_config_mcp_clientes`, `explorar_proyecto`, `leer_archivo_proyecto`, `editar_archivo_proyecto`, `generar_mapa_proyecto`, herramientas de `mundo_*`, `sello_*`, `pantalla_proponer` y `conservar_*`).
+- Los agentes de IA (Claude Code, Antigravity, Gemini CLI) operan `Map_Coding` con el CLI global `mapcoding` desde su terminal: grupos `init`, `estilos`, `front`, `codigo`, `auditoria`, `mapa`, `mundo`, `experimento` y `sprint`, todos con `--json` y codigo de salida `0`/`1`. Las skills de `skills/` les dicen que comandos correr; `mapcoding sprint hecho` es la puerta determinista que aprueba o rechaza un trabajo. `Map_Coding` nunca llama a un modelo por su cuenta.
 
 ## Inventario detallado de pantallas y botones
 - **Barra lateral (`Ui/Src/App.tsx`):**

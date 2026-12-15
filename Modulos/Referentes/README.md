@@ -24,4 +24,4 @@ Ingesta y análisis visual de referentes web o repositorios locales, extracción
   - `/api/frontend/{tokens,tokens/contraste,tokens/exportar,exportar-kit,diseno-optimo,proponer-frontends,analizar-aplicacion}`
   - `/api/frontend/catalogo*`
   - `/api/inspector-vivo/{sesion,proxy,cambios}`
-- **Herramientas MCP:** `analizar_referente`.
+- **CLI (`mapcoding front ...`):** `referentes listar|crear|analizar|eliminar|sembrar`, `templates ...`, `tokens ...`, `catalogo ...`, `proponer` y `analizar`.

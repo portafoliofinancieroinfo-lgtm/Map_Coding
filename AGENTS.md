@@ -5,7 +5,8 @@ Contrato operativo para agentes de codigo en `Map_Coding` (`c:\Proyectos\Map_Cod
 ## Proposito del repositorio
 Pilar de **Documentacion, Front y Back** de la familia Maps (`Map_Coding` + `Map_Chat` + `Map_Marketing`).
 - Backend local: servidor HTTP stdlib + SQLite WAL (`Api/servidor.py`, `Api/enrutador.py`, `Datos/map_coding.db`, puerto `8765`).
-- Servidor MCP por stdio: `.venv\Scripts\python.exe -m Api.mcp_stdio`.
+- CLI global para agentes de IA: `mapcoding` (`Api/cli.py`, equivale a `.venv\Scripts\python.exe -m Api.cli`), con salida `--json`, codigo de salida `0`/`1` y estado local por proyecto en `.map/` (`mapcoding init`). No hay servidor MCP: los agentes invocan el CLI desde su terminal siguiendo `skills/`.
+- Puerta de "hecho" de un sprint: `mapcoding sprint hecho --ruta-app RUTA --json` (veredicto unico con codigo de salida; skills `sprint-planear`, `sprint-construir`, `sprint-qa` y `sprint-revisar`).
 - Interfaz web: React 19 + TypeScript + Vite en `Ui/`.
 
 ## Comandos reales de verificacion
@@ -21,7 +22,7 @@ Pilar de **Documentacion, Front y Back** de la familia Maps (`Map_Coding` + `Map
 ## Reglas estrictas de fronteras
 1. **Flujo unidireccional:** `Api/ -> Modulos/ -> Backend/`.
 2. **Backend aislado:** `Backend/` nunca importa `Modulos/`, `Api/` ni `Ui/`.
-3. **Cero imports cruzados entre `Modulos/*`:** `Modulos/Auditoria`, `Modulos/Codigo`, `Modulos/Estilos`, `Modulos/Mapa`, `Modulos/Mcp`, `Modulos/Mundo` y `Modulos/Referentes` no se importan entre si. La orquestacion transversal vive en `Api/servidor.py` y las utilidades compartidas en `Backend/`.
+3. **Cero imports cruzados entre `Modulos/*`:** `Modulos/Auditoria`, `Modulos/Codigo`, `Modulos/Estilos`, `Modulos/Mapa`, `Modulos/Mundo` y `Modulos/Referentes` no se importan entre si. La orquestacion transversal vive en `Api/` (`Api/servidor.py`, `Api/rutas_*.py`, `Api/cli.py`, `Api/sprint.py`) y las utilidades compartidas en `Backend/`.
 4. **UI desacoplada:** `Ui/Src/Base/` nunca importa desde `Ui/Src/Modulos/`.
 5. **Prohibidas carpetas genericas:** no crear `utils/`, `helpers/`, `common/` ni `misc/`.
 6. **Raiz limpia obligatoria:** en la raiz del repositorio solo queda lo estrictamente necesario para GitHub/herramientas (`README.md`, `AGENTS.md`, `LICENSE`, `pyproject.toml`, `.gitignore`, `.dockerignore`, `.env.example`, `Dockerfile`, `llms.txt`, `perfil_pisa.json`) y el lanzador unico (`Abrir Map_Coding.exe`); todo lo demas vive en carpetas (`Scripts/`, `Documentacion/`, `Datos/`).

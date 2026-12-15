@@ -25,4 +25,4 @@ Memoria estructurada y saneada por proyecto (`proyecto_ruta`) para persistir ref
 - **Rutas HTTP (en `Api/servidor.py`):**
   - `GET /api/mundo/{resumen,referentes,documentos,hallazgos,decisiones,propuestas}`
   - `DELETE /api/mundo/{referentes,documentos,hallazgos,decisiones,propuestas}/{item_id:int}`
-- **Herramientas MCP:** `mundo_resumen`, `mundo_guardar_referente`, `mundo_guardar_documento`, `mundo_registrar_decision`, `mundo_listar`, `pantalla_proponer`, `conservar_instantanea` y `conservar_verificar`.
+- **CLI (`mapcoding mundo ...`):** `resumen`, `listar`, `guardar-referente`, `guardar-documento`, `registrar-decision`, `guardar-hallazgo`, `guardar-propuesta`, `conservar-instantanea` y `conservar-verificar`; propuestas de pantalla con `mapcoding mapa pantalla-proponer`.

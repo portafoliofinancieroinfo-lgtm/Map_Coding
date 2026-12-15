@@ -2,11 +2,11 @@
 
 Pilar de **Documentacion, Front y Back** de la familia Maps (evolucion especializada de `Map_Studio` / `Map_editor`).
 
-Stack: Python (servidor HTTP de libreria estandar en `Api/servidor.py`), SQLite (`Datos/map_coding.db`, esquema en `Backend/esquema.sql`), servidor MCP (`Modulos/Mcp/servidor_mcp.py`) y React 19 / TypeScript / Vite (`Ui/`).
+Stack: Python (servidor HTTP de libreria estandar en `Api/servidor.py`), SQLite (`Datos/map_coding.db`, esquema en `Backend/esquema.sql`), CLI global `mapcoding` (`Api/cli.py`, estado local por proyecto en `.map/`) y React 19 / TypeScript / Vite (`Ui/`).
 
 ## Familia Maps
 
-- **Map_Coding** (este repositorio): Documentacion viva, Auto-Auditoria, Sello de originalidad, Mundo del proyecto, Referentes web, Templates multi-framework, Design Tokens WCAG, Inspector visual en vivo (`CAMBIOS MAPA`), Catalogo vivo, Cartografia Front-API-Back-SQL y servidor MCP.
+- **Map_Coding** (este repositorio): Documentacion viva, Auto-Auditoria, Sello de originalidad, Mundo del proyecto, Referentes web, Templates multi-framework, Design Tokens WCAG, Inspector visual en vivo (`CAMBIOS MAPA`), Catalogo vivo, Cartografia Front-API-Back-SQL y CLI `mapcoding` para agentes de IA.
 - **Map_Marketing** (`http://127.0.0.1:8766`): Tendencias, Estudio Visual IA, Lienzo grafico, Clips verticales, Kanban y Publicacion.
 
 ## Vision general
@@ -22,7 +22,7 @@ La interfaz consolida 3 espacios principales en `Ui/Src/App.tsx` (`ELEMENTOS_NAV
 Flujo unidireccional estricto: `Api/ -> Modulos/ -> Backend/` y `Ui/ -> Api/` (HTTP/JSON en `127.0.0.1:8765`).
 
 - `Backend/`: rutas, SQLite en modo WAL, validacion, colores, formatos y configuracion. Nunca importa `Modulos/`, `Api/` ni `Ui/`.
-- `Modulos/`: paquetes independientes que no se importan entre si (`Auditoria`, `Codigo`, `Mapa`, `Mcp`, `Mundo`, `Referentes`).
+- `Modulos/`: paquetes independientes que no se importan entre si (`Auditoria`, `Codigo`, `Estilos`, `Mapa`, `Mundo`, `Referentes`).
 - Carpetas genericas prohibidas: `utils`, `helpers`, `common`, `misc`.
 
 Las fronteras se validan en `Tests/test_arquitectura.py`. Detalle completo en [Documentacion/1_PROGRAMA.md](Documentacion/1_PROGRAMA.md).
@@ -41,7 +41,8 @@ cd Ui && npm ci
   .venv\Scripts\python.exe -m Api.servidor
   cd Ui && npm run dev
   ```
-- **MCP por stdio**: `.venv\Scripts\python.exe -m Api.mcp_stdio` (22 herramientas registradas para Antigravity, Claude o Gemini CLI; activa el indicador `"IA conectada"` en el visor).
+- **CLI para agentes de IA**: `pip install -e .` deja el comando `mapcoding` (equivale a `.venv\Scripts\python.exe -m Api.cli`). `mapcoding init` crea `.map/` en el proyecto analizado; todos los comandos aceptan `--json` y salen con codigo `0` (ok) o `1` (fallo). Claude Code, Antigravity o Gemini CLI lo invocan desde su terminal siguiendo las skills de `skills/`.
+- **Puerta de "hecho" de un sprint**: `mapcoding sprint hecho --ruta-app RUTA --json` encadena las verificaciones y devuelve un veredicto unico (ver `skills/sprint-qa/SKILL.md`).
 
 ## Analisis de proyectos (Mapa)
 
@@ -61,9 +62,9 @@ cd Ui && npm run lint && npm run typecheck && npm run build
 ## Estructura
 
 ```
-Api/            Servidor HTTP (libreria estandar), rutas HTTP y MCP stdio
+Api/            Servidor HTTP (libreria estandar), rutas HTTP y CLI `mapcoding`
 Backend/        Nucleo: rutas, SQLite, configuracion
-Modulos/        Auditoria (incl. Sello), Codigo, Mapa, Mcp, Mundo, Referentes
+Modulos/        Auditoria (incl. Sello), Codigo, Estilos, Mapa, Mundo, Referentes
 Documentacion/  Documentacion del programa
 Tests/          Pruebas y validacion de arquitectura
 Ui/             React + TypeScript + Vite (Visor Front, Grafo Back, Docs y Archivos)

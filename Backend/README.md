@@ -18,7 +18,7 @@ Capa base de infraestructura compartida de `Map_Coding`: conexión e inicializac
 - `esquema.sql`: Esquema DDL de las 14 tablas SQLite del estudio (`referentes_web`, `tendencias_extraidas`, `auditoria_herramientas`, `templates_extraidos`, `referentes_arquitectura`, `mapas_proyectos`, `catalogo_piezas_proyecto`, `sesiones_ia`, `mundo_referentes`, `mundo_documentos`, `mundo_hallazgos`, `mundo_decisiones`, `mundo_propuestas`, `mundo_instantaneas`) y sus índices.
 - `colores.py`: Normalización hexadecimal estricta (`normalizar_hex`), luminancia relativa (`luminancia`), cálculo de contraste WCAG 2.1 AA/AAA (`calcular_contraste_wcag`) y selección automática de color de texto legible (`texto_legible_sobre`).
 - `formatos.py`: Dimensiones canónicas en píxeles (`DIMENSIONES_FORMATO`: `4:5`, `9:16`, `16:9`, `landing`) y listado `FORMATOS_REDES`.
-- `validacion.py`: Validador ligero de JSON Schema sin dependencias externas (`ErrorValidacion`, `validar_argumentos_esquema`, `aplicar_esquema`) compartido entre `Api/` y `Modulos/Mcp/`.
+- `validacion.py`: Validador ligero de JSON Schema sin dependencias externas (`ErrorValidacion`, `validar_argumentos_esquema`, `aplicar_esquema`) usado por `Api/validacion.py`.
 - `configuracion.py`: Módulo reservado para constantes y valores por defecto compartidos entre `Api/` y `Modulos/`.
 - `requirements.txt`: Dependencias de ejecución y navegador headless (`pytest>=8.0.0`, `playwright>=1.48.0`).
 - `requirements-dev.txt`: Dependencias de desarrollo, lint y cobertura (`ruff>=0.8.0`, `pytest-cov>=6.0.0`, `pyyaml>=6.0`).

@@ -19,9 +19,9 @@ Suite automatizada de pruebas unitarias, de integracion HTTP en proceso, de segu
 - `test_arquitectura.py` — Verificacion AST/estatica de fronteras entre `Api/`, `Modulos/`, `Backend/` y `Ui/Src/Base/`, ausencia de carpetas genericas y auditoria estatica de UI sin regresiones.
 - `test_ci.py` — Validacion del contrato de integracion continua (workflow de GitHub Actions, `pyproject.toml` y scripts obligatorios en `Ui/package.json`).
 - `test_ciclo_mejora.py` — Flujo completo de mejora verificada de pantallas: instantanea `antes`, propuesta, edicion segura de archivo de proyecto, verificacion de conservacion y reevaluacion del Sello.
-- `test_cobertura_modulos.py` — Pruebas unitarias con mocks sobre rutas criticas de `Modulos/*` y `Api/mcp_stdio.py`.
+- `test_cobertura_modulos.py` — Pruebas unitarias con mocks sobre rutas criticas de `Modulos/*`.
+- `test_sprint_hecho.py` — Puerta de "hecho" de un sprint (`mapcoding sprint hecho`): veredicto, motivos, chequeos omitidos y codigo de salida.
 - `test_enrutador.py` — Pruebas unitarias del enrutador HTTP puro stdlib (`Api/enrutador.py`: rutas dinamicas, `Peticion`, `Respuesta`, `ErrorHttp`, `ErrorValidacion`).
-- `test_estado_ia.py` — Persistencia de sesiones MCP en SQLite y contrato del endpoint `GET /api/ia/estado`.
 - `test_mapa.py` — Pruebas del motor de analisis estatico `Modulos.Mapa` (`indice`, deteccion de capas, rutas y handlers sobre proyectos fixture).
 - `test_medidor_estructura.py` — Pruebas del medidor estructural de repositorios (peso, archivos sueltos en raiz, carpetas duplicadas como `docs/` + `Documentacion/`, carpetas huerfanas y vacias).
 - `test_mundo.py` — Pruebas unitarias y de integridad sobre tablas `mundo_*` (`Backend/esquema.sql`) y operaciones de `Modulos/Mundo/`.

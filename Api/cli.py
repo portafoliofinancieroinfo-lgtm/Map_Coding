@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from Api import cli_front, rutas_auditoria
+from Api import cli_front, rutas_auditoria, sprint
 from Api.enrutador import ErrorHttp
 from Backend import base_datos, proyecto_local, rutas
 from Modulos import Mapa as modulo_mapa
@@ -798,6 +798,56 @@ def _registrar_subgrupo_experimento(sub: argparse._SubParsersAction, padre_json:
 
 
 # ---------------------------------------------------------------------------
+# Subgrupo: sprint (puerta de "hecho")
+# ---------------------------------------------------------------------------
+
+
+def _cmd_sprint_hecho(args: argparse.Namespace) -> dict[str, Any]:
+    resultado = sprint.evaluar_hecho(
+        ruta_app=args.ruta_app,
+        url_app=args.url_app,
+        grupos_conservacion=args.grupo_conservacion,
+        retirados=args.retirados,
+        experimento=args.experimento,
+        comandos_experimento=args.comando or None,
+        pisa_minimo=args.pisa_minimo,
+        omitir=_parsear_lista_coma(args.omitir),
+    )
+    resultado["texto_para_ia"] = sprint.texto_veredicto(resultado)
+    return resultado
+
+
+def _registrar_subgrupo_sprint(sub: argparse._SubParsersAction, padre_json: argparse.ArgumentParser) -> None:
+    p_spr = sub.add_parser("sprint", parents=[padre_json], help="Etapas de sprint con IA: puerta de 'hecho'.")
+    sub_spr = p_spr.add_subparsers(dest="accion", required=True)
+
+    p_h = sub_spr.add_parser(
+        "hecho",
+        parents=[padre_json],
+        help="Encadena auto-auditoria, PISA, coherencia, UI, conservacion y experimento; veredicto unico (salida 0/1).",
+    )
+    p_h.add_argument("--ruta-app", default="", help="Ruta del proyecto (por defecto Map_Coding).")
+    p_h.add_argument("--url-app", default="", help="URL local de la app; activa la auditoria UI.")
+    p_h.add_argument(
+        "--grupo-conservacion",
+        action="append",
+        default=[],
+        help="Grupo de conservar-instantanea a verificar (repetible).",
+    )
+    p_h.add_argument("--retirados", nargs="*", default=None, help="Simbolos retirados a proposito.")
+    p_h.add_argument("--experimento", default="", help="Slug del experimento cuyo sandbox se verifica.")
+    p_h.add_argument("--comando", action="append", default=[], help="Comando de verificacion del experimento (repetible).")
+    p_h.add_argument(
+        "--pisa-minimo",
+        type=int,
+        default=sprint.PISA_MINIMO_POR_DEFECTO,
+        help=f"Puntaje PISA minimo (0-100, por defecto {sprint.PISA_MINIMO_POR_DEFECTO}).",
+    )
+    p_h.add_argument("--omitir", default="", help=f"Chequeos a omitir, separados por coma ({', '.join(sprint.CHEQUEOS)}).")
+    p_h.set_defaults(func=_cmd_sprint_hecho)
+
+
+# ---------------------------------------------------------------------------
 # Subgrupos: init y estilos (.map/ por proyecto)
 # ---------------------------------------------------------------------------
 
@@ -895,7 +945,7 @@ def _crear_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mapcoding",
         parents=[padre_json],
-        description="CLI unificada de Map_Coding: init, estilos, front, codigo, auditoria, mapa y mundo.",
+        description="CLI unificada de Map_Coding: init, estilos, front, codigo, auditoria, mapa, mundo, experimento y sprint.",
     )
     parser.set_defaults(json=False)
     sub = parser.add_subparsers(dest="grupo", required=True)
@@ -914,6 +964,7 @@ def _crear_parser() -> argparse.ArgumentParser:
     _registrar_subgrupo_mapa(sub, padre_json)
     _registrar_subgrupo_mundo(sub, padre_json)
     _registrar_subgrupo_experimento(sub, padre_json)
+    _registrar_subgrupo_sprint(sub, padre_json)
     return parser
 
 

@@ -24,6 +24,17 @@ DIRECTORIOS_EGM_OBLIGATORIOS: tuple[str, ...] = (
     "skills",
 )
 
+# Rastros del servidor MCP retirado (Api/mcp_stdio.py y Modulos/Mcp/): la IA usa hoy el CLI `mapcoding`.
+MARCADORES_MCP_RETIRADO: tuple[str, ...] = (
+    "mcp_stdio",
+    "Modulos/Mcp",
+    "servidor_mcp",
+    "_CATALOGO_HERRAMIENTAS_MCP",
+    "obtener_config_mcp_clientes",
+    "Herramientas MCP",
+)
+_NOMBRES_GUIA = ("guia", "uso", "manual", "usuario", "tutorial", "usage", "howto")
+
 
 def _leer_texto(ruta: Path) -> str:
     """Lee un archivo UTF-8 si existe; si no, retorna cadena vacia."""
@@ -78,6 +89,49 @@ def _detectar_stack_http(raiz: Path) -> str:
     if "ThreadingHTTPServer" in servidor or "http.server" in servidor:
         return "stdlib"
     return "desconocido"
+
+
+def _documentos_vivos(raiz: Path, directorios: list[str]) -> list[Path]:
+    """Documentos que describen el presente (no ADR ni planes historicos)."""
+    candidatos: list[Path] = [raiz / "README.md", raiz / "AGENTS.md", raiz / "llms.txt"]
+    candidatos += [raiz / rel / "README.md" for rel in directorios]
+    candidatos.append(raiz / "Documentacion" / "1_PROGRAMA.md")
+    carpeta_docs = raiz / "Documentacion"
+    if carpeta_docs.is_dir():
+        candidatos += [
+            p for p in sorted(carpeta_docs.rglob("*.md"))
+            if any(clave in p.name.lower() for clave in _NOMBRES_GUIA)
+        ]
+    carpeta_skills = raiz / "skills"
+    if carpeta_skills.is_dir():
+        candidatos += sorted(carpeta_skills.rglob("SKILL.md"))
+    vistos: set[Path] = set()
+    unicos: list[Path] = []
+    for ruta in candidatos:
+        if ruta.is_file() and ruta not in vistos:
+            vistos.add(ruta)
+            unicos.append(ruta)
+    return unicos
+
+
+def _rastros_mcp_retirado(raiz: Path, directorios: list[str]) -> list[dict[str, str]]:
+    """Lineas de documentos vivos que aun citan el servidor MCP cuando ya no existe en el codigo."""
+    if (raiz / "Api" / "mcp_stdio.py").is_file() or (raiz / "Modulos" / "Mcp").is_dir():
+        return []
+    hallazgos: list[dict[str, str]] = []
+    for ruta in _documentos_vivos(raiz, directorios):
+        for numero, linea in enumerate(_leer_texto(ruta).splitlines(), start=1):
+            marcador = next((m for m in MARCADORES_MCP_RETIRADO if m in linea), None)
+            if marcador:
+                hallazgos.append(
+                    {
+                        "severidad": "Major",
+                        "tipo": "deriva_mcp_retirado",
+                        "archivo": f"{ruta.relative_to(raiz).as_posix()}:{numero}",
+                        "detalle": f"Cita '{marcador}' del servidor MCP retirado; documentar el CLI `mapcoding` en su lugar.",
+                    }
+                )
+    return hallazgos
 
 
 def detectar_deriva_egm(raiz: Path | None = None) -> dict[str, Any]:
@@ -169,7 +223,11 @@ def detectar_deriva_egm(raiz: Path | None = None) -> dict[str, Any]:
                     }
                 )
 
-    # 5. Perfil del Examen PISA aprobado frente a la documentacion que lo origino
+    # 5. Rastros del servidor MCP retirado en documentos vivos (solo estructura Map_Coding)
+    if es_estructura_map_coding:
+        hallazgos.extend(_rastros_mcp_retirado(raiz_real, directorios_objetivo))
+
+    # 6. Perfil del Examen PISA aprobado frente a la documentacion que lo origino
     perfil = perfil_pisa.cargar_perfil_aprobado(raiz_real)
     if perfil:
         for fuente in perfil_pisa.fuentes_desactualizadas(raiz_real, perfil):
