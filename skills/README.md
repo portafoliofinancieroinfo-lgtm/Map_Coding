@@ -12,7 +12,10 @@ Catalogo de skills reutilizables (`SKILL.md`) para agentes de IA (Claude Code, A
 
 - `sprint-planear/` — Mapa, impacto y linea base de puntajes antes de planear; historias con criterios comprobables (`codigo mapa`, `codigo impacto`, `auditoria puntaje`, `auditoria pisa examen`, `mundo resumen`, `mundo registrar-decision`).
 - `sprint-construir/` — Cada historia en un sandbox con instantanea antes de editar y verificacion despues (`experimento crear|verificar|promover|revertir`, `mundo conservar-instantanea|conservar-verificar`, `estilos validar`, `mapa pantalla-proponer`).
-- `sprint-qa/` — Puerta de "hecho" `mapcoding sprint hecho`: veredicto unico `aprobado`/`rechazado` con motivos y codigo de salida; se corrige cada motivo hasta aprobar.
+- `sprint-qa/` — QA repartido en tres frentes y puerta de "hecho" `mapcoding sprint hecho`: veredicto unico `aprobado`/`rechazado` con motivos, codigo de salida y estado por area (`back`, `front`, `documentacion`).
+  - `sprint-qa-back/` — Pruebas, cada endpoint con datos de prueba (caso feliz, entrada invalida, no encontrado, permisos), datos y seguridad PISA.
+  - `sprint-qa-front/` — Emula la app completa: siembra datos, recorre cada pantalla en 4 tamanos con Playwright, detecta elementos sobrepuestos, cortados o desbordados, prueba los flujos de punta a punta y cierra con `auditoria ui`, `sello-render`, contraste y conservacion.
+  - `sprint-qa-docs/` — Coherencia, deriva, README por carpeta, ejemplos que funcionan, referencias rotas y pendientes al dia.
 - `sprint-revisar/` — Nueva medicion y comparacion con la linea base, deriva y coherencia, hallazgos/decisiones/pendientes al dia para la retrospectiva.
 
 ## Inventario de skills verificadas

@@ -13,7 +13,7 @@
 - **Back:** repositorio de arquitecturas (`Monolito Modular`, `Screaming`, `Vertical Slice`, `FSD`, `Hexagonal`, `Clean/Onion`, `Event-Driven`, `Monorepo`, `BFF`, `Jamstack`) con Scorecard, Seguridad e Interconexiones, mas Entorno y BD.
 - **Analisis y Sello:** Scorecard 0-100 unificado, Examen PISA (30 criterios + Seguridad), **Sello de originalidad** (`Modulos/Auditoria/sello.py`), Propuesta interactiva de Frontends, Cartografia, Explorador y Auditoria UI profunda.
 - **Mundo del proyecto (`Modulos/Mundo/`):** memoria persistente por proyecto (`referentes`, `documentos`, `hallazgos`, `decisiones`, `propuestas`, `instantaneas`) con saneado de contenido externo, operado por CLI (`mapcoding mundo resumen|listar|guardar-referente|guardar-documento|registrar-decision|guardar-hallazgo|guardar-propuesta|conservar-instantanea|conservar-verificar`, `mapcoding auditoria sello`, `mapcoding mapa pantalla-proponer`).
-- **Sprint con IA:** las skills `sprint-planear`, `sprint-construir`, `sprint-qa` y `sprint-revisar` le dicen a la IA que comandos correr en cada etapa; `mapcoding sprint hecho` es la puerta determinista que aprueba o rechaza con motivos concretos.
+- **Sprint con IA:** las skills `sprint-planear`, `sprint-construir`, `sprint-qa` (repartido en `sprint-qa-back`, `sprint-qa-front` y `sprint-qa-docs`) y `sprint-revisar` le dicen a la IA que comandos correr en cada etapa; `mapcoding sprint hecho` es la puerta determinista que aprueba o rechaza con motivos concretos.
 
 ## Reglas estrictas
 1. Flujo unidireccional: `Api/ -> Modulos/ -> Backend/`.

@@ -25,6 +25,12 @@ from Modulos.Auditoria import examen_pisa
 from Modulos.Codigo import experimentos
 from Modulos.Mundo import conservacion
 
+AREAS: dict[str, tuple[str, ...]] = {
+    "back": ("auto_auditoria", "pisa", "experimento"),
+    "front": ("ui", "conservacion"),
+    "documentacion": ("coherencia",),
+}
+
 CHEQUEOS: tuple[str, ...] = (
     "auto_auditoria",
     "pisa",
@@ -273,6 +279,7 @@ def evaluar_hecho(
 
     return {
         "ok": ok,
+        "areas": _resumir_areas(chequeos),
         "veredicto": "aprobado" if ok else "rechazado",
         "ruta_app": ruta,
         "resumen": {
@@ -287,6 +294,24 @@ def evaluar_hecho(
     }
 
 
+def _resumir_areas(chequeos: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Agrupa los chequeos por area de QA (back, front, documentacion)."""
+    por_nombre = {c["chequeo"]: c["estado"] for c in chequeos}
+    areas: dict[str, dict[str, Any]] = {}
+    for area, nombres in AREAS.items():
+        estados = [por_nombre.get(n, "omitido") for n in nombres]
+        if "error" in estados:
+            estado = "error"
+        elif "rechazado" in estados:
+            estado = "rechazado"
+        elif "aprobado" in estados:
+            estado = "aprobado"
+        else:
+            estado = "omitido"
+        areas[area] = {"estado": estado, "chequeos": list(nombres)}
+    return areas
+
+
 def texto_veredicto(resultado: dict[str, Any]) -> str:
     """Resumen legible para la salida humana del CLI."""
     res = resultado["resumen"]
@@ -295,6 +320,9 @@ def texto_veredicto(resultado: dict[str, Any]) -> str:
         f"({res['aprobados']} aprobados, {res['rechazados']} rechazados, "
         f"{res['errores']} con error, {res['omitidos']} omitidos)"
     ]
+    areas = resultado.get("areas") or {}
+    if areas:
+        lineas.append("Areas: " + ", ".join(f"{a} {d['estado']}" for a, d in areas.items()))
     for chequeo in resultado["chequeos"]:
         lineas.append(f"- {chequeo['chequeo']}: {chequeo['estado']}")
         for motivo in chequeo["motivos"]:

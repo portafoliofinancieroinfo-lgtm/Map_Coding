@@ -51,6 +51,11 @@ def test_todo_aprobado_y_opcionales_omitidos(tmp_path: Path, chequeos_base_aprob
     }
     assert resultado["resumen"] == {"aprobados": 3, "rechazados": 0, "errores": 0, "omitidos": 3}
     assert resultado["motivos_rechazo"] == []
+    assert {a: d["estado"] for a, d in resultado["areas"].items()} == {
+        "back": "aprobado",
+        "front": "omitido",
+        "documentacion": "aprobado",
+    }
 
 
 def test_conservacion_rechaza_con_motivo_concreto(tmp_path: Path, chequeos_base_aprobados) -> None:
@@ -63,6 +68,8 @@ def test_conservacion_rechaza_con_motivo_concreto(tmp_path: Path, chequeos_base_
     assert resultado["veredicto"] == "rechazado"
     motivos = " ".join(resultado["motivos_rechazo"])
     assert "/ayuda" in motivos and "pantalla.html" in motivos
+    assert resultado["areas"]["front"]["estado"] == "rechazado"
+    assert resultado["areas"]["back"]["estado"] == "aprobado"
 
     # Declarar el simbolo como retirado a proposito vuelve a aprobar.
     aprobado = sprint.evaluar_hecho(ruta_app=str(raiz), grupos_conservacion=["g1"], retirados=["/ayuda"])
